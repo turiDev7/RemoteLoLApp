@@ -1,0 +1,73 @@
+import https from 'node:https'
+import {readFileSync} from 'node:fs'
+
+export function league(method, path, body) {
+  const file = process.env.LEAGUE_LOCKFILE || 'C:/Riot Games/League of Legends/lockfile'
+  const [,,port,password] = readFileSync(file,'utf8').trim().split(':')
+  if (!password || !/^\d+$/.test(port)) throw Error('Cliente no disponible')
+  return new Promise((resolve,reject)=>{
+    // Only the fixed loopback destination uses the client's self-signed certificate.
+    const req=https.request({hostname:'127.0.0.1', port, path, method,
+      auth:'riot:'+password, rejectUnauthorized:false,
+      headers:{'Content-Type':'application/json'}},res=>{
+      let data=''
+      res.setEncoding('utf8')
+      res.on('data',chunk=>data+=chunk)
+      res.on('end',()=>{
+        if(res.statusCode>=300) return reject(Error('League HTTP '+res.statusCode))
+        try { resolve(data ? JSON.parse(data) : null) } catch { reject(Error('Respuesta inesperada')) }
+      })
+    })
+    req.setTimeout(3000,()=>req.destroy(Error('Tiempo agotado')))
+    req.on('error',reject)
+    req.end(JSON.stringify(body))
+  })
+}
+
+const draft='/lol-champ-select/v1/session'
+const lobby='/lol-lobby/v2/lobby'
+const roles=['TOP','JUNGLE','MIDDLE','BOTTOM','UTILITY','FILL']
+export async function execute(api,{action,a,b}) {
+  const get=path=>api('GET',path)
+  const post=(path,data)=>api('POST',path,data)
+  const phase=await get('/lol-gameflow/v1/gameflow-phase')
+  const session=phase==='ChampSelect' ? await get(draft) : null
+  const current=session?.actions.flat().find(x=>x.actorCellId===session.localPlayerCellId && x.isInProgress && !x.completed)
+  if(action==='state') {
+    const state={phase,turn:current?.type || '',actionId:current?.id ?? -1}
+    if(session) {
+      state.team=session.myTeam.map(p=>[p.cellId,p.assignedPosition,p.championId].join(' · '))
+      for(const field of ['pickOrderSwaps','positionSwaps'])
+        state[field]=(session[field]||[]).map(s=>[s.id,s.cellId,s.state].join(' · '))
+    }
+    return state
+  }
+  if(action==='lobby' && ['None','Lobby'].includes(phase) && [400,420,440,450].includes(a))
+    return post(lobby,{queueId:a})
+  if(phase==='Lobby') {
+    if(action==='roles' && roles.includes(a) && roles.includes(b) && a!==b)
+      return api('PUT',lobby+'/members/localMember/position-preferences',{firstPreference:a,secondPreference:b})
+    if(action==='invite' && Number.isSafeInteger(a) && a>0)
+      return post(lobby+'/invitations',[{toSummonerId:a}])
+    if(action==='search') return post(lobby+'/matchmaking/search')
+  }
+  if(phase==='Matchmaking' && action==='cancel') return api('DELETE',lobby+'/matchmaking/search')
+  if(phase==='ReadyCheck' && ['accept','decline'].includes(action))
+    return post('/lol-matchmaking/v1/ready-check/'+action)
+  if(session) {
+    if(['ban','pick','hover'].includes(action) && current && current.id===b &&
+      (action===current.type || (action==='hover' && current.type==='pick')) && Number.isInteger(a) && a>0)
+      return api('PATCH',draft+'/actions/'+current.id,{championId:a,completed:action!=='hover'})
+    if(action==='spells' && [a,b].every(x=>Number.isInteger(x)&&x>0) && a!==b)
+      return api('PATCH',draft+'/my-selection',{spell1Id:a,spell2Id:b})
+    if(action==='runes' && Number.isInteger(a) && (await get('/lol-perks/v1/pages')).some(p=>p.id===a))
+      return api('PUT','/lol-perks/v1/currentpage',a)
+    if(['position','order'].includes(action) && ['request','accept','decline'].includes(b)){
+      const order=action==='order'
+      const swaps=order?session.pickOrderSwaps:session.positionSwaps
+      if(swaps?.some(s=>s.id===a && Number.isInteger(a)))
+        return post(draft+(order?'/pick-order-swaps/':'/position-swaps/')+a+'/'+b)
+    }
+  }
+  throw Error('Acción no disponible o turno caducado')
+}
