@@ -97,11 +97,11 @@ test('planning exposes pick intent and rejects premature bans',async()=>{
     if(method==='PATCH')return {path,body}
     if(path.endsWith('phase'))return 'ChampSelect'
     return {timer:{phase:'PLANNING'},localPlayerCellId:1,myTeam:[{cellId:1,championPickIntent:22}],
-      actions:[[{actorCellId:1,id:70,type:'ban',isInProgress:true}]]}
+      actions:[[{actorCellId:1,id:70,type:'ban',isInProgress:true}],[{actorCellId:1,id:71,type:'pick'}]]}
   }
   const state=await execute(api,{action:'state'})
   assert.equal(state.turn,'intent')
   assert.equal(state.hover,22)
-  assert.deepEqual((await execute(api,{action:'hover',a:103,b:-1})).body,{championPickIntent:103})
+  assert.deepEqual((await execute(api,{action:'hover',a:103,b:-1})).body,{championId:103,completed:false})
   await assert.rejects(execute(api,{action:'ban',a:103,b:70}))
 })

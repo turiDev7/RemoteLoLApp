@@ -126,6 +126,10 @@ public class MainActivity extends Activity {
         currentPhase=""; queueStart=0; dismissReady();
         timer.removeCallbacks(poll);
         Bridge closing=bridge;
+        if(closing!=null){
+            QueueAlerts.connection=null;
+            stopService(new android.content.Intent(this,QueueAlerts.class));
+        }
         if(closing!=null)worker.execute(()->{
             try{closing.send("disconnect",null,null);}catch(Exception ignored){}
         });
@@ -169,6 +173,7 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int n,String[] p,int[] grants){
         super.onRequestPermissionsResult(n,p,grants);
         if(n==7 && grants.length>0 && grants[0]==0) scan();
+        else if(n==9){if(grants.length>0 && grants[0]==0)startAlerts();}
         else info.setText("Puedes usar el PIN sin dar acceso a la cámara.");
     }
     protected void onActivityResult(int n,int result,android.content.Intent data){
@@ -190,6 +195,10 @@ public class MainActivity extends Activity {
                 busy=false;
                 if(result==null){info.setText("Comprueba la red y los códigos. Si el PIN falla, prueba el QR.");return;}
                 bridge=result;
+                QueueAlerts.connection=result;
+                if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},9);
+                else startAlerts();
                 clear();
                 status.setText("PC conectado");
                 info.setText("");
@@ -198,8 +207,15 @@ public class MainActivity extends Activity {
             });
         });
     }
-    public void onResume() { super.onResume(); visible=true; poll.run(); }
-    public void onPause() { visible=false; timer.removeCallbacks(poll); super.onPause(); }
+    private void startAlerts(){
+        startForegroundService(new android.content.Intent(this,QueueAlerts.class));
+    }
+    public void onResume() {
+        super.onResume();visible=true;QueueAlerts.inApp=true;
+        if(bridge==null && demo==null && QueueAlerts.connection!=null)bridge=QueueAlerts.connection;
+        poll.run();
+    }
+    public void onPause() { visible=false; QueueAlerts.inApp=false; timer.removeCallbacks(poll); super.onPause(); }
     public void onDestroy() { generation++; worker.shutdownNow(); super.onDestroy(); }
 
     private void request(String action, Object a, Object b) {

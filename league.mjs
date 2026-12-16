@@ -51,6 +51,11 @@ export async function execute(api,{action,a,b}) {
     const game=await get('/lol-gameflow/v1/session').catch(()=>null)
     return catalog(api,game?.gameData?.queue?.id)
   }
+  if(action==='readyStatus'){
+    if(phase!=='ReadyCheck')return {pending:false}
+    const check=await get('/lol-matchmaking/v1/ready-check')
+    return {pending:check.state==='InProgress' && (!check.playerResponse || check.playerResponse==='None')}
+  }
   const local=session?.myTeam?.find(p=>p.cellId===session.localPlayerCellId)
   const current=session?.actions.flat().find(x=>x.actorCellId===session.localPlayerCellId && x.isInProgress && !x.completed)
   const intent=session?.timer?.phase==='PLANNING'
@@ -90,7 +95,7 @@ export async function execute(api,{action,a,b}) {
     if(invite && (b==='decline'||invite.allowed))return post(inbox+'/'+encodeURIComponent(a)+'/'+b)
   }
   if(action==='lobby' && ['None','Lobby'].includes(phase) && a===-1)
-    return post(lobby,{isCustom:true,customGameLobby:{lobbyName:'DraftLink Practice',lobbyPassword:null,
+    return post(lobby,{queueId:3140,isCustom:true,customGameLobby:{lobbyName:'DraftLink Practice',lobbyPassword:null,
       configuration:{gameMode:'PRACTICETOOL',gameMutator:'',gameServerRegion:'',mapId:11,
         mutators:{id:1},spectatorPolicy:'AllAllowed',teamSize:5}}})
   if(action==='lobby' && ['None','Lobby'].includes(phase) && [480,400,420,440,4310,2400,450,1750].includes(a))
@@ -111,16 +116,25 @@ export async function execute(api,{action,a,b}) {
     if(action==='search') return post(lobby+'/matchmaking/search')
   }
   if(phase==='Matchmaking' && action==='cancel') return api('DELETE',lobby+'/matchmaking/search')
-  if(phase==='ReadyCheck' && ['accept','decline'].includes(action))
+  if(phase==='ReadyCheck' && ['accept','decline'].includes(action)){
+    if(b==='notification'){
+      const check=await get('/lol-matchmaking/v1/ready-check')
+      if(check.state!=='InProgress'||(check.playerResponse && check.playerResponse!=='None'))
+        throw Error('Acción caducada')
+    }
     return post('/lol-matchmaking/v1/ready-check/'+action)
+  }
   if(session) {
     if(locked && action==='skins' && a===local.championId)return {skins:await wardrobe(get,a)}
     if(locked && action==='skin' && b===local.championId && (await wardrobe(get,b)).some(s=>s.id===a && s.available))
       return api('PATCH',draft+'/my-selection',{selectedSkinId:a})
     if(action==='pages') return loadPages(api)
     if(action==='savePage') return savePage(api,a,b)
-    if(intent && action==='hover' && b===-1 && Number.isInteger(a) && a>0)
-      return api('PATCH',draft+'/my-selection',{championPickIntent:a})
+    if(intent && action==='hover' && b===-1 && Number.isInteger(a) && a>0){
+      const pick=session.actions.flat().find(x=>x.actorCellId===session.localPlayerCellId &&
+        x.type==='pick' && !x.completed)
+      if(pick) return api('PATCH',draft+'/actions/'+pick.id,{championId:a,completed:false})
+    }
     if(!intent && ['ban','pick','hover'].includes(action) && current && current.id===b &&
       (action===current.type || (action==='hover' && ['pick','ban'].includes(current.type))) && Number.isInteger(a) && a>0)
       return api('PATCH',draft+'/actions/'+current.id,{championId:a,completed:action!=='hover'})
