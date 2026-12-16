@@ -33,6 +33,7 @@ final class Language {
             "Buscando el PC…|Looking for the PC…\nCargando…|Loading…\nEnviando…|Sending…\n"+
             "Comprueba la red y los códigos. Si el PIN falla, prueba el QR.|Check the network and codes. If the PIN fails, try the QR code.\n"+
             "Sin respuesta. Comprueba el PC y la red.|No response. Check the PC and network.\nEsperando a League|Waiting for League\n"+
+            "Reconectando con el PC…|Reconnecting to the PC…\n"+
             "No hay amigos disponibles.|No friends available.\nNo hay aspectos disponibles|No skins available\n"+
             "Esperando al resto de jugadores…|Waiting for the other players…\nPartida rechazada|Match declined\n"+
             "Sala creada|Lobby created\nAcción enviada|Action sent\nDemo · Acción simulada|Demo · Simulated action\n"+

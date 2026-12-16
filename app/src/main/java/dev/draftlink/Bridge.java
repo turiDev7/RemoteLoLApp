@@ -101,7 +101,17 @@ final class Bridge {
         }
     }
 
-    JSONObject send(String action, Object a, Object b) throws Exception {
+    synchronized JSONObject send(String action, Object a, Object b) throws Exception {
+        // The PC bridge handles one request at a time. A busy response means the
+        // command was not executed, so it is safe to retry it.
+        for(int attempt=0;;attempt++){
+            JSONObject result=sendOnce(action,a,b);
+            if(!"Ocupado".equals(result.optString("error")) || attempt>=3)return result;
+            Thread.sleep(150L << attempt);
+        }
+    }
+
+    private JSONObject sendOnce(String action, Object a, Object b) throws Exception {
         HttpsURLConnection http = (HttpsURLConnection) endpoint.openConnection(Proxy.NO_PROXY);
         try {
             http.setSSLSocketFactory(sockets);

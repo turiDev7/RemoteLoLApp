@@ -72,7 +72,8 @@ public final class QueueAlerts extends Service {
             }catch(Exception ignored){}
             JSONObject result=state;
             timer.post(()->{
-                if(!running || connection!=client)return;
+                if(!running)return;
+                if(connection!=client){timer.post(tick);return;}
                 if(result!=null && result.has("phase")){
                     String phase=result.optString("phase");
                     if(!phase.equals("ReadyCheck"))accepted=false;
@@ -81,7 +82,7 @@ public final class QueueAlerts extends Service {
                     if(result.optBoolean("pending") && !inApp && !autoAccept(this)){
                         if(offer==0)showOffer();
                     }else clearOffer();
-                }else clearOffer();
+                }
                 timer.postDelayed(tick,1200);
             });
         });

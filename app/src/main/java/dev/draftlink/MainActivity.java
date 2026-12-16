@@ -30,7 +30,7 @@ public class MainActivity extends Activity {
     private JSONObject latest,artwork;
     private boolean busy, visible;
     private String previous = "";
-    private int generation,mode=1;
+    private int generation,mode=1,stateFailures;
     private long queueStart;
     private AlertDialog ready, chatDialog;
     private TextView chatHistory;
@@ -167,6 +167,7 @@ public class MainActivity extends Activity {
         generation++;
         panel.getChildAt(0).setVisibility(View.VISIBLE);status.setTextSize(34);
         currentPhase=""; queueStart=0; dismissReady();
+        stateFailures=0;
         timer.removeCallbacks(poll);
         Bridge closing=bridge;
         if(closing!=null){
@@ -339,6 +340,31 @@ public class MainActivity extends Activity {
                 if (session != generation) return;
                 busy = false;
                 if(read && demo==null && !game.equals("lol"))return;
+                if(read && (data==null || data.has("error"))){
+                    String error=data==null?"":data.optString("error");
+                    if(client!=null && error.contains("Código incorrecto")){
+                        QueueAlerts.connection=null;
+                        stopService(new android.content.Intent(this,QueueAlerts.class));
+                        bridge=null;
+                        pairing();
+                        timer.removeCallbacks(retryConnection);
+                        return;
+                    }
+                    // Keep the last valid screen through temporary PC or League errors.
+                    stateFailures++;
+                    if(stateFailures>=3)info.setText(Language.t("Reconectando con el PC…"));
+                    if(data==null && client!=null && stateFailures%5==0){
+                        recoverLeagueConnection(client,session);
+                        return;
+                    }
+                    if(!waiting.isEmpty()){waiting.remove().run();return;}
+                    if(visible)timer.postDelayed(poll,stateFailures<3?1200:Math.min(6000,1200L*stateFailures));
+                    return;
+                }
+                if(read && stateFailures>0){
+                    stateFailures=0;
+                    info.setText(Language.t(""));
+                }
                 if (data == null || data.has("error")) {
                     if((action.equals("accept")||action.equals("decline")) && ready!=null){
                         dismissReady();showReady();
@@ -347,23 +373,8 @@ public class MainActivity extends Activity {
                         if(chatInput.getText().length()==0)chatInput.setText(String.valueOf(a));
                         Toast.makeText(this,"No se pudo enviar el mensaje. Inténtalo de nuevo.",Toast.LENGTH_LONG).show();
                     }
-                    if(read && client!=null && (data==null || data.optString("error").contains("Código incorrecto"))){
-                        QueueAlerts.connection=null;
-                        stopService(new android.content.Intent(this,QueueAlerts.class));
-                        bridge=null;
-                        pairing();
-                        timer.removeCallbacks(retryConnection);
-                        if(visible)timer.postDelayed(retryConnection,15000);
-                        return;
-                    }
                     info.setText(Language.t(data == null ? "Sin respuesta. Comprueba el PC y la red." : data.optString("error")));
                     if(!read)Toast.makeText(this,info.getText(),Toast.LENGTH_LONG).show();
-                    if (read) {
-                        previous = ""; dismissReady();
-                        status.setText(Language.t("Esperando a League"));
-                        clear();
-                        button("Desconectar",this::pairing);
-                    }
                 } else if(query){
                     info.setText(Language.t(""));
                     if(action.equals("catalog")){
@@ -410,6 +421,28 @@ public class MainActivity extends Activity {
                 } else info.setText(Language.t(demo==null?"Acción enviada":"Demo · Acción simulada"));
                 if(!waiting.isEmpty()){waiting.remove().run();return;}
                 if(visible)timer.postDelayed(poll,read?1200:20);
+            });
+        });
+    }
+
+    private void recoverLeagueConnection(Bridge client,int session){
+        String code=new PairStore(this).load();
+        if(code==null){if(visible)timer.postDelayed(poll,6000);return;}
+        busy=true;
+        worker.execute(()->{
+            Bridge candidate;
+            try{candidate=Bridge.reconnect(code);}catch(Exception e){candidate=null;}
+            Bridge result=candidate;
+            runOnUiThread(()->{
+                if(session!=generation || bridge!=client)return;
+                busy=false;
+                if(result!=null){
+                    bridge=result;
+                    if(QueueAlerts.connection==client)QueueAlerts.connection=result;
+                    new PairStore(this).save(result.savedCode());
+                }
+                if(!waiting.isEmpty()){waiting.remove().run();return;}
+                if(visible)timer.postDelayed(poll,result==null?6000:20);
             });
         });
     }
