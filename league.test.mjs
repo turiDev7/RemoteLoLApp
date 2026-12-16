@@ -29,3 +29,37 @@ test('only expose display fields for lobby members',async()=>{
   assert.equal(state.members[0].first,'TOP')
   assert.ok(!('puuid' in state.members[0]))
 })
+function draftTurn(type){
+  return async(method,path,body)=>{
+    if(method!=='GET')return {path,body}
+    if(path.endsWith('phase'))return 'ChampSelect'
+    if(path.endsWith('currentpage'))return {id:12,name:'Mid'}
+    return {localPlayerCellId:1,myTeam:[{cellId:1,spell1Id:14,spell2Id:4}],
+      actions:[[{actorCellId:1,id:70,type,isInProgress:true,championId:22}]]}
+  }
+}
+for(const type of ['pick','ban'])test('preview before confirming '+type,async()=>{
+  const api=draftTurn(type)
+  const hover={action:'hover',a:22,b:70}
+  assert.deepEqual((await execute(api,hover)).body,{championId:22,completed:false})
+  await assert.rejects(execute(api,{...hover,b:69}))
+  assert.equal((await execute(api,{...hover,action:type})).body.completed,true)
+  const state=await execute(api,{action:'state'})
+  assert.equal(state.hover,22)
+  assert.equal(state.page.name,'Mid')
+})
+test('set Exhaust immediately, preserving the other slot or swapping on duplicates',async()=>{
+  const api=draftTurn('pick')
+  assert.deepEqual((await execute(api,{action:'spell',a:0,b:3})).body,{spell1Id:3,spell2Id:4})
+  assert.deepEqual((await execute(api,{action:'spell',a:1,b:14})).body,{spell1Id:4,spell2Id:14})
+  await assert.rejects(execute(api,{action:'spell',a:2,b:4}))
+})
+test('open supported queues and isolate practice from matchmaking',async()=>{
+  for(const a of [480,400,420,440,4310,2400,450,1750])
+    assert.equal((await execute(fake('None'),{action:'lobby',a})).body.queueId,a)
+  const room=await execute(fake('None'),{action:'lobby',a:-1})
+  assert.equal(room.body.customGameLobby.configuration.gameMode,'PRACTICETOOL')
+  await assert.rejects(execute(fake('Lobby'),{action:'practice'}))
+  const api=async(method,path)=>method==='POST'?path:path.endsWith('phase')?'Lobby':{gameConfig:{gameMode:'PRACTICETOOL'}}
+  assert.match(await execute(api,{action:'practice'}),/start-champ-select$/)
+})

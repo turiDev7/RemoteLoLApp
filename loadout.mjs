@@ -3,13 +3,13 @@ const pages='/lol-perks/v1/pages'
 const read=(api,key)=>api('GET',assets+key+'.json')
 const named=({id,name})=>({id,name})
 
-export async function catalog(api){
+export async function catalog(api,queue){
   const [champs,spells,raw,perks]=await Promise.all(
     ['champion-summary','summoner-spells','perkstyles','perks'].map(key=>read(api,key)))
   const styles=raw.styles.map(({id,name,slots})=>({id,name,slots:slots.map(s=>s.perks)}))
   return {
-    champions:champs.filter(c=>c.id>0 && c.id<1000).map(named).sort((a,b)=>a.name.localeCompare(b.name)),
-    spells:spells.filter(s=>s.gameModes.some(m=>['CLASSIC','ARAM'].includes(m))).map(named),
+    champions:champs.filter(c=>queue===4310 ? c.id>=60000 : c.id>0 && c.id<1000).map(named).sort((a,b)=>a.name.localeCompare(b.name)),
+    spells:spells.filter(s=>s.gameModes.some(m=>(queue===4310?['JADE']:queue===1750?['CHERRY']:['CLASSIC','ARAM','PRACTICETOOL']).includes(m))).map(named),
     styles,perks:perks.map(named)
   }
 }

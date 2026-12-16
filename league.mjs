@@ -31,15 +31,20 @@ const roles=['TOP','JUNGLE','MIDDLE','BOTTOM','UTILITY','FILL']
 export async function execute(api,{action,a,b}) {
   const get=path=>api('GET',path)
   const post=(path,data)=>api('POST',path,data)
-  if(action==='catalog') return catalog(api)
+
   const phase=await get('/lol-gameflow/v1/gameflow-phase')
   const session=phase==='ChampSelect' ? await get(draft) : null
+  if(action==='catalog' && session){
+    const game=await get('/lol-gameflow/v1/session').catch(()=>null)
+    return catalog(api,game?.gameData?.queue?.id)
+  }
+  const local=session?.myTeam?.find(p=>p.cellId===session.localPlayerCellId)
   const current=session?.actions.flat().find(x=>x.actorCellId===session.localPlayerCellId && x.isInProgress && !x.completed)
   if(action==='state') {
     const state={phase,turn:current?.type || '',actionId:current?.id ?? -1}
     if(phase==='Lobby'){
       const room=await get(lobby)
-      state.queue=room.gameConfig?.queueId
+      state.queue=room.gameConfig?.gameMode==='PRACTICETOOL' ? -1 : room.gameConfig?.queueId
       state.members=(room.members||[]).map(p=>({
         name:p.gameName || p.summonerName || (p.summonerId===room.localMember?.summonerId?'Tú':'Invocador'),
         icon:p.summonerIconId,leader:!!p.isLeader,
@@ -47,17 +52,27 @@ export async function execute(api,{action,a,b}) {
       }))
     }
     if(session) {
+      const page=await get('/lol-perks/v1/currentpage').catch(()=>null)
+      if(page?.id) state.page={id:page.id,name:page.name}
+      state.spells=[local?.spell1Id||0,local?.spell2Id||0]
+      state.hover=current?.championId || 0
       state.enemy=(session.theirTeam||[]).map(({cellId,championId})=>({cellId,championId}))
       state.bans=session.actions.flat().filter(x=>x.type==='ban' && x.completed && x.championId>0).map(x=>x.championId)
-      state.team=session.myTeam.map(({cellId,assignedPosition,championId})=>({cellId,assignedPosition,championId}))
+      state.team=session.myTeam.map(({cellId,assignedPosition,championId,spell1Id,spell2Id})=>({cellId,assignedPosition,championId,spell1Id,spell2Id}))
       for(const field of ['pickOrderSwaps','positionSwaps'])
         state[field]=(session[field]||[]).map(({id,cellId,state})=>({id,cellId,state}))
     }
     return state
   }
-  if(action==='lobby' && ['None','Lobby'].includes(phase) && [400,420,440,450].includes(a))
+  if(action==='lobby' && ['None','Lobby'].includes(phase) && a===-1)
+    return post(lobby,{isCustom:true,customGameLobby:{lobbyName:'DraftLink Practice',lobbyPassword:'',
+      configuration:{gameMode:'PRACTICETOOL',gameMutator:'',gameServerRegion:'',mapId:11,
+        mutators:{id:1},spectatorPolicy:'AllAllowed',teamSize:5}}})
+  if(action==='lobby' && ['None','Lobby'].includes(phase) && [480,400,420,440,4310,2400,450,1750].includes(a))
     return post(lobby,{queueId:a})
   if(phase==='Lobby') {
+    if(action==='practice' && (await get(lobby)).gameConfig?.gameMode==='PRACTICETOOL')
+      return post('/lol-lobby/v1/lobby/custom/start-champ-select')
     if(action==='friends') return friends(api)
     if(action==='invite' && typeof a==='string' && (await friends(api)).friends.some(f=>f.id===a)){
       const id=/^\d+$/.test(a)?Number(a):(await get('/lol-summoner/v2/summoners/puuid/'+encodeURIComponent(a))).summonerId
@@ -76,8 +91,15 @@ export async function execute(api,{action,a,b}) {
     if(action==='pages') return loadPages(api)
     if(action==='savePage') return savePage(api,a,b)
     if(['ban','pick','hover'].includes(action) && current && current.id===b &&
-      (action===current.type || (action==='hover' && current.type==='pick')) && Number.isInteger(a) && a>0)
+      (action===current.type || (action==='hover' && ['pick','ban'].includes(current.type))) && Number.isInteger(a) && a>0)
       return api('PATCH',draft+'/actions/'+current.id,{championId:a,completed:action!=='hover'})
+    if(action==='spell' && local && [0,1].includes(a) && Number.isInteger(b) && b>0){
+      const ids=[local.spell1Id,local.spell2Id]
+      if(ids[1-a]===b) ids[1-a]=ids[a]
+      ids[a]=b
+      if(ids.every(x=>Number.isInteger(x)&&x>0) && ids[0]!==ids[1])
+        return api('PATCH',draft+'/my-selection',{spell1Id:ids[0],spell2Id:ids[1]})
+    }
     if(action==='spells' && [a,b].every(x=>Number.isInteger(x)&&x>0) && a!==b)
       return api('PATCH',draft+'/my-selection',{spell1Id:a,spell2Id:b})
     if(action==='runes' && Number.isInteger(a) && (await get('/lol-perks/v1/pages')).some(p=>p.id===a))
