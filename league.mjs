@@ -37,7 +37,18 @@ export async function execute(api,{action,a,b}) {
   const current=session?.actions.flat().find(x=>x.actorCellId===session.localPlayerCellId && x.isInProgress && !x.completed)
   if(action==='state') {
     const state={phase,turn:current?.type || '',actionId:current?.id ?? -1}
+    if(phase==='Lobby'){
+      const room=await get(lobby)
+      state.queue=room.gameConfig?.queueId
+      state.members=(room.members||[]).map(p=>({
+        name:p.gameName || p.summonerName || (p.summonerId===room.localMember?.summonerId?'Tú':'Invocador'),
+        icon:p.summonerIconId,leader:!!p.isLeader,
+        first:p.firstPositionPreference,second:p.secondPositionPreference
+      }))
+    }
     if(session) {
+      state.enemy=(session.theirTeam||[]).map(({cellId,championId})=>({cellId,championId}))
+      state.bans=session.actions.flat().filter(x=>x.type==='ban' && x.completed && x.championId>0).map(x=>x.championId)
       state.team=session.myTeam.map(({cellId,assignedPosition,championId})=>({cellId,assignedPosition,championId}))
       for(const field of ['pickOrderSwaps','positionSwaps'])
         state[field]=(session[field]||[]).map(({id,cellId,state})=>({id,cellId,state}))

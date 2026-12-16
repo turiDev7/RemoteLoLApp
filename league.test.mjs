@@ -20,3 +20,12 @@ test('reject invalid lobby and ready check commands',async()=>{
   await assert.rejects(execute(fake('Lobby'),{action:'roles',a:'TOP',b:'TOP'}))
   assert.equal((await execute(fake('ReadyCheck'),{action:'accept'})).method,'POST')
 })
+test('only expose display fields for lobby members',async()=>{
+  const state=await execute(async(_,path)=>path.endsWith('phase')?'Lobby':{
+    gameConfig:{queueId:420},members:[{summonerName:'Luna',puuid:'private',firstPositionPreference:'TOP'}]
+  },{action:'state'})
+  assert.equal(state.queue,420)
+  assert.equal(state.members[0].name,'Luna')
+  assert.equal(state.members[0].first,'TOP')
+  assert.ok(!('puuid' in state.members[0]))
+})

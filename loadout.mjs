@@ -43,6 +43,6 @@ export async function friends(api){
   return {friends:list.filter(p=>p.summonerId>0 || p.puuid).map(p=>{
     const name=p.gameName||p.game_name||p.name||'Invocador'
     const tag=p.gameTag||p.game_tag
-    return {id:String(p.summonerId>0?p.summonerId:p.puuid),name:tag?name+'#'+tag:name}
+    return {icon:p.icon||p.profileIconId,availability:p.availability,id:String(p.summonerId>0?p.summonerId:p.puuid),name:tag?name+'#'+tag:name}
   }).sort((a,b)=>a.name.localeCompare(b.name))}
 }
