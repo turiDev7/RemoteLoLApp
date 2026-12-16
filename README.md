@@ -1,22 +1,56 @@
 # DraftLink
 
-Mando Android experimental para la fase previa a una partida de League of Legends. El móvil consulta el estado cada 1,6 segundos en primer plano. Cada acción requiere una pulsación.
+Control de la fase previa a una partida de League of Legends desde Android. El móvil se comunica con un proceso de la bandeja de Windows a través de la red local.
 
-## Prueba local
+**Versión 0.2 experimental** · Android 8 o posterior · Windows x64 · Un móvil por sesión
 
-1. Abre League en Windows. Comprueba que tienes Node.js 24 y el comando keytool del JDK en el PATH.
-2. En la carpeta del proyecto ejecuta `node --test league.test.mjs`.
-3. Busca la IPv4 privada del adaptador activo con `ipconfig`. Ejecuta `node bridge.mjs 192.168.1.25` sustituyendo la IP de ejemplo por la del PC. Si la instalación está en otra ruta, configura LEAGUE_LOCKFILE con la ruta completa del archivo lockfile antes de arrancar.
-4. Abre DraftLink en Android 8 o posterior en la misma red privada. Pega la línea de sesión desde la IP hasta el final de la clave. Mantén el código privado y evita abrir el puerto 8787 a Internet.
-5. Comprueba que la fase coincide con la del PC antes de enviar acciones. Para cerrar la sesión detén el servidor con Ctrl+C. Al reiniciarlo se genera otro código.
+## Conexión en tres pasos
 
-Para compilar desde el código fuente, abre la carpeta raíz en Android Studio con SDK 36, plugin Android 9.1.1 y Gradle 9.3.1 instalado. El repositorio no incluye el wrapper.
+1. Extrae el ZIP de Windows completo y abre **DraftLink.exe**. El icono de la D aparecerá en la bandeja, a veces dentro del menú de iconos ocultos.
+2. Haz doble clic en la D. En el móvil, abre DraftLink y escanea el QR o escribe las ocho cifras del PIN. Ambos dispositivos deben estar en la misma red privada.
+3. Abre League en el PC. La pantalla del móvil cambia con la fase de la partida. Cierra la ventana de Windows para dejar el programa en la bandeja. Haz clic derecho en el icono para desconectar o salir.
 
-## Alcance
+| Vinculación | Sesión activa |
+| --- | --- |
+| ![Ventana de conexión con códigos de ejemplo](docs/preview.png) | ![Confirmación de emparejamiento](docs/paired.png) |
 
-- Sala, modo, preferencias de posición, invitación por ID numérico de invocador y cola.
-- Aceptar o rechazar, preseleccionar, vetar, elegir e intercambiar posición u orden.
-- Hechizos y activación de páginas de runas existentes. Se necesitan los ID del cliente. Faltan los selectores por nombre y la edición individual de runas.
-- Las pruebas usan respuestas simuladas. Falta validar la integración en dispositivo y con el cliente real. La interfaz local del cliente puede cambiar.
+Capturas de la ventana de Windows con datos de prueba. Los códigos de la imagen son ficticios.
 
-Proyecto independiente sin afiliación con Riot Games.
+## Demostración
+
+Pulsa **Probar sin PC** en Android. En la sala puedes buscar a un amigo de ejemplo o pulsar **Buscar partida**. Después de unos segundos, acepta la partida simulada, veta un campeón y selecciona otro. Abre **Páginas y editor de runas** para probar el editor. Los cambios de la demo son temporales y no llegan al cliente de League. Los retratos requieren conexión a Internet.
+
+## Funciones
+
+- Salas de reclutamiento normal, clasificatoria Solo/Dúo, flexible y ARAM. Preferencias de posición e invitaciones por nombre desde la lista de amigos.
+- Búsqueda y cancelación de cola, aceptación y rechazo manuales.
+- Campeones con buscador y retratos. Preselección, veto y elección con comprobación del turno en el PC. El cliente decide si el campeón está disponible.
+- Solicitud y respuesta a intercambios de posición y orden cuando el cliente los expone.
+- Selección de hechizos y activación de páginas. El editor permite cambiar las dos ramas, cuatro runas principales, dos secundarias y tres fragmentos. Guardar sobrescribe la página editable seleccionada previa confirmación.
+
+## Arquitectura
+
+```text
+Android (Java) ── HTTPS 8787 ──► puente local (Node.js) ──► cliente de League
+     │                                ▲
+     └── descubrimiento UDP 8788      │ inicio y cierre
+                             bandeja de Windows (C#)
+```
+
+El ejecutable incluye su entorno en la carpeta portable. El puente arranca al abrir la ventana. El QR incorpora la huella del certificado temporal y un secreto de un solo uso. El PIN utiliza un intercambio SRP con seis intentos por sesión. Los códigos caducan a los tres minutos. La sesión termina al desconectar o tras quince minutos sin actividad. El móvil consulta el estado en primer plano cada 1,6 segundos.
+
+Usa una red privada de confianza. Si Windows solicita permiso de red, limita el acceso a redes privadas. No abras puertos en el router. Si el PIN falla en una red que bloquea la difusión UDP, prueba el QR. Si hay varias tarjetas de red, selecciona la dirección del adaptador que comparte red con el móvil. Generar códigos nuevos desconecta al dispositivo anterior.
+
+Si League está en una ruta personalizada, abre el cliente antes de generar los códigos. También puedes definir LEAGUE_LOCKFILE con la ruta del archivo lockfile. No publiques el archivo, las claves de sesión ni capturas de códigos activos.
+
+## Desarrollo
+
+- **Windows** · Node.js 24 x64 y .NET Framework 4.8. Ejecuta `./windows/build.ps1` desde PowerShell. El script obtiene QRCoder, comprueba su hash y empaqueta el entorno local en `build/DraftLink-Windows.zip`.
+- **Android** · Android Studio, SDK 36.1 y Gradle 9.3.1 instalado. Ejecuta `gradle :app:assembleDebug` desde la raíz. El repositorio no incluye el wrapper.
+- **Pruebas** · Ejecuta `node --test league.test.mjs loadout.test.mjs`. Las pruebas usan datos simulados y no modifican tu cuenta.
+
+## Estado de validación
+
+Se han probado en PC el inicio del puente, la lectura del QR con ZXing, el PIN, la detección local y el rechazo de códigos reutilizados. Falta validar en Android físico y con el cliente real, especialmente los intercambios, las páginas de runas y las diferencias entre modos. El cliente local puede cambiar entre parches. La aplicación no controla al personaje durante una partida.
+
+Proyecto independiente sin afiliación ni respaldo de Riot Games. Datos y retratos de League of Legends a través de [CommunityDragon](https://communitydragon.org/). Lectura de QR con [ZXing](https://github.com/zxing/zxing) y generación con [QRCoder](https://github.com/codebude/QRCoder).
