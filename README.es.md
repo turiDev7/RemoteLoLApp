@@ -57,7 +57,7 @@ La integración utiliza interfaces no oficiales de Riot y el registro local de V
 
 ## Probar sin PC
 
-En Android pulsa **Probar sin PC** y elige League o VALORANT. La demo de League incluye búsqueda, selección, runas y aspectos. La de VALORANT funciona sin conexión e incluye modos, búsqueda, selección de agentes, invitaciones y una colección de ejemplo con variantes. Los cambios son temporales y no afectan a las cuentas de juego.
+En Android pulsa **Probar sin PC** y elige League o VALORANT. La demo de League incluye búsqueda, selección, runas y aspectos. La de VALORANT funciona sin conexión e incluye modos, búsqueda, selección de agentes, invitaciones y una colección con propiedad simulada. Los cambios son temporales y no afectan a las cuentas de juego.
 
 ## Cómo funciona
 

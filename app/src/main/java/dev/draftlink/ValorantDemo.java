@@ -5,7 +5,7 @@ import java.util.function.LongSupplier;
 
 /** Local, offline responses in the same shape as the Valorant bridge. */
 final class ValorantDemo {
-    private final JSONArray agents,skins;
+    private final JSONArray agents,skins,weapons;
     private final JSONArray queues=new JSONArray();
     private String phase="lobby",queue="unrated",selected="",invited="";
     private long transition;
@@ -17,6 +17,7 @@ final class ValorantDemo {
         this.clock=clock;
         JSONObject catalog=new JSONObject(json);
         agents=catalog.getJSONArray("agents");skins=catalog.getJSONArray("skins");
+        weapons=catalog.optJSONArray("weapons");
         for(String q:new String[]{"unrated","competitive","swiftplay","premier","deathmatch","training",
             "skirmish2v2","hurm","spikerush","ggteam","custom"})queues.put(q);
     }
@@ -37,6 +38,36 @@ final class ValorantDemo {
     }
     private JSONObject error(String message)throws JSONException{return new JSONObject().put("error",message);}
     private JSONObject ok()throws JSONException{return new JSONObject().put("ok",true);}
+    private JSONArray collection()throws JSONException{
+        JSONArray result=new JSONArray();
+        for(int i=0;weapons!=null && i<weapons.length();i++){
+            JSONObject weapon=weapons.optJSONObject(i),equipped=null;
+            for(int j=0;j<skins.length();j++){
+                JSONObject skin=skins.optJSONObject(j);
+                if(weapon.optString("weapon").equals(skin.optString("weapon")) && skin.optBoolean("equipped")){
+                    equipped=skin;break;
+                }
+            }
+            JSONObject entry=new JSONObject().put("weapon",weapon.optString("weapon"))
+                .put("weaponName",weapon.optString("weaponName")).put("category",weapon.optString("category"));
+            if(equipped!=null)for(String key:new String[]{"skin","chroma","name","image","tile"})
+                entry.put(key,equipped.get(key));
+            result.put(entry);
+        }
+        return result;
+    }
+    private JSONArray weaponSkins(String weapon){
+        java.util.ArrayList<JSONObject> result=new java.util.ArrayList<>();
+        for(int i=0;i<skins.length();i++){
+            JSONObject skin=skins.optJSONObject(i);
+            if(weapon.equals(skin.optString("weapon")))result.add(skin);
+        }
+        result.sort((a,b)->{
+            int available=Boolean.compare(b.optBoolean("available"),a.optBoolean("available"));
+            return available!=0?available:Boolean.compare(b.optBoolean("equipped"),a.optBoolean("equipped"));
+        });
+        return new JSONArray(result);
+    }
     private void update(){
         if(transition==0 || clock.getAsLong()<transition)return;
         transition=0;
@@ -93,6 +124,8 @@ final class ValorantDemo {
                 if(!value.equals("friend1") && !value.equals("friend2"))return error("Amigo no disponible");
                 invited=value.equals("friend1")?"Luna#EUW":"Nova#EUW";return ok();
             case "valSkins":return new JSONObject().put("skins",skins);
+            case "valCollection":return new JSONObject().put("weapons",collection());
+            case "valWeaponSkins":return new JSONObject().put("skins",weaponSkins(value));
             case "valEquip":{
                 JSONObject chosen=null;
                 for(int i=0;i<skins.length();i++){

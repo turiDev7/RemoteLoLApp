@@ -62,6 +62,8 @@ final class Language {
             "Colección de aspectos|Skin collection\nElegir agente|Choose agent\nFijar agente|Lock agent\nAgentes|Agents\n"+
             "Selección de agente|Agent selection\nVolver a juegos|Back to games\nSala|Lobby\nEn cola|In queue\nCola|Queue\n"+
             "Finalizar partida de prueba|Finish demo match\nPreseleccionado|Selected\nFijado|Locked\n"+
+            "Armas cortas|Sidearms\nEscopetas|Shotguns\nFusiles de precisión|Sniper rifles\n"+
+            "Armas pesadas|Heavy weapons\nCuerpo a cuerpo|Melee\n"+
             "Cambiar cola|Change queue\nCola: |Queue: \nTú|You\nAliado |Ally \n"+
             "Arena clásica|Classic Arena\nEntrenamiento|Training\nPosición principal|Primary position\nPosición secundaria|Secondary position\n"+
             "⌄   Elegir campeón|⌄   Choose champion\n⌄   Elegir campeón para banear|⌄   Choose champion to ban\n"+

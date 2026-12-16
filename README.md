@@ -57,7 +57,7 @@ This integration uses unofficial Riot interfaces and the local VALORANT log to d
 
 ## Try without League
 
-Tap **Try without a PC** in Android and choose League or VALORANT. The League demo includes matchmaking, selection, runes and skins. The offline VALORANT demo includes game modes, matchmaking, agent selection, invitations and a sample skin collection with variants. Changes are temporary and do not affect game accounts.
+Tap **Try without a PC** in Android and choose League or VALORANT. The League demo includes matchmaking, selection, runes and skins. The offline VALORANT demo includes game modes, matchmaking, agent selection, invitations and a skin collection with simulated ownership. Changes are temporary and do not affect game accounts.
 
 ## Architecture
 

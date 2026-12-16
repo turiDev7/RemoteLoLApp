@@ -95,6 +95,8 @@ const catalogCache=new Map()
 const agentType='01bb38e1-da47-4e6a-9b3d-945fe4655707'
 const skinType='e7c63390-eda7-46e0-bb7a-a6abdacd2433'
 const chromaType='3ad1b2b2-acdb-4524-852f-954a76ddae0a'
+const skinImage=(skin,chroma)=>chroma?.displayIcon ||
+  (chroma===skin?.chromas?.[0] ? skin?.displayIcon : chroma?.fullRender) || chroma?.fullRender || skin?.displayIcon || ''
 async function catalog(kind){
   const old=catalogCache.get(kind)
   if(old && Date.now()-old.time<3600000)return old.data
@@ -118,11 +120,22 @@ export function ownedSkinOptions(weapons,owned,variants,loadout){
       const available=!!(level || base) && (first || chromas.has(chroma.uuid.toLowerCase()))
       result.push({weapon:item.uuid,weaponName:item.displayName,skin:skin.uuid,
         level:level?.uuid || levels[0]?.uuid,chroma:chroma.uuid,name:chroma.displayName || skin.displayName,
-        available,image:chroma.fullRender || skin.displayIcon || '',equipped:loadout.Guns?.some(g=>
+        available,image:skinImage(skin,chroma),equipped:loadout.Guns?.some(g=>
           g.ID===item.uuid && g.SkinID===skin.uuid && g.ChromaID===chroma.uuid) || false})
     }
   }
   return result
+}
+
+export function weaponCollection(weapons,loadout){
+  return weapons.map(weapon=>{
+    const gun=loadout.Guns?.find(g=>g.ID===weapon.uuid)
+    const skin=weapon.skins?.find(s=>s.uuid===gun?.SkinID)
+    const chroma=skin?.chromas?.find(c=>c.uuid===gun?.ChromaID) || skin?.chromas?.[0]
+    return {weapon:weapon.uuid,weaponName:weapon.displayName,category:weapon.shopData?.category || 'Melee',
+      skin:skin?.uuid || '',chroma:chroma?.uuid || '',name:chroma?.displayName || skin?.displayName || '',
+      image:skinImage(skin,chroma) || weapon.displayIcon || ''}
+  })
 }
 
 export async function executeValorant(command,sessionFactory=riotSession){
@@ -208,10 +221,24 @@ export async function executeValorant(command,sessionFactory=riotSession){
     }
     return {ok:true}
   }
+  if(action==='valCollection'){
+    const [loadout,weapons]=await Promise.all([getLoadout(),catalog('weapons')])
+    return {weapons:weaponCollection(weapons,loadout)}
+  }
+  if(action==='valWeaponSkins'){
+    if(!safeId(a))fail('Arma inválida')
+    const [loadout,skins,variants,weapons]=await Promise.all([getLoadout(),
+      entitlement(skinType),entitlement(chromaType),catalog('weapons')])
+    const weapon=weapons.find(w=>w.uuid===a)
+    if(!weapon)fail('Arma no disponible')
+    const options=ownedSkinOptions([weapon],skins,variants,loadout)
+    options.sort((x,y)=>Number(y.available)-Number(x.available) || Number(y.equipped)-Number(x.equipped))
+    return {skins:options}
+  }
   if(action==='valSkins' || action==='valEquip'){
     const [loadout,skins,variants,weapons]=await Promise.all([getLoadout(),
       entitlement(skinType),entitlement(chromaType),catalog('weapons')])
-    const options=ownedSkinOptions(weapons,skins,variants,loadout)
+    const options=ownedSkinOptions(action==='valEquip'?weapons.filter(w=>w.uuid===a):weapons,skins,variants,loadout)
     if(action==='valSkins')return {skins:options}
     const chosen=options.find(x=>x.weapon===a && x.chroma===b)
     const gun=loadout.Guns?.find(x=>x.ID===a)

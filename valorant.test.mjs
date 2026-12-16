@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {executeValorant,ownedSkinOptions} from './valorant.mjs'
+import {executeValorant,ownedSkinOptions,weaponCollection} from './valorant.mjs'
 
 const id='11111111-1111-1111-1111-111111111111'
 const partyId='22222222-2222-2222-2222-222222222222'
@@ -34,6 +34,44 @@ test('shows locked cosmetics and marks owned and equipped variants',()=>{
   assert.deepEqual(options.map(x=>x.chroma),['baseColor','defaultColor','extraColor','lockedColor','other'])
   assert.deepEqual(options.map(x=>x.available),[true,true,true,false,false])
   assert.equal(options[2].equipped,true)
+})
+
+test('collection shows the equipped chroma for every weapon',()=>{
+  const weapons=[{uuid:'weapon',displayName:'Vandal',shopData:{category:'Rifles'},skins:[
+    {uuid:'skin',displayName:'Skin',chromas:[{uuid:'base',displayIcon:'base.png'},
+      {uuid:'color',displayName:'Blue',displayIcon:'blue.png'}]}]}]
+  assert.deepEqual(weaponCollection(weapons,{Guns:[{ID:'weapon',SkinID:'skin',ChromaID:'color'}]}),
+    [{weapon:'weapon',weaponName:'Vandal',category:'Rifles',skin:'skin',chroma:'color',name:'Blue',image:'blue.png'}])
+})
+
+test('lists all variants owned first and only equips available skins of the selected weapon',async()=>{
+  const {executeValorant:execute}=await import('./valorant.mjs?collection-test')
+  const weapon={uuid:partyId,displayName:'Vandal',shopData:{category:'Rifles'},skins:[
+    {uuid:'locked',displayName:'Locked',levels:[{uuid:'lockedLevel'}],chromas:[{uuid:'lockedColor'}]},
+    {uuid:'base',displayName:'Vandal',levels:[{uuid:'baseLevel'}],chromas:[{uuid:'baseColor'}]},
+    {uuid:'owned',displayName:'Owned',levels:[{uuid:'ownedLevel'}],chromas:[{uuid:'ownedColor'},{uuid:'extra'}]}]}
+  const loadout={Guns:[{ID:partyId,SkinID:'base',ChromaID:'baseColor'}]}
+  const writes=[]
+  const session=async()=>({id,remote:async(host,path,method='GET',body)=>{
+    if(method==='PUT'){writes.push(body);return {}}
+    if(path.includes('/personalization/'))return loadout
+    if(path.includes('/store/v1/entitlements/'))return {Entitlements:[{ItemID:'ownedLevel'},{ItemID:'extra'}]}
+    throw Error('Unexpected request')
+  }})
+  const original=globalThis.fetch
+  globalThis.fetch=async()=>new Response(JSON.stringify({data:[weapon]}))
+  try{
+    const overview=await execute({action:'valCollection'},session)
+    assert.equal(overview.weapons[0].chroma,'baseColor')
+    const {skins}=await execute({action:'valWeaponSkins',a:partyId},session)
+    assert.deepEqual(skins.map(s=>s.available),[true,true,true,false])
+    assert.equal(skins[0].chroma,'baseColor')
+    await assert.rejects(execute({action:'valEquip',a:partyId,b:'lockedColor'},session),/no disponible/)
+    assert.equal(writes.length,0)
+    await execute({action:'valEquip',a:partyId,b:'extra'},session)
+    assert.equal(writes[0].Guns[0].ChromaID,'extra')
+    assert.equal((await execute({action:'valCollection'},session)).weapons[0].chroma,'extra')
+  }finally{globalThis.fetch=original}
 })
 test('reports an active match before trying to open a party',async()=>{
   const session=async()=>({id,remote:async(host,path)=>{

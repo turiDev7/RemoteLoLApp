@@ -157,9 +157,9 @@ public final class ValorantActivity extends Activity {
                     if(friends!=null)Picker.show(this,"Invitar a la sala",friends,false,f->send("valInvite",f.optString("id"),null,null));
                 }));
             }
-            button("Colección de aspectos",()->send("valSkins",null,null,r->{
+            button("Colección de aspectos",()->send("valCollection",null,null,r->{
                 if(r.has("error")){Toast.makeText(this,r.optString("error"),1).show();return;}
-                skinCollection(r.optJSONArray("skins"));
+                skinCollection(r.optJSONArray("weapons"));
             }));
         }
         button(demo!=null?"Salir de la demo":"Volver a juegos",this::finish);
@@ -269,22 +269,135 @@ public final class ValorantActivity extends Activity {
                 (int)(getResources().getDisplayMetrics().heightPixels*.85f));
         }
     }
-    private void skinCollection(JSONArray skins){
-        if(skins==null)return;
-        java.util.LinkedHashMap<String,JSONArray> groups=new java.util.LinkedHashMap<>();
-        java.util.LinkedHashMap<String,String> names=new java.util.LinkedHashMap<>();
-        for(int i=0;i<skins.length();i++){
-            JSONObject skin=skins.optJSONObject(i);
-            String key=skin.optString("weapon");
-            if(!groups.containsKey(key)){groups.put(key,new JSONArray());names.put(key,skin.optString("weaponName"));}
-            groups.get(key).put(skin);
+    private void skinCollection(JSONArray weapons){
+        if(weapons==null)return;
+        Dialog dialog=new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Rift.INK);root.setPadding(dp(12),dp(10),dp(12),dp(10));
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView heading=Rift.text(this,Language.t("Colección de aspectos"),22,Rift.GOLD);
+        header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        Button close=new Button(this);close.setText(Language.t("Cerrar"));
+        close.setOnClickListener(v->dialog.dismiss());header.addView(close);root.addView(header);
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        renderWeapons(content,weapons);
+        dialog.setContentView(root);dialog.show();
+        Window window=dialog.getWindow();
+        if(window!=null){
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            window.setLayout(getResources().getDisplayMetrics().widthPixels-dp(16),
+                (int)(getResources().getDisplayMetrics().heightPixels*.92f));
         }
-        String[] keys=groups.keySet().toArray(new String[0]), titles=new String[keys.length];
-        for(int i=0;i<keys.length;i++)titles[i]=names.get(keys[i]);
-        new AlertDialog.Builder(this).setTitle(Language.t("Colección de aspectos"))
-            .setItems(titles,(d,i)->picker("Aspectos",groups.get(keys[i]),true,
-                item->send("valEquip",item.optString("weapon"),item.optString("chroma"),null)))
-            .setNegativeButton(Language.t("Cerrar"),null).show();
+    }
+    private String weaponCategory(String category){
+        switch(category){
+            case "Pistols":return Language.t("Armas cortas");
+            case "SMGs":return "SMG";
+            case "Shotguns":return Language.t("Escopetas");
+            case "Rifles":return "Rifles";
+            case "Sniper Rifles":return Language.t("Fusiles de precisión");
+            case "Heavy Weapons":return Language.t("Armas pesadas");
+            case "Melee":return Language.t("Cuerpo a cuerpo");
+            default:return category;
+        }
+    }
+    private void renderWeapons(LinearLayout content,JSONArray weapons){
+        content.removeAllViews();
+        java.util.LinkedHashSet<String> categories=new java.util.LinkedHashSet<>(java.util.Arrays.asList(
+            "Pistols","SMGs","Shotguns","Rifles","Sniper Rifles","Heavy Weapons","Melee"));
+        for(int i=0;i<weapons.length();i++)categories.add(weapons.optJSONObject(i).optString("category"));
+        for(String category:categories){
+            java.util.ArrayList<JSONObject> group=new java.util.ArrayList<>();
+            for(int i=0;i<weapons.length();i++){
+                JSONObject weapon=weapons.optJSONObject(i);
+                if(category.equals(weapon.optString("category")))group.add(weapon);
+            }
+            if(group.isEmpty())continue;
+            TextView title=Rift.text(this,weaponCategory(category).toUpperCase(java.util.Locale.ROOT),18,Rift.GOLD);
+            title.setPadding(dp(3),dp(14),0,dp(5));content.addView(title);
+            LinearLayout row=null;
+            for(int i=0;i<group.size();i++){
+                if(i%2==0){
+                    row=new LinearLayout(this);content.addView(row,new LinearLayout.LayoutParams(-1,-2));
+                }
+                JSONObject weapon=group.get(i);
+                LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(dp(5),dp(5),dp(5),dp(6));
+                card.setBackground(Rift.frame(0xff122633,0xff385665,dp(1)));
+                ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                card.addView(image,-1,dp(72));load(image,weapon);
+                TextView name=Rift.text(this,weapon.optString("weaponName"),16,Rift.IVORY);
+                card.addView(name);
+                TextView skin=Rift.text(this,weapon.optString("name"),12,Rift.GOLD);
+                skin.setMaxLines(2);card.addView(skin);
+                card.setOnClickListener(v->send("valWeaponSkins",weapon.optString("weapon"),null,data->{
+                    if(data.has("error")){Toast.makeText(this,data.optString("error"),1).show();return;}
+                    showWeaponSkins(weapon, data.optJSONArray("skins"),content);
+                }));
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
+                lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(card,lp);
+                if(i==group.size()-1 && i%2==0)row.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+            }
+        }
+    }
+    private void showWeaponSkins(JSONObject weapon,JSONArray skins,LinearLayout content){
+        if(skins==null)return;
+        java.util.ArrayList<JSONObject> items=new java.util.ArrayList<>();
+        for(int i=0;i<skins.length();i++)items.add(skins.optJSONObject(i));
+        items.sort((a,b)->{
+            int available=Boolean.compare(b.optBoolean("available"),a.optBoolean("available"));
+            return available!=0?available:Boolean.compare(b.optBoolean("equipped"),a.optBoolean("equipped"));
+        });
+        ListView list=new ListView(this);
+        list.setAdapter(new BaseAdapter(){
+            public int getCount(){return items.size();}
+            public Object getItem(int i){return items.get(i);}
+            public long getItemId(int i){return i;}
+            public boolean areAllItemsEnabled(){return false;}
+            public boolean isEnabled(int i){return items.get(i).optBoolean("available");}
+            public View getView(int i,View old,ViewGroup parent){
+                JSONObject skin=items.get(i);
+                LinearLayout row;
+                if(old==null){
+                    row=new LinearLayout(ValorantActivity.this);row.setGravity(Gravity.CENTER_VERTICAL);
+                    row.setPadding(dp(6),dp(4),dp(6),dp(4));
+                    ImageView image=new ImageView(ValorantActivity.this);
+                    image.setScaleType(ImageView.ScaleType.FIT_CENTER);row.addView(image,dp(116),dp(60));
+                    TextView text=Rift.text(ValorantActivity.this,"",16,Rift.IVORY);
+                    text.setPadding(dp(8),0,0,0);row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
+                }else row=(LinearLayout)old;
+                ImageView image=(ImageView)row.getChildAt(0);
+                TextView text=(TextView)row.getChildAt(1);
+                boolean available=skin.optBoolean("available");
+                image.setImageDrawable(null);image.setAlpha(available?1f:.4f);
+                load(image,skin);
+                text.setText((available?"":"🔒  ")+skin.optString("name")+(skin.optBoolean("equipped")?"  ✓":""));
+                return row;
+            }
+        });
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(weapon.optString("weaponName"))
+            .setView(list).setNegativeButton(Language.t("Cerrar"),null).create();
+        list.setOnItemClickListener((parent,view,index,id)->{
+            JSONObject skin=items.get(index);
+            if(!skin.optBoolean("available"))return;
+            if(skin.optBoolean("equipped")){dialog.dismiss();return;}
+            list.setEnabled(false);
+            send("valEquip",skin.optString("weapon"),skin.optString("chroma"),result->{
+                if(result.has("error")){
+                    list.setEnabled(true);Toast.makeText(this,result.optString("error"),1).show();return;
+                }
+                dialog.dismiss();
+                send("valCollection",null,null,updated->{
+                    if(updated.has("error")){Toast.makeText(this,updated.optString("error"),1).show();return;}
+                    JSONArray weapons=updated.optJSONArray("weapons");
+                    if(weapons!=null)renderWeapons(content,weapons);
+                });
+            });
+        });
+        dialog.show();Rift.skin(dialog);
     }
     private JSONObject find(JSONArray list,String id){
         for(int i=0;list!=null && i<list.length();i++)if(list.optJSONObject(i).optString("id").equalsIgnoreCase(id))return list.optJSONObject(i);
@@ -317,13 +430,38 @@ public final class ValorantActivity extends Activity {
         list.setOnItemClickListener((p,v,i,id)->{dialog.dismiss();choose.accept(items.optJSONObject(i));});
         Rift.skin(dialog);
     }
+    private void load(ImageView image,JSONObject item){
+        String url=item.optString("image");
+        int tile=item.optInt("tile",-1);
+        if(demo==null || tile<0 || tile>=96 || !url.matches("valorant/collection-[0-9]+[.]jpg")){
+            load(image,url);return;
+        }
+        String key=url+"#"+tile;
+        image.setTag(key);
+        Bitmap cached=cache.get(key);if(cached!=null){image.setImageBitmap(cached);return;}
+        images.execute(()->{
+            try(InputStream in=getAssets().open(url)){
+                BitmapRegionDecoder decoder=BitmapRegionDecoder.newInstance(in,false);
+                if(decoder==null)return;
+                try{
+                    int x=(tile%8)*256,y=(tile/8)*112;
+                    Bitmap bmp=decoder.decodeRegion(new android.graphics.Rect(x,y,x+256,y+112),null);
+                    if(bmp!=null){
+                        cache.put(key,bmp);
+                        image.post(()->{if(key.equals(image.getTag()))image.setImageBitmap(bmp);});
+                    }
+                }finally{decoder.recycle();}
+            }catch(IOException ignored){}
+        });
+    }
     private void load(ImageView image,String url){
+        image.setTag(url);
         if(demo!=null && url!=null && url.matches("valorant/[a-z0-9-]+\\.png")){
             Bitmap cached=cache.get(url);if(cached!=null){image.setImageBitmap(cached);return;}
             images.execute(()->{
                 try(InputStream in=getAssets().open(url)){
                     Bitmap bmp=BitmapFactory.decodeStream(in);
-                    if(bmp!=null){cache.put(url,bmp);image.post(()->image.setImageBitmap(bmp));}
+                    if(bmp!=null){cache.put(url,bmp);image.post(()->{if(url.equals(image.getTag()))image.setImageBitmap(bmp);});}
                 }catch(IOException ignored){}
             });
             return;

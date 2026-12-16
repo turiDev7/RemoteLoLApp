@@ -13,8 +13,9 @@ public class ValorantDemoTest {
             "{\"id\":\"jett\",\"name\":\"Jett\",\"available\":true},"+
             "{\"id\":\"sage\",\"name\":\"Sage\",\"available\":true},"+
             "{\"id\":\"locked\",\"name\":\"Locked\",\"available\":false}],"+
-            "\"skins\":[{\"weapon\":\"vandal\",\"chroma\":\"base\",\"available\":true,\"equipped\":true},"+
-            "{\"weapon\":\"vandal\",\"chroma\":\"other\",\"available\":true},"+
+            "\"weapons\":[{\"weapon\":\"vandal\",\"weaponName\":\"Vandal\",\"category\":\"Rifles\"}],"+
+            "\"skins\":[{\"weapon\":\"vandal\",\"skin\":\"base\",\"chroma\":\"base\",\"name\":\"Base\",\"image\":\"sheet\",\"tile\":0,\"available\":true,\"equipped\":true},"+
+            "{\"weapon\":\"vandal\",\"skin\":\"other\",\"chroma\":\"other\",\"name\":\"Other\",\"image\":\"sheet\",\"tile\":1,\"available\":true},"+
             "{\"weapon\":\"vandal\",\"chroma\":\"locked\",\"available\":false}]}",time::get);
     }
     @Test public void playsThroughQueueSelectionAndMatch()throws Exception{
@@ -46,5 +47,16 @@ public class ValorantDemoTest {
         JSONArray skins=demo.send("valSkins",null,null).getJSONArray("skins");
         assertFalse(skins.getJSONObject(0).getBoolean("equipped"));
         assertTrue(skins.getJSONObject(1).getBoolean("equipped"));
+    }
+    @Test public void collectionTracksEquippedSkinAndListsOwnedFirst()throws Exception{
+        JSONObject weapon=demo.send("valCollection",null,null).getJSONArray("weapons").getJSONObject(0);
+        assertEquals("base",weapon.getString("chroma"));
+        assertTrue(demo.send("valEquip","vandal","other").getBoolean("ok"));
+        weapon=demo.send("valCollection",null,null).getJSONArray("weapons").getJSONObject(0);
+        assertEquals("other",weapon.getString("chroma"));
+        assertEquals(1,weapon.getInt("tile"));
+        JSONArray options=demo.send("valWeaponSkins","vandal",null).getJSONArray("skins");
+        assertEquals("other",options.getJSONObject(0).getString("chroma"));
+        assertFalse(options.getJSONObject(2).getBoolean("available"));
     }
 }
