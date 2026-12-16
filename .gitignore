@@ -8,3 +8,5 @@ build/
 .env
 lockfile
 app/src/main/assets/art/
+/AGENTS.md
+/PROJECT_STATE.md
