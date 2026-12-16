@@ -39,7 +39,7 @@ final class Rift extends Drawable {
     }
     static TextView text(Context c,String title,int size,int color){
         TextView t=new TextView(c);
-        t.setText(title);t.setTextColor(color);t.setTextSize(size);
+        t.setText(Language.t(title));t.setTextColor(color);t.setTextSize(size);
         t.setTypeface(Typeface.SERIF,Typeface.BOLD);
         return t;
     }

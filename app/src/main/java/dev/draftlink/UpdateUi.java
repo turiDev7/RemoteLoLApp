@@ -65,7 +65,7 @@ final class UpdateUi {
         if(!resumed){noticeTitle=title;noticeMessage=message;return;}
         noticeTitle=null;noticeMessage=null;
         new AlertDialog.Builder(activity).setTitle(title).setMessage(message)
-            .setPositiveButton("Cerrar",null).show();
+            .setPositiveButton(Language.t("Cerrar"),null).show();
     }
     private void show(){
         if(!resumed || pending==null || dialog!=null || downloading)return;
@@ -76,10 +76,10 @@ final class UpdateUi {
             return;
         }
         Updates.Release release=pending;
-        dialog=new AlertDialog.Builder(activity).setTitle("Hay una nueva versión disponible")
-            .setMessage("DraftLink "+release.tag)
-            .setPositiveButton("Actualizar",(d,w)->begin())
-            .setNegativeButton("Cancelar",(d,w)->dismiss(release)).create();
+        dialog=new AlertDialog.Builder(activity).setTitle(Language.t("Hay una nueva versión disponible"))
+            .setMessage(Language.t("DraftLink ")+release.tag)
+            .setPositiveButton(Language.t("Actualizar"),(d,w)->begin())
+            .setNegativeButton(Language.t("Cancelar"),(d,w)->dismiss(release)).create();
         dialog.setOnCancelListener(d->dismiss(release));
         dialog.setOnDismissListener(d->dialog=null);
         dialog.show();Rift.skin(dialog);
@@ -93,9 +93,9 @@ final class UpdateUi {
     }
     private void begin(){
         if(!activity.getPackageManager().canRequestPackageInstalls()){
-            new AlertDialog.Builder(activity).setTitle("Permiso de instalación")
-                .setMessage("Android necesita que permitas instalar aplicaciones desde DraftLink.")
-                .setNegativeButton("Cancelar",null).setPositiveButton("Abrir ajustes",(d,w)->{
+            new AlertDialog.Builder(activity).setTitle(Language.t("Permiso de instalación"))
+                .setMessage(Language.t("Android necesita que permitas instalar aplicaciones desde DraftLink."))
+                .setNegativeButton(Language.t("Cancelar"),null).setPositiveButton(Language.t("Abrir ajustes"),(d,w)->{
                     settings=true;
                     activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:"+activity.getPackageName())));

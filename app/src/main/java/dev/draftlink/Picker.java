@@ -92,8 +92,8 @@ final class Picker {
         LinearLayout rows=new LinearLayout(host);
         rows.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(rows);
-        AlertDialog dialog=new AlertDialog.Builder(host).setTitle("Aspectos").setView(scroll)
-            .setNegativeButton("Cerrar",null).create();
+        AlertDialog dialog=new AlertDialog.Builder(host).setTitle(Language.t("Aspectos")).setView(scroll)
+            .setNegativeButton(Language.t("Cerrar"),null).create();
         for(int i=0;i<list.length();i++){
             JSONObject skin=list.optJSONObject(i);
             FrameLayout card=new FrameLayout(host);
@@ -124,7 +124,7 @@ final class Picker {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(unit*2,unit,unit*2,unit);
         EditText search=new EditText(a);
-        search.setHint("Buscar por nombre");
+        search.setHint(Language.t("Buscar por nombre"));
         search.setSingleLine();
         root.addView(search);
         root.setBackgroundColor(Rift.INK);
@@ -165,13 +165,13 @@ final class Picker {
                 if(portraits)portrait((ImageView)row.getChildAt(0),item.optInt("id")%60000);
                 if(friends)profile((ImageView)row.getChildAt(0),item.optInt("icon"));
                 if(spells)((ImageView)row.getChildAt(0)).setImageBitmap(Rift.icon(a,"summoner",item.optInt("id")));
-                ((TextView)row.getChildAt(1)).setText(item.optString("name")+(friends?"  ·  "+(item.optBoolean("online")?"En línea":"Desconectado")+(item.optString("folder").isEmpty()?"":" / "+item.optString("folder")):""));
+                ((TextView)row.getChildAt(1)).setText(item.optString("name")+(friends?"  ·  "+Language.t(item.optBoolean("online")?"En línea":"Desconectado")+(item.optString("folder").isEmpty()?"":" / "+item.optString("folder")):""));
                 return row;
             }
         };
         list.setAdapter(adapter);
-        AlertDialog dialog=new AlertDialog.Builder(a).setTitle(title).setView(root)
-            .setNegativeButton("Cerrar",null).create();
+        AlertDialog dialog=new AlertDialog.Builder(a).setTitle(Language.t(title)).setView(root)
+            .setNegativeButton(Language.t("Cerrar"),null).create();
         list.setOnItemClickListener((v,row,i,id)->{dialog.dismiss();choose.accept(rows.get(i));});
         search.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}
@@ -187,7 +187,7 @@ final class Picker {
                 list.setSelection(0);
             }
         });
-        search.setText("");
+        search.setText(Language.t(""));
         dialog.show();
         Rift.skin(dialog);
         dialog.getWindow().setLayout(-1,-2);

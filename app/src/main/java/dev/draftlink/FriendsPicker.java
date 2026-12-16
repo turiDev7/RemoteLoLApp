@@ -42,7 +42,8 @@ final class FriendsPicker {
             public boolean hasStableIds(){return true;}
             public boolean isChildSelectable(int g,int c){return true;}
             public View getGroupView(int g,boolean expanded,View old,ViewGroup parent){
-                TextView text=Rift.text(host,(expanded?"▾  ":"▸  ")+names.get(g)+"  ("+getChildrenCount(g)+")",17,Rift.GOLD);
+                String name=g==names.size()-1?Language.t("Desconectados"):names.get(g);
+                TextView text=Rift.text(host,(expanded?"▾  ":"▸  ")+name+"  ("+getChildrenCount(g)+")",17,Rift.GOLD);
                 text.setGravity(Gravity.CENTER_VERTICAL);
                 text.setPadding(unit*2,0,unit,0);
                 text.setBackgroundColor(0xff102b39);
@@ -64,8 +65,8 @@ final class FriendsPicker {
                 return row;
             }
         });
-        AlertDialog dialog=new AlertDialog.Builder(host).setTitle("Invitar a la sala")
-            .setView(list).setNegativeButton("Cerrar",null).create();
+        AlertDialog dialog=new AlertDialog.Builder(host).setTitle(Language.t("Invitar a la sala"))
+            .setView(list).setNegativeButton(Language.t("Cerrar"),null).create();
         list.setOnChildClickListener((parent,view,g,c,id)->{
             JSONObject friend=members.get(g).get(c);
             dialog.dismiss();

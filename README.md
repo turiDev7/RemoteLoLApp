@@ -1,106 +1,109 @@
 ﻿# RiftBeacon · DraftLink
 
-Controla la sala y la selección de campeones o agentes de **League of Legends** y **VALORANT** desde Android. RiftBeacon conecta el móvil con el cliente del PC mediante un puente local de Windows.
+Control your **League of Legends** or **VALORANT** lobby and champion or agent selection from Android. RiftBeacon connects your phone to the PC client through a local Windows bridge.
 
-La aplicación está diseñada para la fase previa a la partida. El cliente de League sigue ejecutándose en el PC y determina qué acciones están disponibles.
+The app focuses on the pre-match phase. The game client runs on the PC and determines which actions are available.
 
-**Versión 0.8.0** · Android 8 o posterior · Windows x64
+[Leer en español](README.es.md)
 
-## Interfaz
+**Version 0.8.1** · Android 8 or later · Windows x64
 
-| Windows · Vinculación | Android · Sala de demostración |
+## Interface
+
+| Windows · Pairing | Android · Demo lobby |
 | --- | --- |
-| ![Ventana de vinculación de Windows](docs/screenshots/windows.png) | <img src="docs/screenshots/android-lobby.png" width="270" alt="Sala de Android en modo demo"> |
+| ![Windows pairing window](docs/screenshots/windows.png) | <img src="docs/screenshots/android-lobby.png" width="270" alt="Android demo lobby"> |
 
-| Android · Confirmación | Android · Selección |
+| Android · Ready check | Android · Selection |
 | --- | --- |
-| <img src="docs/screenshots/android-ready.png" width="270" alt="Confirmación de partida en Android"> | <img src="docs/screenshots/android-draft.png" width="270" alt="Selección de campeones en Android"> |
+| <img src="docs/screenshots/android-ready.png" width="270" alt="Android ready check"> | <img src="docs/screenshots/android-draft.png" width="270" alt="Android champion selection"> |
 
-Las capturas de Android proceden de la demo instalada en un emulador. La ventana de Windows se renderizó con un QR y un PIN ficticios. No se muestran credenciales de una sesión real.
+Android screenshots use the emulator demo. The Windows window uses a fictional QR code and PIN. No live pairing credentials are shown.
 
-## Qué puedes hacer
+## Features
 
-- **Salas y colas** — Crear o abandonar salas, elegir modo y posiciones, buscar o cancelar partidas y aceptar o rechazar la confirmación.
-- **Amigos** — Invitar desde carpetas expandibles que reflejan la organización del cliente. Los desconectados aparecen en un grupo separado. También puedes responder a invitaciones recibidas.
-- **Selección** — Buscar campeones por nombre, preseleccionar, vetar y fijar cuando corresponda a tu turno. Consultar aliados e intercambiar posiciones u orden si League lo permite.
-- **Configuración** — Cambiar hechizos, editar páginas de runas y elegir aspectos disponibles del campeón fijado.
-- **Chat** — Leer y enviar mensajes de selección. El historial se actualiza automáticamente mientras el chat está abierto.
-- **Avisos** — Recibir notificaciones de partida encontrada en segundo plano, responder desde la notificación y silenciar el sonido desde la pantalla de modos. El sonido incluido es una señal original inspirada en League.
-- **Actualizaciones** — Consultar las releases de GitHub desde Android o Windows. La instalación requiere confirmación cuando corresponde.
+- **Lobbies and queues** — Create or leave lobbies, choose modes and positions, search or cancel, and accept or decline a ready check.
+- **Friends** — Invite from expandable folders matching the client. Offline friends appear in a separate group. Respond to incoming invitations.
+- **League selection** — Search champions, hover, ban and lock when it is your turn. View allies and request position or pick-order swaps when available.
+- **Loadout** — Change spells, edit rune pages and select available champion skins.
+- **Chat** — Read and send selection chat messages. The history refreshes automatically while open.
+- **Alerts** — Receive background match notifications, respond from the notification and mute the original League-inspired sound on the mode screen.
+- **Language** — Tap the current language flag in Android to switch between Spanish and English. The preference is saved.
+- **Updates** — Check GitHub releases from Android or Windows and confirm installation when required.
 
-Los modos y acciones disponibles dependen del cliente, la región y la fase de la sesión.
+Available modes and actions depend on the client, region and session phase.
 
-## Cómo conectar
+## Connect
 
-1. Descarga los paquetes de la sección [Releases](https://github.com/turiDev7/RemoteLoLApp/releases) si hay una versión publicada. También puedes compilar el proyecto siguiendo las instrucciones de desarrollo.
-2. Extrae **todo** `DraftLink-Windows.zip` y ejecuta `DraftLink.exe` desde la carpeta portable. Abre League en el PC.
-3. Haz doble clic en el icono de la bandeja de Windows para ver el QR y el PIN.
-4. Abre la app Android y escanea el QR o introduce el PIN de ocho cifras. Ambos dispositivos deben estar en la misma red privada.
-5. Cierra la ventana de Windows para dejar el puente en la bandeja. Android mostrará la fase del cliente y reconectará cuando sea posible.
+1. Download the packages from [Releases](https://github.com/turiDev7/RemoteLoLApp/releases) if a release is available, or build the project below.
+2. Extract **all** of `DraftLink-Windows.zip` and run `DraftLink.exe` from the portable folder. Open the desired game on the PC.
+3. Double-click the Windows tray icon to show the QR code and PIN.
+4. Scan the QR code or enter the eight-digit PIN in Android. Both devices must be on the same private network.
+5. Choose **League of Legends** or **VALORANT**. Close the Windows window to keep the bridge in the tray.
 
-Si falla el PIN, prueba el QR y comprueba la red privada y el firewall. Los códigos caducan. Generar códigos nuevos invalida la vinculación anterior. No abras puertos en el router ni compartas códigos activos.
+If PIN pairing fails, try the QR code and check the private network and firewall. Codes expire, and generating new ones invalidates the previous pairing. Do not open router ports or share active codes.
 
-Para una instalación de League personalizada, configura `LEAGUE_LOCKFILE` con la ruta del lockfile. No publiques ese archivo ni sus credenciales.
+For a custom League installation, set `LEAGUE_LOCKFILE` to the lockfile path. Never publish that file or its credentials.
 
 ## VALORANT
 
-Con VALORANT abierto y la sesión iniciada en Riot Client, elige VALORANT en Android después de vincular el PC. Puedes invitar amigos, elegir una cola disponible, iniciar o cancelar la búsqueda y preseleccionar o fijar manualmente un agente. La selección de los aliados se actualiza mientras la pantalla está abierta.
+With VALORANT open and signed in through Riot Client, invite friends, choose an eligible queue, start or cancel matchmaking, and manually select or lock an agent. Allies' selections refresh while the screen is open.
 
-La colección muestra aspectos disponibles según los datos de propiedad del cliente, con imágenes del catálogo público. Puedes cambiar el aspecto equipado desde la sala o durante la búsqueda cuando Riot acepte la operación.
+The collection shows available owned cosmetics with catalog images. Change the equipped skin in the lobby or during queueing when Riot accepts the operation.
 
-La integración utiliza interfaces no oficiales de Riot y el registro local de VALORANT para detectar la región. Riot puede cambiar o restringir estas interfaces. La integración con una cuenta real está pendiente de validación.
+This integration uses unofficial Riot interfaces and the local VALORANT log to detect the region. Riot may change or restrict these interfaces. Live-account validation is pending.
 
-## Probar sin League
+## Try without League
 
-En Android pulsa **Probar sin PC**. La demo simula una sala, la búsqueda y la confirmación, y permite explorar la selección, las runas y los aspectos. Sus cambios son temporales y no afectan a una cuenta de League.
+Tap **Try without a PC** in Android. The demo simulates a lobby, matchmaking and a ready check, and lets you explore selection, runes and skins. Changes are temporary and do not affect a League account.
 
-## Cómo funciona
+## Architecture
 
 ```text
-Android ── HTTPS local :8787 ──► Puente Node.js ──► Cliente de League
-   └──── descubrimiento UDP :8788 ────┘
-                          Bandeja Windows (C#)
+Android ── local HTTPS :8787 ──► Node.js bridge ──► Game client / Riot services
+   └──── UDP discovery :8788 ────┘
+                          Windows tray (C#)
 ```
 
-Android verifica la huella del certificado del puente. El QR contiene un secreto de un solo uso y el PIN utiliza un intercambio SRP. La sesión se mantiene en la red local. El puente accede a la API local del cliente de League para consultar el estado y ejecutar las acciones solicitadas.
+Android verifies the bridge certificate fingerprint. The QR code contains a single-use secret and the PIN uses SRP. Pairing traffic stays on the local network. The bridge queries the game client and, for VALORANT, Riot services to perform requested actions.
 
-Usa una red de confianza y permite el tráfico de Windows solo en redes privadas. Android puede solicitar permisos de cámara, notificaciones e instalación de actualizaciones.
+Use a trusted network and allow Windows traffic only on private networks. Android may request camera, notification and update installation permissions.
 
-## Desarrollo
+## Development
 
 ### Windows
 
-Requisitos de compilación: PowerShell, .NET Framework 4.8 y Node.js 24 x64.
+Build requirements are PowerShell, .NET Framework 4.8 and Node.js 24 x64.
 
 ```powershell
 ./windows/build.ps1
 ```
 
-El script prepara el entorno portable y genera `build/DraftLink-Windows.zip`.
+The script prepares the portable environment and creates `build/DraftLink-Windows.zip`.
 
 ### Android
 
-Instala el SDK Android 36.1 y Gradle 9.3.1. Desde la raíz:
+Install Android SDK 36.1 and Gradle 9.3.1. From the repository root:
 
 ```sh
 node artwork.mjs
 gradle :app:assembleDebug
 ```
 
-El script de recursos obtiene retratos de Data Dragon y CommunityDragon. El repositorio no incluye el wrapper de Gradle. Para actualizar una instalación existente, firma el APK con la misma clave que la versión instalada.
+The artwork script downloads portraits from Data Dragon and CommunityDragon. The repository does not include a Gradle wrapper. Sign updates with the same key as the installed APK.
 
-### Pruebas
+### Tests
 
 ```sh
 node --test league.test.mjs loadout.test.mjs valorant.test.mjs
 ```
 
-Las pruebas usan respuestas simuladas. La integración con League, las notificaciones y la interfaz requieren también pruebas en dispositivos reales.
+Tests use simulated responses. League, VALORANT, notifications and the interface also require testing with real clients and devices.
 
-### Publicar una versión
+### Publishing
 
-Incrementa `versionCode` y `versionName` en `app/build.gradle` y la versión en `windows/Updates.cs`. Compila ambos paquetes y publica una release estable con `DraftLink.apk` y `DraftLink-Windows.zip`. El ZIP debe contener la carpeta portable. Los clientes verifican el digest SHA-256 de GitHub.
+Increment `versionCode` and `versionName` in `app/build.gradle` and the version in `windows/Updates.cs`. Build both packages and publish a stable release with `DraftLink.apk` and `DraftLink-Windows.zip`. The ZIP must contain the portable folder. Clients verify the GitHub SHA-256 digest.
 
-## Créditos
+## Credits
 
-Proyecto independiente sin afiliación ni respaldo de Riot Games. Recursos de [Data Dragon](https://developer.riotgames.com/docs/lol#data-dragon) y [CommunityDragon](https://communitydragon.org/). Lectura QR con [ZXing](https://github.com/zxing/zxing) y generación con [QRCoder](https://github.com/codebude/QRCoder).
+Independent project, unaffiliated with or endorsed by Riot Games. Game assets from [Data Dragon](https://developer.riotgames.com/docs/lol#data-dragon), [CommunityDragon](https://communitydragon.org/) and [Valorant API](https://valorant-api.com/). QR scanning uses [ZXing](https://github.com/zxing/zxing), and generation uses [QRCoder](https://github.com/codebude/QRCoder).

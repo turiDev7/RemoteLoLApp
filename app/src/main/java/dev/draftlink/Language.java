@@ -1,0 +1,129 @@
+package dev.draftlink;
+
+import android.app.AlertDialog;
+import android.content.Context;
+import android.graphics.*;
+import android.graphics.drawable.Drawable;
+import android.view.View;
+import java.util.HashMap;
+import java.util.Map;
+
+final class Language {
+    private static boolean english;
+    private static final Map<String,String> words=new HashMap<>();
+    static {
+        String entries=
+            "Conecta tu PC|Connect your PC\n"+
+            "Haz doble clic en la D de la bandeja de Windows. Usa la misma red que tu PC.|Double-click the D in the Windows tray. Use the same network as your PC.\n"+
+            "Escanear código QR|Scan QR code\nO introduce el PIN de 8 cifras|Or enter the 8-digit PIN\n"+
+            "Conectar con PIN|Connect with PIN\nReconectar PC guardado|Reconnect saved PC\n"+
+            "Probar sin PC|Try without a PC\nBuscar actualizaciones|Check for updates\nDesconectar|Disconnect\n"+
+            "Elige un juego|Choose a game\nPC conectado|PC connected\nCambiar juego|Change game\n"+
+            "Faltan cifras del PIN|Enter all PIN digits\nNo se pudo cargar la demo.|Could not load the demo.\n"+
+            "Puedes usar el PIN sin dar acceso a la cámara.|You can use the PIN without camera access.\n"+
+            "Buscando el PC…|Looking for the PC…\nCargando…|Loading…\nEnviando…|Sending…\n"+
+            "Comprueba la red y los códigos. Si el PIN falla, prueba el QR.|Check the network and codes. If the PIN fails, try the QR code.\n"+
+            "Sin respuesta. Comprueba el PC y la red.|No response. Check the PC and network.\nEsperando a League|Waiting for League\n"+
+            "No hay amigos disponibles.|No friends available.\nNo hay aspectos disponibles|No skins available\n"+
+            "Esperando al resto de jugadores…|Waiting for the other players…\nPartida rechazada|Match declined\n"+
+            "Sala creada|Lobby created\nAcción enviada|Action sent\nDemo · Acción simulada|Demo · Simulated action\n"+
+            "No se pudo enviar el mensaje. Inténtalo de nuevo.|Could not send the message. Try again.\n"+
+            "PARTIDA ENCONTRADA|MATCH FOUND\nACEPTAR|ACCEPT\nRECHAZAR|DECLINE\n"+
+            "Esperando a que termine la confirmación…|Waiting for the ready check to end…\n"+
+            "Crear sala|Create lobby\nConfirmar|Confirm\nVolver a la sala|Back to lobby\nSalir de la demo|Exit demo\n"+
+            "Sonido de partida: activado|Match sound: on\nSonido de partida: silenciado|Match sound: muted\n"+
+            "Invitar a la sala|Invite to lobby\n＋   Invitar a la sala|＋   Invite to lobby\nInvitar amigos|Invite friends\n"+
+            "Cambiar modo|Change mode\nSalir de la sala|Leave lobby\n¿Salir de la sala?|Leave the lobby?\n"+
+            "Iniciar práctica|Start practice\nBuscar partida|Find match\nCancelar búsqueda|Cancel search\n"+
+            "Buscando partida|Finding match\nPartida terminada|Match ended\nPlay again · Volver a la sala|Play again · Back to lobby\n"+
+            "Salir|Exit\nChat de selección|Selection chat\nEsperando al cliente de League…|Waiting for the League client…\n"+
+            "Cargar campeones y runas|Load champions and runes\nSelección|Selection\nTU EQUIPO|YOUR TEAM\nEQUIPO RIVAL|OPPOSING TEAM\n"+
+            "Tus posiciones|Your positions\nSuperior|Top\nJungla|Jungle\nCentral|Middle\nInferior|Bottom\nApoyo|Support\nRelleno|Fill\n"+
+            "Sin asignar|Unassigned\nSin elegir|Not selected\nPrincipal|Primary\nSecundaria|Secondary\n"+
+            "Todavía no hay mensajes.|No messages yet.\nEsperando al chat de League…|Waiting for League chat…\n"+
+            "Escribe un mensaje|Write a message\nCerrar|Close\nEnviar|Send\nCancelar|Cancel\nVolver|Back\nAceptar|Accept\nRechazar|Decline\n"+
+            "Buscar por nombre|Search by name\nEn línea|Online\nDesconectado|Offline\nDesconectados|Offline\nGeneral|General\n"+
+            "Expulsar|Remove\nDar liderazgo|Transfer leadership\nAspectos|Skins\nAspectos disponibles|Available skins\n"+
+            "Colección de aspectos|Skin collection\nElegir agente|Choose agent\nFijar agente|Lock agent\nAgentes|Agents\n"+
+            "Selección de agente|Agent selection\nVolver a juegos|Back to games\nSala|Lobby\nEn cola|In queue\nCola|Queue\n"+
+            "Cambiar cola|Change queue\nCola: |Queue: \nTú|You\nAliado |Ally \n"+
+            "Arena clásica|Classic Arena\nEntrenamiento|Training\nPosición principal|Primary position\nPosición secundaria|Secondary position\n"+
+            "⌄   Elegir campeón|⌄   Choose champion\n⌄   Elegir campeón para banear|⌄   Choose champion to ban\n"+
+            "Elegir campeón|Choose champion\nCambiar de rol|Swap position\nCambiar pick order|Swap pick order\n"+
+            "Cambiar hechizo|Change spell\nEditar página|Edit page\nEditar página de runas|Edit rune page\n"+
+            "Páginas de runas|Rune pages\nGUARDAR|SAVE\nElige cuatro runas principales y dos secundarias de filas distintas.|Choose four primary runes and two secondary runes from different rows.\n"+
+            "Elige dos runas secundarias de filas distintas.|Choose two secondary runes from different rows.\n"+
+            "Revisa la página seleccionada.|Check the selected page.\nSin páginas disponibles.|No pages available.\nNo hay páginas editables|No editable pages\n"+
+            "No hay intercambios disponibles con este jugador.|No swaps available with this player.\nTu turno ha terminado|Your turn has ended\n"+
+            "Hay una nueva versión disponible|A new version is available\nActualizar|Update\nAbrir ajustes|Open settings\nPermiso de instalación|Installation permission\n"+
+            "Android necesita que permitas instalar aplicaciones desde DraftLink.|Android needs permission to install apps from DraftLink.\n"+
+            "Permite instalar actualizaciones desde DraftLink para continuar.|Allow updates from DraftLink to continue.\n"+
+            "No se pudieron consultar las actualizaciones|Could not check for updates\nActualizaciones|Updates\n"+
+            "No hay una versión publicada más reciente.|No newer release is available.\nCentra el QR de DraftLink en la cámara|Center the DraftLink QR code in the camera\n"+
+            "Solicitar|Request\nClave|Keystone\nFragmentos|Shards\n"+
+            "Aspectos · |Skins · \nCola: |Queue: \nJugador |Player \nAliado |Ally \nInvitación de |Invitation from \n"+
+            "Gestionar a |Manage \nIntercambios con |Swaps with \n"+
+            "Sin respuesta del PC|No response from PC\nAcción no disponible|Action unavailable\n"+
+            "Acción Valorant: Abre VALORANT para detectar la región|Open VALORANT to detect the region\n"+
+            "Acción Valorant: Abre VALORANT para gestionar la sala|Open VALORANT to manage the lobby\n"+
+            "Acción Valorant: Agente no disponible|Agent unavailable\n"+
+            "Acción Valorant: Agente no adquirido|Agent not owned\n"+
+            "Acción Valorant: Preselecciona primero el agente|Select the agent first\n"+
+            "Acción Valorant: Aspecto no disponible|Skin unavailable\n"+
+            "Acción Valorant: Cola no disponible|Queue unavailable\n"+
+            "Idioma|Language\nEspañol|Spanish\nInglés|English";
+        for(String line:entries.split("\n")){
+            String[] pair=line.split("\\|",2);
+            if(pair.length==2)words.put(pair[0],pair[1]);
+        }
+    }
+    static void init(Context c){english=c.getSharedPreferences("language",0).getBoolean("english",false);}
+    static String t(String text){
+        if(!english || text==null)return text;
+        String exact=words.get(text);
+        if(exact!=null)return exact;
+        for(String prefix:new String[]{"◈   ","◇   ","＋   ","◈  ","♜  ","⚔  ","♢  ","✧  ","▾  ","▸  "}){
+            if(text.startsWith(prefix))return prefix+t(text.substring(prefix.length()));
+        }
+        if(text.startsWith("Tú · "))return "You · "+text.substring(5);
+        for(String prefix:new String[]{"Aspectos · ","Cola: ","Jugador ","Aliado ","Invitación de ","Gestionar a ","Intercambios con "}){
+            if(text.startsWith(prefix))return words.getOrDefault(prefix,prefix)+text.substring(prefix.length());
+        }
+        return text;
+    }
+    static void show(Context c,Runnable changed){
+        new AlertDialog.Builder(c).setTitle(t("Idioma"))
+            .setSingleChoiceItems(new String[]{"Español","English"},english?1:0,(d,i)->{
+                english=i==1;
+                c.getSharedPreferences("language",0).edit().putBoolean("english",english).apply();
+                d.dismiss();changed.run();
+            }).setNegativeButton(t("Cancelar"),null).show();
+    }
+    static View flagButton(Context c,Runnable click){
+        View v=new View(c){
+            final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+            protected void onDraw(Canvas canvas){
+                float w=getWidth(),h=getHeight(),fw=Math.min(w*.64f,h*1.6f),fh=fw*.62f;
+                canvas.save();canvas.translate((w-fw)/2,(h-fh)/2);canvas.scale(fw/100,fh/62);
+                canvas.clipRect(0,0,100,62);
+                if(!english){
+                    p.setColor(0xffaa151b);canvas.drawRect(0,0,100,62,p);
+                    p.setColor(0xfff1bf00);canvas.drawRect(0,15,100,47,p);
+                    p.setColor(0xffaa151b);canvas.drawRect(25,25,31,37,p);
+                }else{
+                    p.setColor(0xff012169);canvas.drawRect(0,0,100,62,p);
+                    p.setColor(0xffffffff);p.setStrokeWidth(12);
+                    canvas.drawLine(0,0,100,62,p);canvas.drawLine(100,0,0,62,p);
+                    p.setColor(0xffc8102e);p.setStrokeWidth(5);
+                    canvas.drawLine(0,0,100,62,p);canvas.drawLine(100,0,0,62,p);
+                    p.setColor(0xffffffff);canvas.drawRect(39,0,61,62,p);canvas.drawRect(0,21,100,41,p);
+                    p.setColor(0xffc8102e);canvas.drawRect(44,0,56,62,p);canvas.drawRect(0,26,100,36,p);
+                }
+                canvas.restore();
+            }
+        };
+        v.setContentDescription(t("Idioma")+": "+(english?"English":"Español"));
+        v.setOnClickListener(view->show(c,()->{v.invalidate();v.setContentDescription(t("Idioma")+": "+(english?"English":"Español"));click.run();}));
+        return v;
+    }
+}

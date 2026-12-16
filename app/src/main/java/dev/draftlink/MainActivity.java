@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
 
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        Language.init(this);
         try{artwork=new JSONObject(skinData());}catch(Exception e){artwork=new JSONObject();}
         ScrollView scroll = new ScrollView(this);
         scroll.setBackground(new Rift());
@@ -61,6 +62,10 @@ public class MainActivity extends Activity {
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Rift.INK);
+        LinearLayout languageBar=new LinearLayout(this);
+        languageBar.setGravity(Gravity.END);
+        languageBar.addView(Language.flagButton(this,this::refreshLanguage),dp(56),dp(38));
+        root.addView(languageBar,-1,-2);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         dock=new LinearLayout(this);
         dock.setOrientation(LinearLayout.VERTICAL);
@@ -98,7 +103,7 @@ public class MainActivity extends Activity {
     }
     private TextView label(String s, int size, int color) {
         TextView t = new TextView(this);
-        t.setText(s);
+        t.setText(Language.t(s));
         t.setTextColor(color);
         t.setShadowLayer(4,0,2,0xff000000);
         t.setTextSize(size);
@@ -117,7 +122,7 @@ public class MainActivity extends Activity {
     }
     private Button button(String title, Runnable fn) {
         Button b = new Button(this);
-        b.setText(title);
+        b.setText(Language.t(title));
         b.setTypeface(android.graphics.Typeface.SERIF,1);
         b.setAllCaps(true);
         b.setTextColor(Rift.GOLD);
@@ -135,6 +140,12 @@ public class MainActivity extends Activity {
         return b;
     }
     private void clear() { dock.removeAllViews();panel.removeViews(3,panel.getChildCount()-3); }
+    private void refreshLanguage(){
+        if(demo!=null && latest!=null){render(latest);return;}
+        if(bridge==null){pairing();return;}
+        if(game.equals("lol") && latest!=null){previous="";render(latest);return;}
+        chooseGame();
+    }
     private void pairing() {
         if(bridge!=null)new PairStore(this).clear();
         generation++;
@@ -152,13 +163,13 @@ public class MainActivity extends Activity {
         bridge = null;
         game="";
         demo=null;
-        ((TextView)panel.getChildAt(0)).setText("◆   D R A F T L I N K     /     04");
+        ((TextView)panel.getChildAt(0)).setText(Language.t("◆   D R A F T L I N K     /     04"));
         catalog=null; latest=null; waiting.clear();
         busy = false;
         previous = "";
         clear();
-        status.setText("Conecta tu PC");
-        info.setText("");
+        status.setText(Language.t("Conecta tu PC"));
+        info.setText(Language.t(""));
         section("Haz doble clic en la D de la bandeja de Windows. Usa la misma red que tu PC.");
         button("Escanear código QR", () -> {
             if (checkSelfPermission(android.Manifest.permission.CAMERA)!=0)
@@ -173,8 +184,8 @@ public class MainActivity extends Activity {
         code.setGravity(Gravity.CENTER);
         button("Conectar con PIN", () -> {
             String pin=code.getText().toString();
-            if(pin.length()!=8) {info.setText("Faltan cifras del PIN");return;}
-            code.setText("");
+            if(pin.length()!=8) {info.setText(Language.t("Faltan cifras del PIN"));return;}
+            code.setText(Language.t(""));
             connect(pin);
         });
         if(new PairStore(this).load()!=null)button("Reconectar PC guardado",()->reconnectSaved());
@@ -182,9 +193,9 @@ public class MainActivity extends Activity {
             if(busy)return;
             try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("demo.json"),"UTF-8"))){
                 demo=new Demo(reader.readLine(),artwork.toString());
-                ((TextView)panel.getChildAt(0)).setText("◆   D R A F T L I N K     /     DEMO");
+                ((TextView)panel.getChildAt(0)).setText(Language.t("◆   D R A F T L I N K     /     DEMO"));
                 poll.run();
-            }catch(Exception e){info.setText("No se pudo cargar la demo.");}
+            }catch(Exception e){info.setText(Language.t("No se pudo cargar la demo."));}
         });
         button("Buscar actualizaciones",()->{if(updates!=null)updates.check(true);});
     }
@@ -194,7 +205,7 @@ public class MainActivity extends Activity {
         if(n==7 && grants.length>0 && grants[0]==0) scan();
         else if(n==9){if(grants.length>0 && grants[0]==0)startAlerts();}
         else if(n==12){if(updates!=null)updates.permissionResult();}
-        else info.setText("Puedes usar el PIN sin dar acceso a la cámara.");
+        else info.setText(Language.t("Puedes usar el PIN sin dar acceso a la cámara."));
     }
     protected void onActivityResult(int n,int result,android.content.Intent data){
         super.onActivityResult(n,result,data);
@@ -203,7 +214,7 @@ public class MainActivity extends Activity {
     private void connect(String code){
         if(busy || code==null) return;
         busy=true;
-        info.setText("Buscando el PC…");
+        info.setText(Language.t("Buscando el PC…"));
         int session=generation;
         worker.execute(()->{
             Bridge candidate;
@@ -213,7 +224,7 @@ public class MainActivity extends Activity {
             runOnUiThread(()->{
                 if(session!=generation)return;
                 busy=false;
-                if(result==null){info.setText("Comprueba la red y los códigos. Si el PIN falla, prueba el QR.");return;}
+                if(result==null){info.setText(Language.t("Comprueba la red y los códigos. Si el PIN falla, prueba el QR."));return;}
                 bridge=result;
                 new PairStore(this).save(result.savedCode());
                 connected(result);
@@ -250,13 +261,13 @@ public class MainActivity extends Activity {
         game="";
         timer.removeCallbacks(poll);
         stopService(new android.content.Intent(this,QueueAlerts.class));
-        clear();status.setText("Elige un juego");info.setText("");
+        clear();status.setText(Language.t("Elige un juego"));info.setText(Language.t(""));
         button("League of Legends",()->{
             game="lol";
             if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
                 requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},9);
             else startAlerts();
-            clear();status.setText("PC conectado");button("Cambiar juego",this::chooseGame);
+            clear();status.setText(Language.t("PC conectado"));button("Cambiar juego",this::chooseGame);
             previous="";poll.run();
         });
         button("VALORANT",()->{
@@ -298,7 +309,7 @@ public class MainActivity extends Activity {
         Demo preview=demo;
         boolean read = action.equals("state");
         boolean query=action.equals("skins") || action.equals("catalog") || action.equals("pages") || action.equals("friends") || action.equals("chat");
-        if (!read) info.setText(query?"Cargando…":"Enviando…");
+        if (!read) info.setText(Language.t(query?"Cargando…":"Enviando…"));
         worker.execute(() -> {
             JSONObject result;
             try { result = preview==null?client.send(action,a,b):preview.send(action,a,b); }
@@ -325,22 +336,22 @@ public class MainActivity extends Activity {
                         if(visible)timer.postDelayed(retryConnection,15000);
                         return;
                     }
-                    info.setText(data == null ? "Sin respuesta. Comprueba el PC y la red." : data.optString("error"));
+                    info.setText(Language.t(data == null ? "Sin respuesta. Comprueba el PC y la red." : data.optString("error")));
                     if(!read)Toast.makeText(this,info.getText(),Toast.LENGTH_LONG).show();
                     if (read) {
                         previous = ""; dismissReady();
-                        status.setText("Esperando a League");
+                        status.setText(Language.t("Esperando a League"));
                         clear();
                         button("Desconectar",this::pairing);
                     }
                 } else if(query){
-                    info.setText("");
+                    info.setText(Language.t(""));
                     if(action.equals("catalog")){
                         catalog=data;
                         if(latest!=null)render(latest);
                     } else if(action.equals("friends")){
                         JSONArray list=data.optJSONArray("friends");
-                        if(list==null || (list.length()==0 && (data.optJSONArray("folders")==null || data.optJSONArray("folders").length()==0))) info.setText("No hay amigos disponibles.");
+                        if(list==null || (list.length()==0 && (data.optJSONArray("folders")==null || data.optJSONArray("folders").length()==0))) info.setText(Language.t("No hay amigos disponibles."));
                         else FriendsPicker.show(this,list,data.optJSONArray("folders"),f->request("invite",f.optString("id"),null));
                     } else if(action.equals("skins")){
                         JSONArray list=data.optJSONArray("skins");
@@ -351,7 +362,7 @@ public class MainActivity extends Activity {
                     if(!data.optString("phase").equals("ChampSelect") && chatDialog!=null)chatDialog.dismiss();
                     if (!previous.equals(data.toString())) {
                         previous = data.toString();
-                        info.setText("");
+                        info.setText(Language.t(""));
                         latest=data;
                         render(data);
                         if(data.optString("phase").equals("ChampSelect") && catalog==null){
@@ -370,13 +381,13 @@ public class MainActivity extends Activity {
                         ready=new AlertDialog.Builder(this).setView(waitingBox).setCancelable(false).show();
                         Rift.skin(ready);
                     }
-                    info.setText(action.equals("accept")?"Esperando al resto de jugadores…":"Partida rechazada");
+                    info.setText(Language.t(action.equals("accept")?"Esperando al resto de jugadores…":"Partida rechazada"));
                 } else if(action.equals("chatSend")){
                     timer.removeCallbacks(chatPoll);timer.post(chatPoll);
                 } else if(action.equals("lobby")){
                     previous="";
-                    info.setText("Sala creada");
-                } else info.setText(demo==null?"Acción enviada":"Demo · Acción simulada");
+                    info.setText(Language.t("Sala creada"));
+                } else info.setText(Language.t(demo==null?"Acción enviada":"Demo · Acción simulada"));
                 if(!waiting.isEmpty()){waiting.remove().run();return;}
                 if(visible)timer.postDelayed(poll,read?1200:20);
             });
@@ -399,7 +410,7 @@ public class MainActivity extends Activity {
         for(String action:new String[]{"accept","decline"}){
             boolean yes=action.equals("accept");
             Button b=new Button(this);
-            b.setText(yes?"ACEPTAR":"RECHAZAR");
+            b.setText(Language.t(yes?"ACEPTAR":"RECHAZAR"));
             b.setTextColor(yes?Rift.BLUE:Rift.GOLD);
             b.setTypeface(android.graphics.Typeface.SERIF,1);
             b.setBackground(Rift.frame(0xff152531,yes?Rift.BLUE:Rift.GOLD,dp(1)));
@@ -420,10 +431,10 @@ public class MainActivity extends Activity {
         panel.addView(new View(this),new LinearLayout.LayoutParams(-1,dp(12),1));
     }
     private String position(String role){
-        for(int i=0;i<roles.length;i++)if(roles[i].equals(role))return positions[i];
-        return role.isEmpty()?"Sin asignar":role;
+        for(int i=0;i<roles.length;i++)if(roles[i].equals(role))return Language.t(positions[i]);
+        return role.isEmpty()?Language.t("Sin asignar"):role;
     }
-    private void notice(String text){Toast.makeText(this,text,Toast.LENGTH_SHORT).show();}
+    private void notice(String text){Toast.makeText(this,Language.t(text),Toast.LENGTH_SHORT).show();}
     private void invitations(JSONObject state){
         JSONArray list=state.optJSONArray("invites");
         for(int i=0;list!=null && i<list.length();i++){
@@ -442,7 +453,7 @@ public class MainActivity extends Activity {
         }
     }
     private void modes(boolean back){
-        clear();status.setText("Crear sala");
+        clear();status.setText(Language.t("Crear sala"));
         if(!back && latest!=null)invitations(latest);
         GridLayout grid=new GridLayout(this);
         grid.setColumnCount(2);
@@ -505,7 +516,7 @@ public class MainActivity extends Activity {
         if(!target.isEmpty()){
             TextView actions=Rift.text(this,"⋮",22,Rift.GOLD);
             actions.setGravity(Gravity.CENTER);
-            actions.setContentDescription("Gestionar a "+p.optString("name"));
+            actions.setContentDescription(Language.t("Gestionar a ")+p.optString("name"));
             actions.setOnClickListener(v->manageMember(p.optString("name"),target));
             row.addView(actions,dp(48),dp(48));
         }
@@ -527,8 +538,8 @@ public class MainActivity extends Activity {
         Rift.skin(new AlertDialog.Builder(this).setTitle(name).setItems(labels,(d,i)->
             Rift.skin(new AlertDialog.Builder(this).setTitle(labels[i])
                 .setMessage(i==0?"¿Expulsar a "+name+" de la sala?":"¿Dar el liderazgo a "+name+"?")
-                .setNegativeButton("Cancelar",null)
-                .setPositiveButton("Confirmar",(confirm,w)->request(i==0?"kick":"promote",target,null)).show())
+                .setNegativeButton(Language.t("Cancelar"),null)
+                .setPositiveButton(Language.t("Confirmar"),(confirm,w)->request(i==0?"kick":"promote",target,null)).show())
         ).show());
     }
     private void refreshChat(){
@@ -560,10 +571,10 @@ public class MainActivity extends Activity {
                             JSONObject message=result.optJSONObject(i);
                             if(message!=null)lines.append(message.optString("name")).append(": ").append(message.optString("body")).append("\n");
                         }
-                        chatHistory.setText(lines.length()==0?"Todavía no hay mensajes.":lines.toString());
+                        chatHistory.setText(lines.length()==0?Language.t("Todavía no hay mensajes."):lines.toString());
                         if(bottom || result.length()==0)chatScroll.post(()->{if(chatDialog==dialog)chatScroll.fullScroll(View.FOCUS_DOWN);});
                     }
-                }else if(chatPrevious.isEmpty())chatHistory.setText("Esperando al chat de League…");
+                }else if(chatPrevious.isEmpty())chatHistory.setText(Language.t("Esperando al chat de League…"));
                 timer.removeCallbacks(chatPoll);
                 if(visible)timer.postDelayed(chatPoll,1500);
             });
@@ -581,12 +592,12 @@ public class MainActivity extends Activity {
         box.addView(chatScroll,-1,dp(220));
         EditText input=new EditText(this);
         chatInput=input;
-        input.setHint("Escribe un mensaje");
+        input.setHint(Language.t("Escribe un mensaje"));
         input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(400)});
         box.addView(input);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Chat de selección").setView(box)
-            .setNegativeButton("Cerrar",null)
-            .setPositiveButton("Enviar",null).show();
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(Language.t("Chat de selección")).setView(box)
+            .setNegativeButton(Language.t("Cerrar"),null)
+            .setPositiveButton(Language.t("Enviar"),null).show();
         chatDialog=dialog;
         dialog.setOnDismissListener(d->{
             if(chatDialog==dialog){chatDialog=null;timer.removeCallbacks(chatPoll);}
@@ -594,7 +605,7 @@ public class MainActivity extends Activity {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String message=input.getText().toString().trim();
             if(message.isEmpty())return;
-            input.setText("");request("chatSend",message,null);
+            input.setText(Language.t(""));request("chatSend",message,null);
         });
         Rift.skin(dialog);
         timer.post(chatPoll);
@@ -665,24 +676,24 @@ public class MainActivity extends Activity {
         switch(phase){
             case "None":modes(false);return;
             case "Lobby":
-                status.setText("Sala");
+                status.setText(Language.t("Sala"));
                 queueStart=0;
                 for(int i=0;i<queues.length;i++)if(queues[i]==state.optInt("queue"))mode=i;
-                section(categories[group[mode]]+"   /   "+modes[mode]);
+        section(Language.t(categories[group[mode]])+"   /   "+Language.t(modes[mode]));
                 if(group[mode]==0)lobbyPositions(state);
                 invitations(state);
                 JSONArray members=state.optJSONArray("members");
                 for(int i=0;members!=null && i<members.length();i++)member(members.optJSONObject(i),state.optInt("queue")!=-1);
                 button("＋   Invitar a la sala",()->request("friends",null,null));
                 button("Cambiar modo",()->modes(true));
-                button("Salir de la sala",()->Rift.skin(new AlertDialog.Builder(this).setTitle("¿Salir de la sala?")
-                    .setPositiveButton("Salir",(d,i)->request("leave",null,null)).setNegativeButton("Volver",null).show()));
+                button("Salir de la sala",()->Rift.skin(new AlertDialog.Builder(this).setTitle(Language.t("¿Salir de la sala?"))
+                    .setPositiveButton(Language.t("Salir"),(d,i)->request("leave",null,null)).setNegativeButton(Language.t("Volver"),null).show()));
                 spacer();
                 if(queues[mode]==-1)button("Iniciar práctica",()->request("practice",null,null));
                 else button("Buscar partida",()->request("search",null,null));
                 break;
             case "Matchmaking":case "ReadyCheck":
-                status.setText("Buscando partida");
+                status.setText(Language.t("Buscando partida"));
                 section(modes[mode]);
                 if(queueStart==0)queueStart=SystemClock.elapsedRealtime();
                 Chronometer clock=new Chronometer(this);
@@ -693,12 +704,12 @@ public class MainActivity extends Activity {
                 else button("Cancelar búsqueda",()->request("cancel",null,null));
                 break;
             case "EndOfGame":
-                status.setText("Partida terminada");
+                status.setText(Language.t("Partida terminada"));
                 button("Play again · Volver a la sala",()->request("playAgain",null,null));
                 button("Salir",()->request("leaveAfterGame",null,null));
                 break;
             case "ChampSelect":
-                status.setText("Selección");
+                status.setText(Language.t("Selección"));
                 if(demo==null)button("Chat de selección",this::showChat);
                 draft(state);break;
             default:section("Esperando al cliente de League…");
@@ -768,7 +779,7 @@ public class MainActivity extends Activity {
                     View.OnClickListener open=v->swapMenu(state,cell,playerTitle);
                     portrait.setOnClickListener(open);
                     arrow.setOnClickListener(open);
-                    portrait.setContentDescription("Intercambios con "+title);
+                    portrait.setContentDescription(Language.t("Intercambios con ")+title);
                 }
                 FrameLayout banner=new FrameLayout(this);
                 ImageView art=new ImageView(this);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -809,7 +820,7 @@ public class MainActivity extends Activity {
         if(labels.isEmpty()){notice("No hay intercambios disponibles con este jugador.");return;}
         Rift.skin(new AlertDialog.Builder(this).setTitle(name)
             .setItems(labels.toArray(new String[0]),(d,i)->actions.get(i).run())
-            .setNegativeButton("Cancelar",null).show());
+            .setNegativeButton(Language.t("Cancelar"),null).show());
     }
     private TextView control(String name,int color,Runnable onClick){
         TextView t=Rift.text(this,name,15,color);
@@ -846,7 +857,7 @@ public class MainActivity extends Activity {
         TextView pages=control((page==null?"Runas":page.optString("name"))+"  ▾",Rift.IVORY,()->request("pages",false,null));
         bar.addView(pages,new LinearLayout.LayoutParams(0,dp(44),1));
         TextView pencil=control("✎",Rift.GOLD,()->request("pages",true,null));
-        pencil.setTextSize(25);pencil.setContentDescription("Editar página de runas");
+        pencil.setTextSize(25);pencil.setContentDescription(Language.t("Editar página de runas"));
         bar.addView(pencil,dp(46),dp(44));
         JSONArray choices=catalog.optJSONArray("spells"), active=state.optJSONArray("spells");
         for(int i=0;i<2;i++){
@@ -887,7 +898,7 @@ public class MainActivity extends Activity {
         for(int i=0;i<list.length();i++){
             JSONObject swap=list.optJSONObject(i);
             int id=swap.optInt("id");
-            String[] options={"Solicitar","Aceptar","Rechazar"};
+            String[] options={Language.t("Solicitar"),Language.t("Aceptar"),Language.t("Rechazar")};
             button("Jugador "+(swap.optInt("cellId")+1)+" · "+swap.optString("state"),()->
                 new AlertDialog.Builder(this).setTitle(title).setItems(options,(d,index)->
                     request(action,id,new String[]{"request","accept","decline"}[index])).show());

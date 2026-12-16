@@ -155,7 +155,7 @@ final class Runes {
         }
     }
     private void commit(){
-        if(count()!=2){hint.setText("Elige dos runas secundarias de filas distintas.");return;}
+        if(count()!=2){hint.setText(Language.t("Elige dos runas secundarias de filas distintas."));return;}
         try{
             JSONArray ids=new JSONArray();
             for(int id:primary)ids.put(id);
@@ -164,6 +164,6 @@ final class Runes {
             JSONObject build=new JSONObject().put("primaryStyleId",main.getInt("id"))
                 .put("subStyleId",sub.getInt("id")).put("selectedPerkIds",ids);
             dialog.dismiss();save.accept(build);
-        }catch(JSONException ex){hint.setText("Revisa la página seleccionada.");}
+        }catch(JSONException ex){hint.setText(Language.t("Revisa la página seleccionada."));}
     }
 }

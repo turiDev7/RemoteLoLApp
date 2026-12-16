@@ -9,11 +9,11 @@ using System.Text;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("0.8.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.8.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.8.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.8.1.0")]
 
 static class Updates {
-    public const string Version = "0.8.0";
+    public const string Version = "0.8.1";
     const string Api = "https://api.github.com/repos/turiDev7/RemoteLoLApp/releases/latest";
     const string Prefix = "https://github.com/turiDev7/RemoteLoLApp/releases/download/";
     static readonly string[] Files = {"DraftLink.exe","node.exe","QRCoder.dll","bridge.mjs",

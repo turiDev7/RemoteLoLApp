@@ -23,7 +23,7 @@ public class Scanner extends Activity implements SurfaceHolder.Callback, Camera.
         preview.getHolder().addCallback(this);
         root.addView(preview);
         TextView hint=new TextView(this);
-        hint.setText("Centra el QR de DraftLink en la cámara");
+        hint.setText(Language.t("Centra el QR de DraftLink en la cámara"));
         hint.setGravity(Gravity.CENTER);
         hint.setBackgroundColor(0xcc0a1322);
         hint.setPadding(12,70,12,48);

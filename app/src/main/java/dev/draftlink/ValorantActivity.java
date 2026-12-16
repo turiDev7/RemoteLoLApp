@@ -25,6 +25,7 @@ public final class ValorantActivity extends Activity {
     private boolean active,busy;
     private final java.util.ArrayDeque<Runnable> pending=new java.util.ArrayDeque<>();
     private String previous="";
+    private JSONObject last;
     private final Runnable tick=()->poll();
     private int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
     @Override public void onCreate(Bundle state){
@@ -35,7 +36,13 @@ public final class ValorantActivity extends Activity {
         panel=new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(16),dp(20),dp(16),dp(20));
-        scroll.addView(panel);setContentView(scroll);
+        scroll.addView(panel);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Rift.INK);
+        LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.END);
+        bar.addView(Language.flagButton(this,()->{if(last!=null)render(last);}),dp(56),dp(38));
+        root.addView(bar,-1,-2);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        setContentView(root);
     }
     @Override public void onResume(){super.onResume();active=true;timer.post(tick);}
     @Override public void onPause(){active=false;timer.removeCallbacks(tick);super.onPause();}
@@ -44,7 +51,7 @@ public final class ValorantActivity extends Activity {
         TextView t=Rift.text(this,s,size,color);t.setPadding(0,dp(8),0,dp(8));panel.addView(t);return t;
     }
     private void button(String text,Runnable action){
-        Button b=new Button(this);b.setText(text);b.setTextColor(Rift.GOLD);
+        Button b=new Button(this);b.setText(Language.t(text));b.setTextColor(Rift.GOLD);
         b.setBackground(Rift.frame(0xdd102b39,Rift.GOLD,dp(1)));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(50));lp.topMargin=dp(6);
         panel.addView(b,lp);b.setOnClickListener(v->action.run());
@@ -86,6 +93,7 @@ public final class ValorantActivity extends Activity {
         });
     }
     private void render(JSONObject data){
+        last=data;
         panel.removeAllViews();
         label("RIFTBEACON  /  VALORANT",14,Rift.GOLD);
         String phase=data.optString("phase");
@@ -114,7 +122,7 @@ public final class ValorantActivity extends Activity {
                 if(queues!=null && data.optBoolean("owner"))button("Cambiar cola",()->{
                     String[] names=new String[queues.length()];
                     for(int i=0;i<names.length;i++)names[i]=queues.optString(i);
-                    new AlertDialog.Builder(this).setTitle("Cola").setItems(names,(d,i)->send("valQueueType",names[i],null,null)).show();
+                    new AlertDialog.Builder(this).setTitle(Language.t("Cola")).setItems(names,(d,i)->send("valQueueType",names[i],null,null)).show();
                 });
                 button("Buscar partida",()->send("valQueue",null,null,null));
                 button("Invitar amigos",()->send("valFriends",null,null,r->{
@@ -154,7 +162,7 @@ public final class ValorantActivity extends Activity {
                 text.setPadding(dp(8),0,0,0);row.addView(text);return row;
             }
         });
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title).setView(list).setNegativeButton("Cerrar",null).show();
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title).setView(list).setNegativeButton(Language.t("Cerrar"),null).show();
         list.setOnItemClickListener((p,v,i,id)->{dialog.dismiss();choose.accept(items.optJSONObject(i));});
         Rift.skin(dialog);
     }
