@@ -108,7 +108,7 @@ final class Bridge {
             http.setHostnameVerifier((host,session)->true); // Certificate identity is verified by its pinned SHA-256.
             http.setInstanceFollowRedirects(false);
             http.setConnectTimeout(3500);
-            http.setReadTimeout(6500);
+            http.setReadTimeout(action.startsWith("val")?22000:6500);
             http.setRequestMethod("POST");
             http.setDoOutput(true);
             http.setRequestProperty("Authorization", "Bearer " + token);

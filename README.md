@@ -1,10 +1,10 @@
 ﻿# RiftBeacon · DraftLink
 
-Controla la sala y la selección de campeones de **League of Legends** desde Android. RiftBeacon conecta el móvil con el cliente de League de tu PC mediante un puente local de Windows.
+Controla la sala y la selección de campeones o agentes de **League of Legends** y **VALORANT** desde Android. RiftBeacon conecta el móvil con el cliente del PC mediante un puente local de Windows.
 
 La aplicación está diseñada para la fase previa a la partida. El cliente de League sigue ejecutándose en el PC y determina qué acciones están disponibles.
 
-**Versión 0.7.11** · Android 8 o posterior · Windows x64
+**Versión 0.8.0** · Android 8 o posterior · Windows x64
 
 ## Interfaz
 
@@ -41,6 +41,14 @@ Los modos y acciones disponibles dependen del cliente, la región y la fase de l
 Si falla el PIN, prueba el QR y comprueba la red privada y el firewall. Los códigos caducan. Generar códigos nuevos invalida la vinculación anterior. No abras puertos en el router ni compartas códigos activos.
 
 Para una instalación de League personalizada, configura `LEAGUE_LOCKFILE` con la ruta del lockfile. No publiques ese archivo ni sus credenciales.
+
+## VALORANT
+
+Con VALORANT abierto y la sesión iniciada en Riot Client, elige VALORANT en Android después de vincular el PC. Puedes invitar amigos, elegir una cola disponible, iniciar o cancelar la búsqueda y preseleccionar o fijar manualmente un agente. La selección de los aliados se actualiza mientras la pantalla está abierta.
+
+La colección muestra aspectos disponibles según los datos de propiedad del cliente, con imágenes del catálogo público. Puedes cambiar el aspecto equipado desde la sala o durante la búsqueda cuando Riot acepte la operación.
+
+La integración utiliza interfaces no oficiales de Riot y el registro local de VALORANT para detectar la región. Riot puede cambiar o restringir estas interfaces. La integración con una cuenta real está pendiente de validación.
 
 ## Probar sin League
 
@@ -84,7 +92,7 @@ El script de recursos obtiene retratos de Data Dragon y CommunityDragon. El repo
 ### Pruebas
 
 ```sh
-node --test league.test.mjs loadout.test.mjs
+node --test league.test.mjs loadout.test.mjs valorant.test.mjs
 ```
 
 Las pruebas usan respuestas simuladas. La integración con League, las notificaciones y la interfaz requieren también pruebas en dispositivos reales.

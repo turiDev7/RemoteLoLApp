@@ -4,6 +4,7 @@ import {randomBytes,randomInt} from 'node:crypto'
 import {createInterface} from 'node:readline'
 import {league,execute} from './league.mjs'
 import {pairing} from './pairing.mjs'
+import {executeValorant} from './valorant.mjs'
 
 const input=createInterface({input:process.stdin})
 input.on('close',()=>process.exit())
@@ -63,15 +64,16 @@ input.once('line',line=>{
       if(command.action==='ping')return send(200,{ok:true})
       if(busy) return send(409,{error:'Ocupado'})
       busy=locked=true
-      const result=await execute(league,command)
-      send(200,['state','readyStatus','catalog','friends','pages','skins','chat'].includes(command.action)?result:{ok:true})
+      const valorant=typeof command.action==='string' && command.action.startsWith('val')
+      const result=valorant?await executeValorant(command):await execute(league,command)
+      send(200,valorant || ['state','readyStatus','catalog','friends','pages','skins','chat'].includes(command.action)?result:{ok:true})
     } catch(e) {
-      send(400,{error:/^(Acción|League HTTP|Página)/.test(e.message)?e.message:'Abre League y comprueba la sesión del PC'})
+      send(400,{error:/^(Acción|League HTTP|Valorant HTTP|Página)/.test(e.message)?e.message:'Comprueba el cliente del juego en el PC'})
     } finally {if(locked) busy=false}
   })
-  server.requestTimeout=5000
+  server.requestTimeout=20000
   server.maxConnections=12
-  server.setTimeout(8000,s=>s.destroy())
+  server.setTimeout(25000,s=>s.destroy())
   server.listen(8787,ip,()=>{
     console.log([ip,fingerprint,qr,pin].join(' '))
   })

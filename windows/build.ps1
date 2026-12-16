@@ -12,7 +12,7 @@ Invoke-WebRequest -UseBasicParsing 'https://api.nuget.org/v3-flatcontainer/qrcod
 if ((Get-FileHash "$build\qr.zip").Hash -ne 'D84BFFE9DECF1FA2B8755610407959F998209029C3B6B95A1B282CEB9983A36F') { throw 'QRCoder checksum failed' }
 Expand-Archive "$build\qr.zip" "$build\qr" -Force
 Copy-Item "$build\qr\lib\net40\QRCoder.dll" $dist -Force
-foreach ($file in 'bridge.mjs','league.mjs','loadout.mjs','pairing.mjs') {
+foreach ($file in 'bridge.mjs','league.mjs','loadout.mjs','pairing.mjs','valorant.mjs') {
     Copy-Item (Join-Path $root $file) $dist -Force
 }
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /codepage:65001 /optimize+ "/out:$dist\DraftLink.exe" "/r:$dist\QRCoder.dll" /r:System.Security.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "$PSScriptRoot\Tray.cs" "$PSScriptRoot\Updates.cs"

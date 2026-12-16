@@ -1,0 +1,184 @@
+import https from 'node:https'
+import {readFile} from 'node:fs/promises'
+import {join} from 'node:path'
+
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const platform=Buffer.from(JSON.stringify({platformType:'PC',platformOS:'Windows',
+  platformOSVersion:'10.0.19042.1.256.64bit',platformChipset:'Unknown'})).toString('base64')
+const fail=message=>{throw Error('Acción Valorant: '+message)}
+let cachedSession, sessionTime=0
+
+// Only the Riot Client's loopback certificate is self-signed. Remote TLS is verified normally.
+export function localRiotRequest(port,password,method,path){
+  if(!/^\d+$/.test(String(port)) || !path.startsWith('/'))return Promise.reject(Error('Cliente no disponible'))
+  return new Promise((resolve,reject)=>{
+    const req=https.request({hostname:'127.0.0.1',port,method,path,auth:'riot:'+password,
+      rejectUnauthorized:false,timeout:3500},res=>{
+      let data=''
+      res.setEncoding('utf8')
+      res.on('data',chunk=>{data+=chunk;if(data.length>8000000)req.destroy(Error('Respuesta demasiado larga'))})
+      res.on('end',()=>{
+        if(res.statusCode>=300)return reject(Error('Valorant HTTP '+res.statusCode))
+        try{resolve(data?JSON.parse(data):null)}catch{reject(Error('Respuesta inesperada'))}
+      })
+    })
+    req.on('timeout',()=>req.destroy(Error('Tiempo agotado')))
+    req.on('error',reject);req.end()
+  })
+}
+
+export async function riotSession(){
+  if(cachedSession && Date.now()-sessionTime<30000)return cachedSession
+  const root=process.env.LOCALAPPDATA
+  if(!root)fail('Abre Riot Client y VALORANT')
+  let lock,log
+  try{
+    lock=(await readFile(join(root,'Riot Games','Riot Client','Config','lockfile'),'utf8')).trim().split(':')
+    log=await readFile(join(root,'VALORANT','Saved','Logs','ShooterGame.log'),'utf8')
+  }catch{fail('Abre VALORANT para detectar la región')}
+  if(!lock[3] || !/^\d+$/.test(lock[2]))fail('Riot Client no está disponible')
+  const local=(path)=>localRiotRequest(lock[2],lock[3],'GET',path)
+  const token=await local('/entitlements/v1/token')
+  if(!uuid.test(token?.subject) || !token.accessToken || !token.token)fail('Inicia sesión en Riot Client')
+  const matches=[...log.matchAll(/https:\/\/glz-(na|latam|br|eu|ap|kr)-1\.(na|pbe|eu|ap|kr)\.a\.pvp\.net/g)]
+  const deployment=matches.at(-1)
+  if(!deployment)fail('No se pudo detectar la región de VALORANT')
+  const versions=[...log.matchAll(/CI server version: (\S+)/g)]
+  let version=versions.at(-1)?.[1]
+  if(!version){
+    const response=await fetch('https://valorant-api.com/v1/version',{signal:AbortSignal.timeout(4000)})
+    version=(await response.json()).data.riotClientVersion
+  }
+  const [,region,shard]=deployment
+  const headers={Authorization:'Bearer '+token.accessToken,'X-Riot-Entitlements-JWT':token.token,
+    'X-Riot-ClientPlatform':platform,'X-Riot-ClientVersion':version,'Content-Type':'application/json'}
+  async function remote(host,path,method='GET',body){
+    const base=host==='glz'?'https://glz-'+region+'-1.'+shard+'.a.pvp.net':'https://pd.'+shard+'.a.pvp.net'
+    const response=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),
+      signal:AbortSignal.timeout(5000),redirect:'error'})
+    if(!response.ok)throw Error('Valorant HTTP '+response.status)
+    const text=await response.text()
+    return text?JSON.parse(text):null
+  }
+  cachedSession={id:token.subject,local,remote}
+  sessionTime=Date.now()
+  return cachedSession
+}
+
+const catalogCache=new Map()
+async function catalog(kind){
+  const old=catalogCache.get(kind)
+  if(old && Date.now()-old.time<3600000)return old.data
+  const response=await fetch('https://valorant-api.com/v1/'+kind+'?language=es-ES',
+    {signal:AbortSignal.timeout(5000),redirect:'error'})
+  if(!response.ok)fail('Catálogo no disponible')
+  const data=(await response.json()).data
+  catalogCache.set(kind,{time:Date.now(),data})
+  return data
+}
+export function ownedSkinOptions(weapons,owned,variants,loadout){
+  const ids=new Set(owned.map(x=>x.ItemID?.toLowerCase()))
+  const chromas=new Set(variants.map(x=>x.ItemID?.toLowerCase()))
+  const result=[]
+  for(const item of weapons)for(const skin of item.skins || []){
+    const levels=skin.levels || []
+    const level=levels.filter(l=>ids.has(l.uuid.toLowerCase())).at(-1)
+    const base=skin.displayName===item.displayName
+    if(!level && !base)continue
+    for(const chroma of skin.chromas || []){
+      const first=chroma===skin.chromas[0]
+      if(!first && !chromas.has(chroma.uuid.toLowerCase()))continue
+      result.push({weapon:item.uuid,weaponName:item.displayName,skin:skin.uuid,
+        level:level?.uuid || levels[0]?.uuid,chroma:chroma.uuid,name:chroma.displayName || skin.displayName,
+        image:chroma.fullRender || skin.displayIcon || '',equipped:loadout.Guns?.some(g=>
+          g.ID===item.uuid && g.SkinID===skin.uuid && g.ChromaID===chroma.uuid) || false})
+    }
+  }
+  return result
+}
+
+export async function executeValorant(command,sessionFactory=riotSession){
+  const {action,a,b}=command
+  const {id,local,remote}=await sessionFactory()
+  const glz=(path,method,body)=>remote('glz',path,method,body)
+  const pd=(path,method,body)=>remote('pd',path,method,body)
+  const safeId=x=>typeof x==='string' && uuid.test(x)
+  const missing=async promise=>{try{return await promise}catch(e){if(e.message==='Valorant HTTP 404')return null;throw e}}
+  const preg=()=>missing(glz('/pregame/v1/players/'+id))
+  const party=async()=>{
+    const p=await missing(glz('/parties/v1/players/'+id))
+    if(!safeId(p?.CurrentPartyID))fail('Abre VALORANT para gestionar la sala')
+    return glz('/parties/v1/parties/'+p.CurrentPartyID)
+  }
+  const loadPath='/personalization/v2/players/'+id+'/playerloadout'
+  if(action==='valState'){
+    const p=await preg()
+    if(p?.MatchID && safeId(p.MatchID)){
+      const match=await glz('/pregame/v1/matches/'+p.MatchID)
+      const team=match.AllyTeam || match.Teams?.find(t=>t.Players?.some(x=>x.Subject===id))
+      const agents=(await catalog('agents')).filter(x=>x.isPlayableCharacter)
+        .map(x=>({id:x.uuid,name:x.displayName,image:x.displayIcon}))
+      return {phase:'select',match:match.ID,agents,self:id,remaining:match.PhaseTimeRemainingNS,
+        team:(team?.Players || []).map(x=>({id:x.Subject,agent:x.CharacterID,state:x.CharacterSelectionState}))}
+    }
+    const pty=await party()
+    return {phase:pty.State==='MATCHMAKING'?'queue':'lobby',self:id,queue:pty.MatchmakingData?.QueueID,
+      queues:pty.EligibleQueues || [],owner:pty.Members?.some(x=>x.Subject===id && x.IsOwner),
+      members:(pty.Members || []).map(x=>({id:x.Subject,ready:x.IsReady}))}
+  }
+  if(action==='valSelect' || action==='valLock'){
+    if(!safeId(a))fail('Agente inválido')
+    const p=await preg()
+    if(!safeId(p?.MatchID))fail('No hay selección activa')
+    const match=await glz('/pregame/v1/matches/'+p.MatchID)
+    const team=match.AllyTeam || match.Teams?.find(t=>t.Players?.some(x=>x.Subject===id))
+    const self=team?.Players?.find(x=>x.Subject===id)
+    if(!self || self.CharacterSelectionState==='locked' ||
+      team.Players.some(x=>x.Subject!==id && x.CharacterID===a && x.CharacterSelectionState==='locked'))fail('Agente no disponible')
+    const owned=await pd('/store/v1/entitlements/'+id+'/01bb38e1-da47-4e6a-9b3d-945fe4655707')
+    const agents=await catalog('agents')
+    if(!owned.Entitlements?.some(x=>x.ItemID===a) && !agents.some(x=>x.uuid===a && x.isBaseContent))fail('Agente no adquirido')
+    if(action==='valLock' && self.CharacterID!==a)fail('Preselecciona primero el agente')
+    await glz('/pregame/v1/matches/'+p.MatchID+'/'+(action==='valLock'?'lock':'select')+'/'+a,'POST')
+    return {ok:true}
+  }
+  if(action==='valFriends'){
+    const data=await local('/chat/v4/friends')
+    return {friends:(data.friends || []).filter(f=>f.game_name && f.game_tag)
+      .map(f=>({id:f.puuid,name:f.game_name+'#'+f.game_tag,online:!!f.last_online_ts,folder:'Amigos'}))}
+  }
+  if(action==='valInvite'){
+    if(!safeId(a))fail('Amigo inválido')
+    const friends=await local('/chat/v4/friends')
+    const f=friends.friends?.find(x=>x.puuid===a)
+    if(!f?.game_name || !f.game_tag)fail('Amigo no disponible')
+    const p=await party()
+    await glz('/parties/v1/parties/'+p.ID+'/invites/name/'+encodeURIComponent(f.game_name)+'/tag/'+encodeURIComponent(f.game_tag),'POST')
+    return {ok:true}
+  }
+  if(['valQueue','valCancel','valQueueType'].includes(action)){
+    const p=await party(),path='/parties/v1/parties/'+p.ID
+    if(action==='valQueueType'){
+      if(!p.EligibleQueues?.includes(a))fail('Cola no disponible')
+      await glz(path+'/queue','POST',{queueID:a})
+    }else{
+      if(action==='valQueue' && p.State==='MATCHMAKING')fail('Ya estás en cola')
+      await glz(path+'/matchmaking/'+(action==='valQueue'?'join':'leave'),'POST')
+    }
+    return {ok:true}
+  }
+  if(action==='valSkins' || action==='valEquip'){
+    const [loadout,skins,variants,weapons]=await Promise.all([pd(loadPath),
+      pd('/store/v1/entitlements/'+id+'/e7c63390-eda7-46e0-bb7a-a6abdacd2433'),
+      pd('/store/v1/entitlements/'+id+'/3ad1b2b2-acdb-4524-852f-954a76ddae0a'),catalog('weapons')])
+    const options=ownedSkinOptions(weapons,skins.Entitlements || [],variants.Entitlements || [],loadout)
+    if(action==='valSkins')return {skins:options}
+    const chosen=options.find(x=>x.weapon===a && x.chroma===b)
+    const gun=loadout.Guns?.find(x=>x.ID===a)
+    if(!chosen?.level || !gun)fail('Aspecto no disponible')
+    gun.SkinID=chosen.skin;gun.SkinLevelID=chosen.level;gun.ChromaID=chosen.chroma
+    await pd(loadPath,'PUT',{Guns:loadout.Guns,Sprays:loadout.Sprays,Identity:loadout.Identity,Incognito:loadout.Incognito})
+    return {ok:true}
+  }
+  fail('Acción desconocida')
+}

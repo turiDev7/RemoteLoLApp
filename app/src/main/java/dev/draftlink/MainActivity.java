@@ -15,6 +15,7 @@ public class MainActivity extends Activity {
     private final java.util.ArrayDeque<Runnable> waiting=new java.util.ArrayDeque<>();
     private TextView status, info;
     private Bridge bridge;
+    private String game="";
     private boolean reconnectAttempted;
     private final Runnable retryConnection=new Runnable(){
         public void run(){
@@ -149,6 +150,7 @@ public class MainActivity extends Activity {
             try{closing.send("disconnect",null,null);}catch(Exception ignored){}
         });
         bridge = null;
+        game="";
         demo=null;
         ((TextView)panel.getChildAt(0)).setText("◆   D R A F T L I N K     /     04");
         catalog=null; latest=null; waiting.clear();
@@ -241,14 +243,27 @@ public class MainActivity extends Activity {
                 timer.removeCallbacks(retryConnection);
                 bridge=result;
                 QueueAlerts.connection=result;
-                if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
-                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},9);
-                else startAlerts();
-                clear();
-                status.setText("PC conectado");
-                info.setText("");
-                button("Desconectar",this::pairing);
-                poll.run();
+                game="";
+                chooseGame();
+    }
+    private void chooseGame(){
+        game="";
+        timer.removeCallbacks(poll);
+        stopService(new android.content.Intent(this,QueueAlerts.class));
+        clear();status.setText("Elige un juego");info.setText("");
+        button("League of Legends",()->{
+            game="lol";
+            if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},9);
+            else startAlerts();
+            clear();status.setText("PC conectado");button("Cambiar juego",this::chooseGame);
+            previous="";poll.run();
+        });
+        button("VALORANT",()->{
+            game="valorant";
+            startActivity(new android.content.Intent(this,ValorantActivity.class));
+        });
+        button("Desconectar",this::pairing);
     }
     private void startAlerts(){
         startForegroundService(new android.content.Intent(this,QueueAlerts.class));
@@ -262,7 +277,8 @@ public class MainActivity extends Activity {
         }
         timer.removeCallbacks(retryConnection);
         if(bridge==null && demo==null)timer.post(retryConnection);
-        poll.run();
+        if(demo!=null || game.equals("lol"))poll.run();
+        else if(bridge!=null && game.equals("valorant"))chooseGame();
         if(chatDialog!=null && chatDialog.isShowing())timer.post(chatPoll);
     }
     public void onPause() { visible=false; QueueAlerts.inApp=false; if(updates!=null)updates.pause(); timer.removeCallbacks(poll);timer.removeCallbacks(chatPoll);timer.removeCallbacks(retryConnection); super.onPause(); }
@@ -270,6 +286,7 @@ public class MainActivity extends Activity {
 
     private void request(String action, Object a, Object b) {
         if (bridge == null && demo == null) return;
+        if(action.equals("state") && demo==null && !game.equals("lol"))return;
         if (busy) {
             if (!action.equals("state") && waiting.size()<8) waiting.add(()->request(action,a,b));
             return;
@@ -290,6 +307,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (session != generation) return;
                 busy = false;
+                if(read && demo==null && !game.equals("lol"))return;
                 if (data == null || data.has("error")) {
                     if((action.equals("accept")||action.equals("decline")) && ready!=null){
                         dismissReady();showReady();
@@ -461,6 +479,7 @@ public class MainActivity extends Activity {
             MatchSound.setEnabled(this,!MatchSound.enabled(this));
             modes(false);
         });
+        if(!back && demo==null)button("Cambiar juego",this::chooseGame);
     }
     private void member(JSONObject p,boolean showRoles){
         LinearLayout row=new LinearLayout(this);
