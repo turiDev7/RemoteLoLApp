@@ -14,6 +14,10 @@ public class MainActivity extends Activity {
     private LinearLayout panel;
     private TextView status, info;
     private Bridge bridge;
+    private JSONObject catalog;
+    private JSONObject latest;
+    private int selected, selectedAction=-1;
+    private final int[] spells={4,14};
     private boolean busy, visible;
     private String previous = "";
     private int generation;
@@ -22,7 +26,8 @@ public class MainActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(0xff0a1322);
+        scroll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xff142e3d,0xff0a1422,0xff080e19}));
         panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(22), dp(28), dp(22), dp(36));
@@ -33,8 +38,9 @@ public class MainActivity extends Activity {
             return i;
         });
         setContentView(scroll);
-        label("D R A F T L I N K    /    01", 13, 0xff62e3cd);
-        status = label("", 29, 0xffffffff);
+        label("◆   D R A F T L I N K     /     02", 13, 0xff62e3cd);
+        status = label("", 34, 0xffffe2a8);
+        status.setTypeface(android.graphics.Typeface.SERIF,1);
         info = label("", 15, 0xffffce89);
         pairing();
     }
@@ -63,20 +69,21 @@ public class MainActivity extends Activity {
         add(e);
         return e;
     }
-    private long number(EditText e) { return Long.parseLong(e.getText().toString()); }
     private void button(String title, Runnable fn) {
         Button b = new Button(this);
         b.setText(title);
         b.setAllCaps(false);
         b.setTextColor(0xff76efda);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xff183047);
+        boolean accent=title.startsWith("Escanear") || title.equals("Buscar partida") || title.equals("Aceptar") || title.startsWith("Elegir campeón");
+        bg.setColor(accent?0xff67e5ce:0xff162c40);
+        bg.setStroke(dp(1),accent?0xff67e5ce:0xff2b485e);
+        if(accent)b.setTextColor(0xff082532);
+        b.setMinHeight(dp(54));
+        b.setTextSize(16);
         bg.setCornerRadius(dp(14));
         b.setBackground(bg);
-        b.setOnClickListener(v -> {
-            try { fn.run(); }
-            catch (NumberFormatException ex) { info.setText("Introduce los ID numéricos."); }
-        });
+        b.setOnClickListener(v -> fn.run());
         add(b);
     }
     private Spinner options(String... names) {
@@ -91,6 +98,7 @@ public class MainActivity extends Activity {
         generation++;
         timer.removeCallbacks(poll);
         bridge = null;
+        catalog=null; latest=null; selected=0;
         busy = false;
         previous = "";
         clear();
@@ -163,7 +171,8 @@ public class MainActivity extends Activity {
         int session = generation;
         Bridge client = bridge;
         boolean read = action.equals("state");
-        if (!read) info.setText("Enviando…");
+        boolean query=action.equals("catalog") || action.equals("pages") || action.equals("friends");
+        if (!read) info.setText(query?"Cargando…":"Enviando…");
         worker.execute(() -> {
             JSONObject result;
             try { result = client.send(action,a,b); }
@@ -180,11 +189,26 @@ public class MainActivity extends Activity {
                         clear();
                         button("Desconectar",this::pairing);
                     }
+                } else if(query){
+                    info.setText("");
+                    if(action.equals("catalog")){
+                        catalog=data;
+                        if(latest!=null)render(latest);
+                    } else if(action.equals("friends")){
+                        JSONArray list=data.optJSONArray("friends");
+                        if(list==null || list.length()==0) info.setText("No hay amigos disponibles.");
+                        else Picker.show(this,"Invitar a la sala",list,false,f->request("invite",f.optString("id"),null));
+                    } else pages(data.optJSONArray("pages"));
                 } else if (read) {
                     if (!previous.equals(data.toString())) {
                         previous = data.toString();
                         info.setText("");
+                        latest=data;
                         render(data);
+                        if(data.optString("phase").equals("ChampSelect") && catalog==null){
+                            request("catalog",null,null);
+                            return;
+                        }
                     }
                 } else info.setText("Acción enviada");
                 if (visible) timer.postDelayed(poll,read ? 1600 : 150);
@@ -200,13 +224,13 @@ public class MainActivity extends Activity {
             case "Lobby":
                 status.setText("Sala");
                 button("Buscar partida", () -> request("search",null,null));
-                EditText friend = field("ID de invocador",false);
-                button("Invitar", () -> request("invite",number(friend),null));
+                button("Invitar a un amigo", () -> request("friends",null,null));
                 section("Posición principal y secundaria");
                 String[] roles = {"TOP","JUNGLE","MIDDLE","BOTTOM","UTILITY","FILL"};
-                Spinner first = options(roles), second = options(roles);
+                String[] positions={"Superior","Jungla","Central","Inferior","Apoyo","Relleno"};
+                Spinner first = options(positions), second = options(positions);
                 second.setSelection(1);
-                button("Guardar posiciones", () -> request("roles",first.getSelectedItem(),second.getSelectedItem()));
+                button("Guardar posiciones", () -> request("roles",roles[first.getSelectedItemPosition()],roles[second.getSelectedItemPosition()]));
                 // Mode changes are also available from an existing lobby.
             case "None":
                 if (phase.equals("None")) status.setText("Jugar");
@@ -234,35 +258,78 @@ public class MainActivity extends Activity {
     }
 
     private void draft(JSONObject state) {
-        String turn = state.optString("turn");
-        int id = state.optInt("actionId");
-        if (turn.equals("ban") || turn.equals("pick")) {
-            section(turn.equals("ban") ? "Tu veto" : "Tu elección");
-            EditText champ = field("ID del campeón",false);
-            if (turn.equals("pick")) button("Preseleccionar", () -> request("hover",number(champ),id));
-            button(turn.equals("ban") ? "Confirmar veto" : "Fijar campeón", () -> request(turn,number(champ),id));
+        String turn=state.optString("turn");
+        int id=state.optInt("actionId");
+        if(catalog==null){
+            button("Cargar campeones y runas",()->request("catalog",null,null));
+            return;
+        }
+        JSONArray champs=catalog.optJSONArray("champions");
+        if(id!=selectedAction){ selected=0;selectedAction=id; }
+        if(turn.equals("ban") || turn.equals("pick")){
+            section(turn.equals("ban")?"Tu veto":"Tu elección");
+            button(selected==0?"Elegir campeón":"Cambiar · "+Picker.name(champs,selected),()->
+                Picker.show(this,"Campeones",champs,true,c->{
+                    if(latest!=null && latest.optInt("actionId")==id && turn.equals(latest.optString("turn"))){
+                        selected=c.optInt("id");
+                        render(latest);
+                    }
+                }));
+            if(selected!=0){
+                int champion=selected;
+                if(turn.equals("pick"))button("Preseleccionar",()->request("hover",champion,id));
+                String title=(turn.equals("ban")?"Vetar ":"Fijar ")+Picker.name(champs,champion);
+                button(title,()->new AlertDialog.Builder(this).setTitle("¿"+title+"?")
+                    .setPositiveButton("Confirmar",(d,i)->request(turn,champion,id)).setNegativeButton("Volver",null).show());
+            }
         } else section("Esperando tu turno");
-        section("Equipo · posición · campeón");
-        rows(state.optJSONArray("team"));
         section("Hechizos de invocador");
-        EditText one = field("Primer ID",false), two = field("Segundo ID",false);
-        button("Cambiar hechizos", () -> request("spells",number(one),number(two)));
-        EditText page = field("ID de página de runas",false);
-        button("Activar página", () -> request("runes",number(page),null));
-        swaps(state,"positionSwaps","position","Posición");
-        swaps(state,"pickOrderSwaps","order","Orden de elección");
+        JSONArray choices=catalog.optJSONArray("spells");
+        for(int i=0;i<2;i++){
+            int index=i;
+            button((i==0?"D    ·    ":"F    ·    ")+Picker.name(choices,spells[i]),()->
+                Picker.show(this,"Cambiar hechizo",choices,false,item->{
+                    spells[index]=item.optInt("id");
+                    if(latest!=null)render(latest);
+                }));
+        }
+        button("Aplicar hechizos",()->{
+            if(spells[0]==spells[1]) info.setText("Elige dos hechizos diferentes.");
+            else request("spells",spells[0],spells[1]);
+        });
+        button("Páginas y editor de runas",()->request("pages",null,null));
+        section("Tu equipo");
+        JSONArray team=state.optJSONArray("team");
+        for(int i=0;team!=null && i<team.length();i++){
+            JSONObject p=team.optJSONObject(i);
+            label((p.optInt("cellId")+1)+"   "+p.optString("assignedPosition")+"   ·   "+
+                Picker.name(champs,p.optInt("championId")),16,0xffd2deea);
+        }
+        swaps(state,"positionSwaps","position","Intercambiar posición");
+        swaps(state,"pickOrderSwaps","order","Intercambiar orden");
     }
-    private void rows(JSONArray list) {
-        for (int i=0;list!=null && i<list.length();i++) label(list.optString(i),16,0xffd2deea);
+    private void pages(JSONArray list){
+        if(list==null || list.length()==0){info.setText("Sin páginas disponibles.");return;}
+        Picker.show(this,"Runas",list,false,p->{
+            int id=p.optInt("id");
+            AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(p.optString("name"))
+                .setPositiveButton("Activar",(d,i)->request("runes",id,null)).setNegativeButton("Cancelar",null);
+            if(p.optBoolean("editable"))dialog.setNeutralButton("Editar",(d,i)->
+                new Runes(this,catalog,p,build->request("savePage",id,build)));
+            dialog.show();
+        });
     }
     private void swaps(JSONObject state,String key,String action,String title) {
-        JSONArray list = state.optJSONArray(key);
-        if (list==null || list.length()==0) return;
-        section(title + " · ID, jugador y estado");
-        rows(list);
-        EditText swap = field("ID del intercambio",false);
-        Spinner op = options("Solicitar","Aceptar","Rechazar");
-        button("Enviar respuesta", () -> request(action,number(swap),
-            new String[]{"request","accept","decline"}[op.getSelectedItemPosition()]));
+        JSONArray list=state.optJSONArray(key);
+        if(list==null || list.length()==0)return;
+        section(title);
+        for(int i=0;i<list.length();i++){
+            JSONObject swap=list.optJSONObject(i);
+            int id=swap.optInt("id");
+            String[] options={"Solicitar","Aceptar","Rechazar"};
+            button("Jugador "+(swap.optInt("cellId")+1)+" · "+swap.optString("state"),()->
+                new AlertDialog.Builder(this).setTitle(title).setItems(options,(d,index)->
+                    request(action,id,new String[]{"request","accept","decline"}[index])).show());
+        }
     }
 }

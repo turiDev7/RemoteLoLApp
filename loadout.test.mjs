@@ -1,0 +1,51 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {execute} from './league.mjs'
+import {validBuild,savePage} from './loadout.mjs'
+import {pairing} from './pairing.mjs'
+
+const styles=[1,2].map(id=>({id,slots:[[10],[11],[12],[13],[14],[15],[16]].map(perks=>({perks}))}))
+const build={primaryStyleId:1,subStyleId:2,selectedPerkIds:[10,11,12,13,11,12,14,15,16]}
+test('require different secondary rows, all shards and two trees',()=>{
+  const trees=styles.map(s=>({...s,slots:s.slots.map(x=>x.perks)}))
+  assert.ok(validBuild(trees,build))
+  assert.ok(!validBuild(trees,{...build,subStyleId:1}))
+  for(const ids of [[10,11,12,13,11,11,14,15,16],build.selectedPerkIds.slice(1)])
+    assert.ok(!validBuild(trees,{...build,selectedPerkIds:ids}))
+})
+test('preserve the page name, reject locked pages and only activate after saving',async()=>{
+  const writes=[]
+  const api=async(method,path,body)=>{
+    if(method!=='GET')return writes.push([method,path,body])
+    if(path.endsWith('/pages'))return [{id:8,isEditable:true,name:'Mid'},{id:9,isEditable:false}]
+    return path.endsWith('perkstyles.json')?{styles}:[]
+  }
+  await assert.rejects(savePage(api,9,build))
+  assert.equal(writes.length,0)
+  await savePage(api,8,{...build,name:'Unexpected'})
+  assert.equal(writes[0][2].name,'Mid')
+  assert.deepEqual(writes[1],['PUT','/lol-perks/v1/currentpage',8])
+})
+test('invite the selected friend using their summoner ID',async()=>{
+  const api=async(method,path,body)=>{
+    if(method==='POST')return body
+    if(path.endsWith('phase'))return 'Lobby'
+    return [{gameName:'Mago',gameTag:'EUW',summonerId:77}]
+  }
+  const {friends}=await execute(api,{action:'friends'})
+  assert.equal(friends[0].name,'Mago#EUW')
+  assert.deepEqual(await execute(api,{action:'invite',a:friends[0].id}),[{toSummonerId:77}])
+  await assert.rejects(execute(api,{action:'invite',a:'78'}))
+})
+test('bound pairing attempts and consume each challenge once',()=>{
+  const start=pairing('12345678','test')
+  assert.equal(start({A:'0'.repeat(512)}),null)
+  const A='2'.padStart(512,'0')
+  for(let i=0;i<6;i++){
+    const {id}=start({A})
+    assert.ok(id)
+    assert.equal(start({id,proof:'0'.repeat(64)}),null)
+    assert.equal(start({id,proof:'0'.repeat(64)}),null)
+  }
+  assert.equal(start({A}),null)
+})

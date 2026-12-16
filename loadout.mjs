@@ -1,0 +1,48 @@
+const assets='/lol-game-data/assets/v1/'
+const pages='/lol-perks/v1/pages'
+const read=(api,key)=>api('GET',assets+key+'.json')
+const named=({id,name})=>({id,name})
+
+export async function catalog(api){
+  const [champs,spells,raw,perks]=await Promise.all(
+    ['champion-summary','summoner-spells','perkstyles','perks'].map(key=>read(api,key)))
+  const styles=raw.styles.map(({id,name,slots})=>({id,name,slots:slots.map(s=>s.perks)}))
+  return {
+    champions:champs.filter(c=>c.id>0 && c.id<1000).map(named).sort((a,b)=>a.name.localeCompare(b.name)),
+    spells:spells.filter(s=>s.gameModes.some(m=>['CLASSIC','ARAM'].includes(m))).map(named),
+    styles,perks:perks.map(named)
+  }
+}
+
+export function validBuild(styles,build){
+  const {primaryStyleId,subStyleId,selectedPerkIds:ids}=build||{}
+  const p=styles.find(s=>s.id===primaryStyleId)
+  const s=styles.find(s=>s.id===subStyleId)
+  if(!p || !s || p===s || !Array.isArray(ids) || ids.length!==9) return false
+  const rows=ids.slice(4,6).map(id=>s.slots.slice(1,4).findIndex(slot=>slot.includes(id)))
+  return rows.every(i=>i>=0) && rows[0]!==rows[1] &&
+    p.slots.length===7 && p.slots.every((slot,i)=>slot.includes(ids[i<4?i:i+2]))
+}
+
+export async function loadPages(api){
+  return {pages:(await api('GET',pages)).map(p=>({...named(p),editable:!!p.isEditable,
+    primaryStyleId:p.primaryStyleId,subStyleId:p.subStyleId,selectedPerkIds:p.selectedPerkIds}))}
+}
+
+export async function savePage(api,id,build){
+  const page=(await api('GET',pages)).find(p=>p.id===id && p.isEditable)
+  if(!page || !validBuild((await catalog(api)).styles,build))
+    throw Error('Página no editable o combinación no válida')
+  const {primaryStyleId,subStyleId,selectedPerkIds}=build
+  await api('PUT',pages+'/'+id,{...page,primaryStyleId,subStyleId,selectedPerkIds})
+  return api('PUT','/lol-perks/v1/currentpage',id)
+}
+
+export async function friends(api){
+  const list=await api('GET','/lol-chat/v1/friends')
+  return {friends:list.filter(p=>p.summonerId>0 || p.puuid).map(p=>{
+    const name=p.gameName||p.game_name||p.name||'Invocador'
+    const tag=p.gameTag||p.game_tag
+    return {id:String(p.summonerId>0?p.summonerId:p.puuid),name:tag?name+'#'+tag:name}
+  }).sort((a,b)=>a.name.localeCompare(b.name))}
+}

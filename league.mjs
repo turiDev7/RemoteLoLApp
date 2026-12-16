@@ -1,3 +1,4 @@
+import {catalog,loadPages,savePage,friends} from './loadout.mjs'
 import https from 'node:https'
 import {readFileSync} from 'node:fs'
 
@@ -30,21 +31,27 @@ const roles=['TOP','JUNGLE','MIDDLE','BOTTOM','UTILITY','FILL']
 export async function execute(api,{action,a,b}) {
   const get=path=>api('GET',path)
   const post=(path,data)=>api('POST',path,data)
+  if(action==='catalog') return catalog(api)
   const phase=await get('/lol-gameflow/v1/gameflow-phase')
   const session=phase==='ChampSelect' ? await get(draft) : null
   const current=session?.actions.flat().find(x=>x.actorCellId===session.localPlayerCellId && x.isInProgress && !x.completed)
   if(action==='state') {
     const state={phase,turn:current?.type || '',actionId:current?.id ?? -1}
     if(session) {
-      state.team=session.myTeam.map(p=>[p.cellId,p.assignedPosition,p.championId].join(' · '))
+      state.team=session.myTeam.map(({cellId,assignedPosition,championId})=>({cellId,assignedPosition,championId}))
       for(const field of ['pickOrderSwaps','positionSwaps'])
-        state[field]=(session[field]||[]).map(s=>[s.id,s.cellId,s.state].join(' · '))
+        state[field]=(session[field]||[]).map(({id,cellId,state})=>({id,cellId,state}))
     }
     return state
   }
   if(action==='lobby' && ['None','Lobby'].includes(phase) && [400,420,440,450].includes(a))
     return post(lobby,{queueId:a})
   if(phase==='Lobby') {
+    if(action==='friends') return friends(api)
+    if(action==='invite' && typeof a==='string' && (await friends(api)).friends.some(f=>f.id===a)){
+      const id=/^\d+$/.test(a)?Number(a):(await get('/lol-summoner/v2/summoners/puuid/'+encodeURIComponent(a))).summonerId
+      if(Number.isSafeInteger(id) && id>0) return post(lobby+'/invitations',[{toSummonerId:id}])
+    }
     if(action==='roles' && roles.includes(a) && roles.includes(b) && a!==b)
       return api('PUT',lobby+'/members/localMember/position-preferences',{firstPreference:a,secondPreference:b})
     if(action==='invite' && Number.isSafeInteger(a) && a>0)
@@ -55,6 +62,8 @@ export async function execute(api,{action,a,b}) {
   if(phase==='ReadyCheck' && ['accept','decline'].includes(action))
     return post('/lol-matchmaking/v1/ready-check/'+action)
   if(session) {
+    if(action==='pages') return loadPages(api)
+    if(action==='savePage') return savePage(api,a,b)
     if(['ban','pick','hover'].includes(action) && current && current.id===b &&
       (action===current.type || (action==='hover' && current.type==='pick')) && Number.isInteger(a) && a>0)
       return api('PATCH',draft+'/actions/'+current.id,{championId:a,completed:action!=='hover'})
