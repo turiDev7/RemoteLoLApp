@@ -65,7 +65,7 @@ class Tray : Form {
             icon.Icon=Icon=Icon.FromHandle(bmp.GetHicon());
         }
         icon.Text="DraftLink · Doble clic para conectar";
-        icon.DoubleClick+=(s,e)=>OpenPanel(false);
+        icon.MouseDoubleClick+=(s,e)=>{if(e.Button==MouseButtons.Left)OpenPanel(false);};
         var menu=new ContextMenuStrip();
         menu.Items.Add("Abrir DraftLink",null,(s,e)=>OpenPanel(false));
         menu.Items.Add("Desconectar",null,(s,e)=>{Stop();Hide();});
@@ -161,6 +161,14 @@ class Tray : Form {
         ClearCodes();
         if(line=="paired"){
             caption.Text="Móvil conectado. Puedes cerrar esta ventana.";
+            var mark=new Bitmap(260,260);
+            using(var g=Graphics.FromImage(mark))
+            using(var pen=new Pen(Color.Turquoise,8)){
+                g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.DrawEllipse(pen,46,46,168,168);
+                g.DrawLines(pen,new Point[]{new Point(86,130),new Point(118,162),new Point(176,100)});
+            }
+            image.Image=mark;
             pin.Text="Conectado";
             return;
         }

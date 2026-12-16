@@ -14,6 +14,7 @@ public class MainActivity extends Activity {
     private LinearLayout panel;
     private TextView status, info;
     private Bridge bridge;
+    private Demo demo;
     private JSONObject catalog;
     private JSONObject latest;
     private int selected, selectedAction=-1;
@@ -97,7 +98,13 @@ public class MainActivity extends Activity {
     private void pairing() {
         generation++;
         timer.removeCallbacks(poll);
+        Bridge closing=bridge;
+        if(closing!=null)worker.execute(()->{
+            try{closing.send("disconnect",null,null);}catch(Exception ignored){}
+        });
         bridge = null;
+        demo=null;
+        ((TextView)panel.getChildAt(0)).setText("◆   D R A F T L I N K     /     02");
         catalog=null; latest=null; selected=0;
         busy = false;
         previous = "";
@@ -121,6 +128,14 @@ public class MainActivity extends Activity {
             if(pin.length()!=8) {info.setText("Faltan cifras del PIN");return;}
             code.setText("");
             connect(pin);
+        });
+        button("Probar sin PC",()->{
+            if(busy)return;
+            try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("demo.json"),"UTF-8"))){
+                demo=new Demo(reader.readLine());
+                ((TextView)panel.getChildAt(0)).setText("◆   D R A F T L I N K     /     DEMO");
+                poll.run();
+            }catch(Exception e){info.setText("No se pudo cargar la demo.");}
         });
     }
     private void scan(){startActivityForResult(new android.content.Intent(this,Scanner.class),8);}
@@ -161,7 +176,7 @@ public class MainActivity extends Activity {
     public void onDestroy() { generation++; worker.shutdownNow(); super.onDestroy(); }
 
     private void request(String action, Object a, Object b) {
-        if (bridge == null) return;
+        if (bridge == null && demo == null) return;
         if (busy) {
             if (!action.equals("state")) info.setText("Espera un instante y vuelve a pulsar.");
             return;
@@ -170,12 +185,13 @@ public class MainActivity extends Activity {
         timer.removeCallbacks(poll);
         int session = generation;
         Bridge client = bridge;
+        Demo preview=demo;
         boolean read = action.equals("state");
         boolean query=action.equals("catalog") || action.equals("pages") || action.equals("friends");
         if (!read) info.setText(query?"Cargando…":"Enviando…");
         worker.execute(() -> {
             JSONObject result;
-            try { result = client.send(action,a,b); }
+            try { result = preview==null?client.send(action,a,b):preview.send(action,a,b); }
             catch (Exception e) { result = null; }
             JSONObject data = result;
             runOnUiThread(() -> {
@@ -185,7 +201,7 @@ public class MainActivity extends Activity {
                     info.setText(data == null ? "Sin respuesta. Comprueba el PC y la red." : data.optString("error"));
                     if (read) {
                         previous = "";
-                        status.setText("Sin conexión");
+                        status.setText("Esperando a League");
                         clear();
                         button("Desconectar",this::pairing);
                     }
@@ -210,7 +226,7 @@ public class MainActivity extends Activity {
                             return;
                         }
                     }
-                } else info.setText("Acción enviada");
+                } else info.setText(demo==null?"Acción enviada":"Demo · Acción simulada");
                 if (visible) timer.postDelayed(poll,read ? 1600 : 150);
             });
         });
@@ -253,8 +269,8 @@ public class MainActivity extends Activity {
                 break;
             default: section("Esperando al cliente de League…");
         }
-        section("Sesión local");
-        button("Desconectar",this::pairing);
+        section(demo==null?"Sesión local":"Demostración sin conexión al juego");
+        button(demo==null?"Desconectar":"Salir de la demo",this::pairing);
     }
 
     private void draft(JSONObject state) {

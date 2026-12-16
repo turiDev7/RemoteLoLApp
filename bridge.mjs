@@ -12,7 +12,12 @@ input.once('line',line=>{
   const secret=()=>randomBytes(24).toString('hex')
   const pin=String(randomInt(100000000)).padStart(8,'0')
   const qr=secret(), token=secret()
-  let paired=false, busy=false
+  let paired=false, busy=false, idle
+  function heartbeat(){
+    clearTimeout(idle)
+    idle=setTimeout(()=>process.exit(),15*60*1000)
+    idle.unref()
+  }
   const expires=Date.now()+180000
   const pair=pairing(pin,fingerprint)
   const discovery=createSocket('udp4')
@@ -24,6 +29,7 @@ input.once('line',line=>{
   })
   discovery.bind(8788,'0.0.0.0')
   function claim(){
+    heartbeat()
     paired=true
     discovery.close()
     console.log('paired')
@@ -53,6 +59,11 @@ input.once('line',line=>{
         return result ? send(200,result===true?claim():result) : denied()
       }
       if(!paired || auth!=='Bearer '+token) return denied()
+      heartbeat()
+      if(command.action==='disconnect'){
+        res.on('finish',()=>setTimeout(()=>process.exit(),100))
+        return send(200,{ok:true})
+      }
       if(busy) return send(409,{error:'Ocupado'})
       busy=locked=true
       const result=await execute(league,command)
