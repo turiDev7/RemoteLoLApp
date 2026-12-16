@@ -42,8 +42,11 @@ async function pending(get){
 async function wardrobe(get,id){
   const [all,ids]=await Promise.all([get('/lol-champ-select/v1/skin-carousel-skins'),
      get('/lol-champ-select/v1/pickable-skin-ids').catch(()=>null)])
+  const owned=x=>!x.disabled && (x.isBase || (Array.isArray(ids)?ids.includes(x.id):!!(x.unlocked||x.ownership?.owned)))
   return all.filter(x=>x.championId===id).map(x=>({id:x.id,name:x.name,
-    available:!x.disabled && (x.isBase || (Array.isArray(ids)?ids.includes(x.id):!!(x.unlocked||x.ownership?.owned)))}))
+    available:owned(x),chromas:(x.chromas||[]).filter(c=>c.id).map(c=>({id:c.id,
+      name:c.name || c.description || 'Chroma '+c.id,colors:c.colors||[],
+      available:!c.disabled && (Array.isArray(ids)?ids.includes(c.id) || !!c.ownership?.owned : !!(c.unlocked||c.ownership?.owned))}))}))
 }
 const roles=['TOP','JUNGLE','MIDDLE','BOTTOM','UTILITY','FILL']
 const draftNames=new Map()
@@ -104,7 +107,8 @@ export async function execute(api,{action,a,b}) {
   if(action==='readyStatus'){
     if(phase!=='ReadyCheck')return {phase,pending:false}
     const check=await get('/lol-matchmaking/v1/ready-check')
-    return {phase,pending:check.state==='InProgress' && (!check.playerResponse || check.playerResponse==='None')}
+    return {phase,pending:check.state==='InProgress' && (!check.playerResponse || check.playerResponse==='None'),
+      ...(check.playerResponse==='Accepted'?{accepted:true}:{})}
   }
   const session=phase==='ChampSelect' ? await get(draft) : null
   if(action==='catalog' && session){
@@ -247,7 +251,8 @@ export async function execute(api,{action,a,b}) {
         })}
     }
     if(locked && action==='skins' && a===local.championId)return {skins:await wardrobe(get,a)}
-    if(locked && action==='skin' && b===local.championId && (await wardrobe(get,b)).some(s=>s.id===a && s.available))
+    if(locked && action==='skin' && b===local.championId && (await wardrobe(get,b)).some(s=>
+      (s.id===a && s.available) || (s.available && s.chromas.some(c=>c.id===a && c.available))))
       return api('PATCH',draft+'/my-selection',{selectedSkinId:a})
     if(action==='pages') return loadPages(api)
     if(action==='savePage') return savePage(api,a,b)

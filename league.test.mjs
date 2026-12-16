@@ -31,7 +31,7 @@ test('report phase and only offer unanswered ready checks to the monitor',async(
   assert.deepEqual(await execute(api('ChampSelect'),{action:'readyStatus'}),{phase:'ChampSelect',pending:false})
   assert.equal(calls.length,1)
   assert.deepEqual(await execute(api('ReadyCheck'),{action:'readyStatus'}),{phase:'ReadyCheck',pending:true})
-  assert.deepEqual(await execute(api('ReadyCheck','Accepted'),{action:'readyStatus'}),{phase:'ReadyCheck',pending:false})
+  assert.deepEqual(await execute(api('ReadyCheck','Accepted'),{action:'readyStatus'}),{phase:'ReadyCheck',pending:false,accepted:true})
   await assert.rejects(execute(api('ReadyCheck','Accepted'),{action:'accept',b:'notification'}))
 })
 test('only expose display fields for lobby members',async()=>{
@@ -191,6 +191,19 @@ test('only equip an available skin for the currently locked champion',async()=>{
   assert.deepEqual(await execute(api,cmd),{selectedSkinId:22001})
   await assert.rejects(execute(api,{...cmd,a:22002}))
   await assert.rejects(execute(api,{...cmd,b:23}))
+})
+test('expose chroma ownership and equip only owned chromas of the locked champion',async()=>{
+  const api=async(method,path,body)=>{
+    if(method==='PATCH')return body
+    if(path.endsWith('phase'))return 'ChampSelect'
+    if(path.endsWith('skin-ids'))return [22000,22001]
+    if(path.endsWith('skins'))return [{id:22000,championId:22,chromas:[{id:22001},{id:22002}]}]
+    return {localPlayerCellId:1,myTeam:[{cellId:1,championId:22}],actions:[[{type:'pick',actorCellId:1,completed:true}]]}
+  }
+  const skins=(await execute(api,{action:'skins',a:22})).skins
+  assert.deepEqual(skins[0].chromas.map(c=>c.available),[true,false])
+  assert.deepEqual(await execute(api,{action:'skin',a:22001,b:22}),{selectedSkinId:22001})
+  await assert.rejects(execute(api,{action:'skin',a:22002,b:22}))
 })
 test('planning exposes pick intent and rejects premature bans',async()=>{
   const api=async(method,path,body)=>{

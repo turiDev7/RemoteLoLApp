@@ -104,12 +104,43 @@ final class Picker {
             TextView title=Rift.text(host,(available?"":"🔒  ")+skin.optString("name"),16,Rift.IVORY);
             title.setPadding(16,12,16,12);title.setBackgroundColor(0xcc04111c);
             card.addView(title,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+              JSONArray chromas=skin.optJSONArray("chromas");
+              if(chromas!=null && chromas.length()>0){
+                  Button more=new Button(host);
+                  more.setText(Language.t("Chromas"));
+                  card.addView(more,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.RIGHT));
+                  more.setOnClickListener(v->chromas(host,chromas,available,dialog,equip));
+              }
             rows.addView(card,-1,height);
             if(available)card.setOnClickListener(v->{dialog.dismiss();equip.accept(skin);});
         }
         dialog.show();Rift.skin(dialog);
         dialog.getWindow().setLayout(-1,(int)(host.getResources().getDisplayMetrics().heightPixels*.72));
     }
+      private static void chromas(Activity host,JSONArray list,boolean skinAvailable,AlertDialog parent,Consumer<JSONObject> equip){
+          LinearLayout rows=new LinearLayout(host);
+          rows.setOrientation(LinearLayout.VERTICAL);
+          ScrollView scroll=new ScrollView(host);scroll.addView(rows);
+          AlertDialog dialog=new AlertDialog.Builder(host).setTitle(Language.t("Chromas")).setView(scroll)
+              .setNegativeButton(Language.t("Cerrar"),null).create();
+          for(int i=0;i<list.length();i++){
+              JSONObject chroma=list.optJSONObject(i);
+              boolean available=skinAvailable && chroma.optBoolean("available");
+              LinearLayout row=new LinearLayout(host);
+              row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(20,16,20,16);
+              JSONArray colors=chroma.optJSONArray("colors");
+              for(int j=0;colors!=null && j<colors.length();j++){
+                  View swatch=new View(host);
+                  try{swatch.setBackgroundColor(android.graphics.Color.parseColor(colors.optString(j)));}
+                  catch(IllegalArgumentException ignored){continue;}
+                  row.addView(swatch,36,36);
+              }
+              row.addView(Rift.text(host,(available?"  ":"  🔒  ")+chroma.optString("name"),16,Rift.IVORY));
+              rows.addView(row);
+              if(available)row.setOnClickListener(v->{dialog.dismiss();parent.dismiss();equip.accept(chroma);});
+          }
+          dialog.show();Rift.skin(dialog);
+      }
     static void show(Activity a,String title,JSONArray items,boolean portraits,Consumer<JSONObject> choose){
         show(a,title,items,portraits,false,choose);
     }
