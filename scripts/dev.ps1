@@ -133,7 +133,28 @@ function Find-Gradle {
     throw 'Instala Gradle 9.3.1 o indica su ruta con -Gradle.'
 }
 
+function Find-AndroidSdk {
+    $candidates = @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT)
+    $properties = Join-Path $root 'local.properties'
+    if (Test-Path -LiteralPath $properties) {
+        $line = Get-Content -LiteralPath $properties | Where-Object { $_ -match '^\s*sdk\.dir\s*=' } | Select-Object -First 1
+        if ($line) {
+            $path = ($line -split '=', 2)[1].Trim().Replace('\\', '\').Replace('\:', ':')
+            $candidates = @($path) + $candidates
+        }
+    }
+    $candidates += Join-Path $env:USERPROFILE 'AppData/Local/Android/Sdk'
+    if ($env:LOCALAPPDATA) { $candidates += Join-Path $env:LOCALAPPDATA 'Android/Sdk' }
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path -LiteralPath (Join-Path $candidate 'platforms') -PathType Container)) {
+            return $candidate
+        }
+    }
+    throw 'No se encontró el SDK de Android. Configura ANDROID_HOME o sdk.dir en local.properties.'
+}
+
 function Publish-DevAndroid {
+    $env:ANDROID_HOME = Find-AndroidSdk
     $gradleCommand = Find-Gradle
     & $gradleCommand '-PdraftlinkDev=true' ':app:assembleDebug'
     if ($LASTEXITCODE -ne 0) { throw 'Falló la compilación Android.' }
@@ -144,9 +165,7 @@ function Publish-DevAndroid {
 }
 
 function Install-DevAndroid {
-    $sdk = $env:ANDROID_HOME
-    if (!$sdk) { $sdk = $env:ANDROID_SDK_ROOT }
-    if (!$sdk) { $sdk = Join-Path $env:LOCALAPPDATA 'Android/Sdk' }
+    $sdk = Find-AndroidSdk
     $adb = Join-Path $sdk 'platform-tools/adb.exe'
     if (!(Test-Path $adb)) { throw 'No se encontró adb. Instala Android SDK Platform Tools.' }
     $devices = @(& $adb devices | Where-Object { $_ -match '^\S+\s+device$' } |
@@ -176,6 +195,7 @@ $windowsStamp = ''
 $androidStamp = ''
 $script:installedHash = ''
 $script:installedDevice = ''
+$previousAndroidHome = $env:ANDROID_HOME
 Push-Location $root
 try {
     Write-Host 'DraftLink Dev activo. Ctrl+C detiene la vigilancia.'
@@ -203,5 +223,6 @@ try {
         if (!$Once) { Start-Sleep -Seconds 5 }
     } while (!$Once)
 } finally {
+    $env:ANDROID_HOME = $previousAndroidHome
     Pop-Location
 }
