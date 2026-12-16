@@ -322,8 +322,8 @@ public class MainActivity extends Activity {
                         if(latest!=null)render(latest);
                     } else if(action.equals("friends")){
                         JSONArray list=data.optJSONArray("friends");
-                        if(list==null || list.length()==0) info.setText("No hay amigos disponibles.");
-                        else Picker.show(this,"Invitar a la sala",list,false,f->request("invite",f.optString("id"),null));
+                        if(list==null || (list.length()==0 && (data.optJSONArray("folders")==null || data.optJSONArray("folders").length()==0))) info.setText("No hay amigos disponibles.");
+                        else FriendsPicker.show(this,list,data.optJSONArray("folders"),f->request("invite",f.optString("id"),null));
                     } else if(action.equals("skins")){
                         JSONArray list=data.optJSONArray("skins");
                         if(list==null || list.length()==0)notice("No hay aspectos disponibles");

@@ -44,6 +44,7 @@ test('show General for default folders and preserve custom folders',async()=>{
     : [{summonerId:1,gameName:'Uno',groupId:'0'},{summonerId:2,gameName:'Dos',groupId:'1'},
        {summonerId:3,gameName:'Tres'}]
   const result=await friends(api)
+  assert.deepEqual(result.folders,['General','Equipo'])
   assert.deepEqual(Object.fromEntries(result.friends.map(f=>[f.name,f.folder])),
     {Uno:'General',Dos:'Equipo',Tres:'General'})
 })
