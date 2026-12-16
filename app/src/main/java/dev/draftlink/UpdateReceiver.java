@@ -8,6 +8,7 @@ import android.widget.Toast;
 
 public final class UpdateReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c,Intent intent){
+        if(c.getPackageName().endsWith(".dev"))return;
         String action=intent.getAction();
         if(Updates.CANCEL.equals(action)){
             Updates.dismiss(c,intent.getStringExtra("tag"));return;

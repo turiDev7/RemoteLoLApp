@@ -94,6 +94,16 @@ gradle :app:assembleDebug
 
 The artwork script downloads portraits from Data Dragon and CommunityDragon. The repository does not include a Gradle wrapper. Sign updates with the same key as the installed APK.
 
+### Local development updates
+
+Run `./scripts/dev.ps1` from PowerShell in the repository root. It watches source changes, rebuilds and restarts Windows Dev, and installs Android Dev through ADB when an authorized USB or wireless debugging device is connected. Pair the two Dev apps once using QR or PIN.
+
+Close the production Windows app first to free the bridge ports. Android Dev uses `dev.draftlink.dev`, so it can coexist with the normal app. Windows Dev keeps separate pairing credentials. Ctrl+C stops the watcher and leaves the Windows app running.
+
+Requirements are .NET Framework 4.8, Node.js 24, Android SDK 36.1, Gradle 9.3.1 and ADB. Run `node artwork.mjs` once if artwork is missing. The first build may download dependencies. Windows dependencies are reused from `build/Windows` or the local ZIP in `outputs/`.
+
+Use `-Once` for one deployment, `-BuildOnly -Once` to build only, `-SkipWindows` or `-SkipAndroid` for one platform, `-Serial <id>` to select an ADB device, and `-Gradle <path>` to specify Gradle. No GitHub release is required.
+
 ### Tests
 
 ```sh

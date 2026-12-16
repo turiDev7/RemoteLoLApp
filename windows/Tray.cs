@@ -13,6 +13,7 @@ using QRCoder;
 using Microsoft.Win32;
 
 class Tray : Form {
+    static readonly bool devMode=Environment.GetEnvironmentVariable("DRAFTLINK_DEV")=="1";
     readonly NotifyIcon icon = new NotifyIcon();
     readonly PictureBox image = new PictureBox();
     readonly Label caption = new Label(), pin = new Label();
@@ -31,12 +32,28 @@ class Tray : Form {
             if(!first) return;
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            using(var t=new Tray()) Application.Run();
+            using(var t=new Tray()){
+                if(devMode)t.WatchDevShutdown();
+                Application.Run();
+            }
         }
     }
 
+    void WatchDevShutdown(){
+        var thread=new System.Threading.Thread(()=>{
+            using(var signal=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,@"Local\DraftLinkDevStop")){
+                signal.WaitOne();
+                if(!IsDisposed)BeginInvoke((Action)(()=>{
+                    exiting=true;Stop();icon.Dispose();Application.Exit();
+                }));
+            }
+        });
+        thread.IsBackground=true;
+        thread.Start();
+    }
+
     Tray(){
-        Text="RiftBeacon";
+        Text=devMode?"RiftBeacon Dev":"RiftBeacon";
         ClientSize=new Size(370,585);
         BackColor=Color.FromArgb(11,21,35);
         ForeColor=Color.White;
@@ -77,7 +94,7 @@ class Tray : Form {
             }
             icon.Icon=Icon=Icon.FromHandle(bmp.GetHicon());
         }
-        icon.Text="RiftBeacon · Doble clic para conectar";
+        icon.Text=devMode?"RiftBeacon Dev · Doble clic para conectar":"RiftBeacon · Doble clic para conectar";
         icon.MouseDoubleClick+=(s,e)=>{if(e.Button==MouseButtons.Left)OpenPanel(false);};
         var menu=new ContextMenuStrip();
         menu.Items.Add("Abrir RiftBeacon",null,(s,e)=>OpenPanel(false));
@@ -102,8 +119,10 @@ class Tray : Form {
                 if(automatic.Checked)CheckUpdates(false,true);
             }catch(Exception error){MessageBox.Show(error.Message,"Actualizaciones");}
         };
-        menu.Items.Add(startup);
-        menu.Items.Add(automatic);
+        if(!devMode){
+            menu.Items.Add(startup);
+            menu.Items.Add(automatic);
+        }
         menu.Items.Add("Buscar actualizaciones",null,(s,e)=>{
             Show();Activate();CheckUpdates(true);
         });
@@ -140,6 +159,11 @@ class Tray : Form {
             return key!=null && Convert.ToInt32(key.GetValue("AutoUpdate",0))==1;
     }
     void CheckUpdates(bool manual,bool automatic=false){
+        if(devMode){
+            updateStatus.Text="Modo desarrollo · actualización local";
+            if(manual)MessageBox.Show(this,"Actualiza desde el script local de desarrollo.","DraftLink");
+            return;
+        }
         if(checking || preparing)return;
         checking=true;search.Enabled=false;updateStatus.Text="Buscando actualizaciones…";
         System.Threading.ThreadPool.QueueUserWorkItem(_=>{
@@ -267,7 +291,8 @@ class Tray : Form {
             string ip=localIp;
             string passphrase,fingerprint,pfx,token;
             var serializer=new JavaScriptSerializer();
-            string store=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DraftLink","pairing.dat");
+            string store=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                devMode?"DraftLink-Dev":"DraftLink","pairing.dat");
             System.Collections.Generic.Dictionary<string,string> saved=null;
             if(!renew && File.Exists(store)){
                 try{

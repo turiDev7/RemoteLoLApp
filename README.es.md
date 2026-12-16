@@ -94,6 +94,30 @@ gradle :app:assembleDebug
 
 El script de recursos obtiene retratos de Data Dragon y CommunityDragon. El repositorio no incluye el wrapper de Gradle. Para actualizar una instalación existente, firma el APK con la misma clave que la versión instalada.
 
+### Actualización local durante el desarrollo
+
+Desde PowerShell, en la raíz del proyecto:
+
+```powershell
+./scripts/dev.ps1
+```
+
+El script vigila los cambios, recompila Windows y Android y reinicia RiftBeacon Dev en Windows. Con un dispositivo Android autorizado por ADB mediante USB o depuración inalámbrica, instala la versión Dev y la reabre si estaba activa. Vincula ambas versiones Dev por QR o PIN la primera vez.
+
+Antes de empezar, cierra RiftBeacon de producción para liberar los puertos del puente. Android Dev usa el identificador `dev.draftlink.dev` y puede convivir con la app normal. Windows Dev guarda su vínculo por separado. Ctrl+C detiene la vigilancia y deja la aplicación de Windows abierta.
+
+Requiere .NET Framework 4.8, Node.js 24, SDK Android 36.1, Gradle 9.3.1 y ADB. Si faltan los recursos gráficos, ejecuta `node artwork.mjs` una vez. La primera compilación puede descargar dependencias. El script reutiliza las dependencias de Windows de `build/Windows` o del ZIP local disponible en `outputs/`.
+
+Opciones disponibles
+
+- `./scripts/dev.ps1 -Once` compila y despliega una vez.
+- `./scripts/dev.ps1 -BuildOnly -Once` solo compila.
+- `./scripts/dev.ps1 -SkipWindows` o `-SkipAndroid` limita el flujo.
+- `./scripts/dev.ps1 -Serial <id>` selecciona un dispositivo si hay varios conectados.
+- `./scripts/dev.ps1 -Gradle <ruta-a-gradle.bat>` indica la instalación de Gradle.
+
+Este flujo es local y no publica releases ni modifica las actualizaciones de la versión normal.
+
 ### Pruebas
 
 ```sh

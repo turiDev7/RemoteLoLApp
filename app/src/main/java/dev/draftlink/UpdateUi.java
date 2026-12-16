@@ -14,8 +14,10 @@ final class UpdateUi {
     private Updates.Release pending;
     private AlertDialog dialog;
     private String noticeTitle,noticeMessage;
-    UpdateUi(MainActivity a){activity=a;Updates.schedule(a);}
+    private boolean devBuild(){return activity.getPackageName().endsWith(".dev");}
+    UpdateUi(MainActivity a){activity=a;if(!devBuild())Updates.schedule(a);}
     void start(Intent intent){
+        if(devBuild())return;
         boolean update=Updates.UPDATE.equals(intent.getAction());
         check(update,false);
     }
@@ -30,7 +32,13 @@ final class UpdateUi {
     }
     void pause(){resumed=false;}
     void close(){if(dialog!=null)dialog.dismiss();resumed=false;}
-    void check(boolean manual){check(manual,false);}
+    void check(boolean manual){
+        if(devBuild()){
+            if(manual)message("Modo desarrollo · Actualiza desde el script local.");
+            return;
+        }
+        check(manual,false);
+    }
     private void check(boolean manual,boolean install){
         if(downloading)return;
         requested|=install;
