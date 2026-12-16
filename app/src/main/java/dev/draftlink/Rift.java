@@ -23,9 +23,18 @@ final class Rift extends Drawable {
             w.setDimAmount(.8f);
         }
     }
+    private static final android.util.LruCache<String,Bitmap> icons=new android.util.LruCache<String,Bitmap>(8192){
+        protected int sizeOf(String key,Bitmap bmp){return Math.max(1,bmp.getByteCount()/1024);}
+    };
     static Bitmap icon(Context context,String type,int id){
+        if(id<=0)return null;
+        String key=type+id;
+        Bitmap cached=icons.get(key);
+        if(cached!=null)return cached;
         try(InputStream in=context.getAssets().open("art/"+type+id+".png")){
-            return BitmapFactory.decodeStream(in);
+            Bitmap bitmap=BitmapFactory.decodeStream(in);
+            if(bitmap!=null)icons.put(key,bitmap);
+            return bitmap;
         }catch(IOException e){return null;}
     }
     static TextView text(Context c,String title,int size,int color){

@@ -2,7 +2,7 @@
 
 Control de la fase previa a una partida de League of Legends desde Android. El móvil se comunica con un proceso de la bandeja de Windows a través de la red local.
 
-**Versión 0.3 experimental** · Android 8 o posterior · Windows x64 · Un móvil por sesión
+**Versión 0.4 experimental** · Android 8 o posterior · Windows x64 · Un móvil por sesión
 
 ## Conexión en tres pasos
 
@@ -18,15 +18,16 @@ Capturas de la ventana de Windows con datos de prueba. Los códigos de la imagen
 
 ## Demostración
 
-Pulsa **Probar sin PC** en Android. En la sala puedes buscar a un amigo de ejemplo o pulsar **Buscar partida**. Después de unos segundos, acepta la partida simulada, veta un campeón y selecciona otro. Abre **Páginas y editor de runas** para probar el editor. Los cambios de la demo son temporales y no llegan al cliente de League. Los 173 retratos de campeón del parche 16.24.1 están incluidos en el APK. Los avatares de invocador requieren conexión a Internet.
+Pulsa **Probar sin PC** en Android. En la sala puedes buscar a un amigo de ejemplo o pulsar **Buscar partida**. Después de unos segundos, acepta la partida simulada, veta un campeón y selecciona otro. Abre **Páginas y editor de runas** para probar el editor. Los cambios de la demo son temporales y no llegan al cliente de League. Usa la flecha inferior para preseleccionar y confirma con **Banear** o **Fijar**. El lápiz edita la página activa y cada hechizo se cambia con un toque. Tras fijar campeón, abre **Aspectos** para probar el selector. La demo incluye un catálogo de ejemplo sin consultar tu inventario. Los 173 retratos de campeón del parche 16.24.1 están incluidos en el APK. Los avatares de invocador requieren conexión a Internet.
 
 ## Funciones
 
-- Sala con miembros, posiciones y líder. Modos de reclutamiento normal, clasificatoria Solo/Dúo, flexible y ARAM. Preferencias de posición e invitaciones por nombre desde la lista de amigos.
+- Sala con posiciones, salida e invitaciones entrantes y salientes. Puedes aceptar o rechazar invitaciones pendientes desde el inicio o la sala.
+- Summoner’s Rift (Swiftplay, Draft Pick, Ranked Solo/Duo, Ranked Flex), Classic Rift (Classic 5v5), ARAM (Mayhem y normal), Arena 3x6 y Practice Tool. La disponibilidad depende del cliente y la región.
 - Búsqueda y cancelación de cola, aceptación y rechazo manuales.
 - Campeones con buscador y retratos. Preselección, veto y elección con comprobación del turno en el PC. El cliente decide si el campeón está disponible.
 - Solicitud y respuesta a intercambios de posición y orden cuando el cliente los expone.
-- Selección de hechizos y activación de páginas. El editor permite cambiar las dos ramas, cuatro runas principales, dos secundarias y tres fragmentos. Guardar sobrescribe la página editable seleccionada previa confirmación.
+- Barra inferior con la página activa, el lápiz y dos hechizos de aplicación inmediata. Selector de aspectos disponibles para el campeón fijado. El editor permite cambiar las dos ramas, cuatro runas principales del catálogo de 62 runas de 26.24, dos secundarias y tres fragmentos. Guardar sobrescribe la página editable seleccionada previa confirmación.
 
 ## Arquitectura
 
@@ -37,7 +38,7 @@ Android (Java) ── HTTPS 8787 ──► puente local (Node.js) ──► clie
                              bandeja de Windows (C#)
 ```
 
-El ejecutable incluye su entorno en la carpeta portable. El puente arranca al abrir la ventana. El QR incorpora la huella del certificado temporal y un secreto de un solo uso. El PIN utiliza un intercambio SRP con seis intentos por sesión. Los códigos caducan a los tres minutos. La sesión termina al desconectar o tras quince minutos sin actividad. El móvil consulta el estado en primer plano cada 1,6 segundos.
+El ejecutable incluye su entorno en la carpeta portable. El puente arranca al abrir la ventana. El QR incorpora la huella del certificado temporal y un secreto de un solo uso. El PIN utiliza un intercambio SRP con seis intentos por sesión. Los códigos caducan a los tres minutos. La sesión termina al desconectar o tras quince minutos sin actividad. El móvil consulta el estado en primer plano cada 1,2 segundos.
 
 Usa una red privada de confianza. Si Windows solicita permiso de red, limita el acceso a redes privadas. No abras puertos en el router. Si el PIN falla en una red que bloquea la difusión UDP, prueba el QR. Si hay varias tarjetas de red, selecciona la dirección del adaptador que comparte red con el móvil. Generar códigos nuevos desconecta al dispositivo anterior.
 
@@ -51,6 +52,6 @@ Si League está en una ruta personalizada, abre el cliente antes de generar los 
 
 ## Estado de validación
 
-Se han probado en PC el inicio del puente, la lectura del QR con ZXing, el PIN, la detección local y el rechazo de códigos reutilizados. Falta validar en Android físico y con el cliente real, especialmente los intercambios, las páginas de runas y las diferencias entre modos. El cliente local puede cambiar entre parches. La aplicación no controla al personaje durante una partida.
+Se han probado en PC el inicio del puente, la lectura del QR con ZXing, el PIN, la detección local y el rechazo de códigos reutilizados. Falta validar en Android físico y con el cliente real, especialmente las invitaciones, los aspectos, la práctica, los intercambios y las diferencias entre modos. El cliente local puede cambiar entre parches. La aplicación no controla al personaje durante una partida.
 
 Proyecto independiente sin afiliación ni respaldo de Riot Games. Datos y retratos de League of Legends a través de [CommunityDragon](https://communitydragon.org/). Lectura de QR con [ZXing](https://github.com/zxing/zxing) y generación con [QRCoder](https://github.com/codebude/QRCoder).

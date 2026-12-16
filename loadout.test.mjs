@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {execute} from './league.mjs'
@@ -48,4 +49,20 @@ test('bound pairing attempts and consume each challenge once',()=>{
     assert.equal(start({id,proof:'0'.repeat(64)}),null)
   }
   assert.equal(start({A}),null)
+})
+test('all 26.24 rune rows are selectable in every two-tree combination',()=>{
+  const data=JSON.parse(readFileSync(new URL('./app/src/main/assets/demo.json',import.meta.url)))
+  assert.equal(data.styles.length,5)
+  const ids=new Set(data.styles.flatMap(tree=>tree.slots.slice(0,4).flat()))
+  assert.equal(ids.size,62)
+  assert.equal(new Set(data.styles.flatMap(tree=>tree.slots.slice(4).flat())).size,7)
+  for(const tree of data.styles)for(const second of data.styles){
+    if(tree.id===second.id)continue
+    for(const [row,options] of tree.slots.entries())for(const id of options){
+      const picks=tree.slots.map(slot=>slot[0])
+      picks[row]=id
+      picks.splice(4,0,second.slots[1][0],second.slots[2][0])
+      assert.ok(validBuild(data.styles,{primaryStyleId:tree.id,subStyleId:second.id,selectedPerkIds:picks}))
+    }
+  }
 })

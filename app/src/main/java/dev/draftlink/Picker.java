@@ -65,6 +65,28 @@ final class Picker {
             }catch(IOException ignored){}
         });
     }
+    private static final LruCache<String,Bitmap> artCache=new LruCache<>(12);
+    static void banner(ImageView image,String name,int id){
+        if(!name.matches("[A-Za-z0-9_]+"))return;
+        Bitmap cached=artCache.get(name);
+        if(cached!=null){image.setImageBitmap(cached);return;}
+        image.setImageBitmap(Rift.icon(image.getContext(),"champion",id>=60000?id-60000:id));
+        images.execute(()->{
+            if(artCache.get(name)==null){
+                try{
+                    URLConnection c=new URL("https://ddragon.leagueoflegends.com/cdn/img/champion/splash/"+name+".jpg").openConnection();
+                    c.setConnectTimeout(2500);c.setReadTimeout(4000);
+                    try(InputStream in=c.getInputStream()){
+                        BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=2;
+                        Bitmap bmp=BitmapFactory.decodeStream(in,null,opts);
+                        if(bmp!=null)artCache.put(name,bmp);
+                    }
+                }catch(IOException ignored){}
+            }
+            Bitmap bmp=artCache.get(name);
+            if(bmp!=null)image.post(()->image.setImageBitmap(bmp));
+        });
+    }
     static void show(Activity a,String title,JSONArray items,boolean portraits,Consumer<JSONObject> choose){
         int unit=(int)(a.getResources().getDisplayMetrics().density*8);
         LinearLayout root=new LinearLayout(a);
@@ -79,7 +101,9 @@ final class Picker {
         search.setHintTextColor(0xff9aaab0);
         boolean friends=title.startsWith("Invitar"), spells=title.contains("hechizo");
         GridView list=new GridView(a);
-        list.setNumColumns(portraits?3:1);
+        boolean tiles=portraits||spells;
+        if(spells)search.setVisibility(View.GONE);
+        list.setNumColumns(tiles?3:1);
         list.setHorizontalSpacing(unit);
         list.setVerticalSpacing(unit);
         list.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
@@ -93,21 +117,21 @@ final class Picker {
                 LinearLayout row=(LinearLayout)old;
                 if(row==null){
                     row=new LinearLayout(a);
-                    row.setGravity(portraits?Gravity.CENTER:Gravity.CENTER_VERTICAL);
-                    row.setOrientation(portraits?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);
+                    row.setGravity(tiles?Gravity.CENTER:Gravity.CENTER_VERTICAL);
+                    row.setOrientation(tiles?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);
                     row.setBackgroundColor(0xff09202d);
                     row.setPadding(0,unit,0,unit);
                     ImageView icon=new ImageView(a);
-                    row.addView(icon,unit*(portraits?8:5),unit*(portraits?8:5));
+                    row.addView(icon,unit*(tiles?8:5),unit*(tiles?8:5));
                     if(!portraits && !friends && !spells)icon.setVisibility(View.GONE);
                     TextView text=new TextView(a);
-                    text.setPadding(portraits?0:unit,unit,0,0);
+                    text.setPadding(tiles?0:unit,unit,0,0);
                     text.setTextColor(Rift.IVORY);text.setSingleLine();text.setEllipsize(TextUtils.TruncateAt.END);
-                    text.setTextSize(portraits?13:16);
+                    text.setTextSize(tiles?13:16);
                     row.addView(text);
                 }
                 JSONObject item=rows.get(i);
-                if(portraits)portrait((ImageView)row.getChildAt(0),item.optInt("id"));
+                if(portraits)portrait((ImageView)row.getChildAt(0),item.optInt("id")%60000);
                 if(friends)profile((ImageView)row.getChildAt(0),item.optInt("icon"));
                 if(spells)((ImageView)row.getChildAt(0)).setImageBitmap(Rift.icon(a,"summoner",item.optInt("id")));
                 ((TextView)row.getChildAt(1)).setText(item.optString("name")+(friends?"   ＋":""));
@@ -136,5 +160,6 @@ final class Picker {
         dialog.show();
         Rift.skin(dialog);
         dialog.getWindow().setLayout(-1,-2);
+        if(tiles)dialog.getWindow().setGravity(Gravity.BOTTOM);
     }
 }

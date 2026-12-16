@@ -1,6 +1,8 @@
 package dev.draftlink;
 
 import android.app.*;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
 import android.view.*;
 import android.widget.*;
 import org.json.*;
@@ -8,126 +10,160 @@ import java.util.function.Consumer;
 
 final class Runes {
     private final Activity host;
-    private final JSONArray styles,perks,chosen;
-    private final Spinner primary,secondary;
-    private final Spinner[] slots=new Spinner[10];
-    private final LinearLayout body;
-    private final int pad;
+    private final JSONArray trees,perks;
     private final JSONObject page;
+    private JSONObject main,sub;
+    private final int[] primary=new int[4],secondary=new int[3],shards=new int[3];
+    private int last=-1;
+    private final LinearLayout body;
+    private final TextView hint;
+    private final Dialog dialog;
+    private final Consumer<JSONObject> save;
+    private final int[] order={8000,8100,8200,8400,8300};
 
     Runes(Activity host,JSONObject data,JSONObject page,Consumer<JSONObject> save){
-        this.host=host;
-        this.page=page;
-        styles=data.optJSONArray("styles");
-        perks=data.optJSONArray("perks");
-        chosen=page.optJSONArray("selectedPerkIds");
-        pad=(int)(host.getResources().getDisplayMetrics().density*16);
-        ScrollView scroll=new ScrollView(host);
-        LinearLayout root=new LinearLayout(host);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad,pad/2,pad,pad);
-        scroll.addView(root);
-        root.setBackgroundColor(Rift.INK);
-        title(root,"Rama principal");
-        primary=tree(root,page.optInt("primaryStyleId"));
-        title(root,"Rama secundaria");
-        secondary=tree(root,page.optInt("subStyleId"));
-        body=new LinearLayout(host);
-        body.setOrientation(LinearLayout.VERTICAL);
-        root.addView(body);
-        AdapterView.OnItemSelectedListener listener=new AdapterView.OnItemSelectedListener(){
-            public void onNothingSelected(AdapterView<?> v){}
-            public void onItemSelected(AdapterView<?> v,View row,int pos,long id){rebuild();}
-        };
-        primary.setOnItemSelectedListener(listener);
-        secondary.setOnItemSelectedListener(listener);
-        rebuild();
-        AlertDialog dialog=new AlertDialog.Builder(host).setTitle(page.optString("name"))
-            .setView(scroll).setNegativeButton("Cancelar",null).setPositiveButton("Guardar y activar",null).show();
-        Rift.skin(dialog);
-        dialog.getButton(-1).setOnClickListener(v->{
-            try{
-                JSONObject build=build();
-                new AlertDialog.Builder(host).setTitle("¿Actualizar "+page.optString("name")+"?")
-                    .setMessage("Se sobrescribirá esta página de runas en League.")
-                    .setNegativeButton("Volver",null).setPositiveButton("Guardar",(d,i)->{dialog.dismiss();save.accept(build);}).show();
-            } catch(Exception e){Toast.makeText(host,"Usa ramas distintas y elige dos filas secundarias.",Toast.LENGTH_LONG).show();}
-        });
-    }
-    private void title(LinearLayout box,String text){
-        TextView t=new TextView(host);
-        t.setText(text);t.setTextColor(Rift.GOLD);t.setPadding(0,pad,0,0);
-        box.addView(t);
-    }
-    private Spinner spinner(LinearLayout box,String[] names,int pos,int[] icons){
-        Spinner s=new Spinner(host);
-        s.setAdapter(new ArrayAdapter<String>(host,android.R.layout.simple_spinner_dropdown_item,names){
-            private View row(int i){
-                LinearLayout line=new LinearLayout(host);
-                line.setGravity(Gravity.CENTER_VERTICAL);
-                line.setBackgroundColor(Rift.INK);
-                line.setPadding(0,pad/4,0,pad/4);
-                if(icons[i]>0)line.addView(Rift.image(host,"rune",icons[i]),pad*2,pad*2);
-                TextView text=Rift.text(host,"  "+names[i],15,Rift.IVORY);
-                text.setMinHeight(pad*2);
-                text.setGravity(Gravity.CENTER_VERTICAL);
-                line.addView(text);
-                return line;
+        this.host=host;this.page=page;this.save=save;
+        trees=data.optJSONArray("styles");perks=data.optJSONArray("perks");
+        main=find(page.optInt("primaryStyleId"));sub=find(page.optInt("subStyleId"));
+        if(main==null)main=trees.optJSONObject(0);
+        if(sub==null || sub==main)sub=trees.optJSONObject(main==trees.optJSONObject(0)?1:0);
+        JSONArray old=page.optJSONArray("selectedPerkIds");
+        if(old==null)old=new JSONArray();
+        for(int i=0;i<4;i++)primary[i]=valid(main,i,old.optInt(i));
+        for(int i=0;i<3;i++){
+            shards[i]=valid(main,i+4,old.optInt(6+i));
+            for(int j=4;j<=5;j++)if(contains(slot(sub,i+1),old.optInt(j))){
+                secondary[i]=old.optInt(j);last=i;
             }
-            public View getView(int i,View old,ViewGroup parent){return row(i);}
-            public View getDropDownView(int i,View old,ViewGroup parent){return row(i);}
-        });
-        s.setMinimumHeight(3*pad);
-        s.setSelection(pos);
-        box.addView(s);
-        return s;
-    }
-    private Spinner tree(LinearLayout root,int id){
-        String[] names=new String[styles.length()];
-        int pos=0;
-        for(int i=0;i<names.length;i++){
-            JSONObject tree=styles.optJSONObject(i);
-            names[i]=tree.optString("name");
-            if(tree.optInt("id")==id)pos=i;
         }
-        int[] icons=new int[names.length];
-        for(int i=0;i<icons.length;i++)icons[i]=styles.optJSONObject(i).optInt("id");
-        return spinner(root,names,pos,icons);
+        dialog=new Dialog(host,android.R.style.Theme_Material_NoActionBar);
+        LinearLayout root=column();
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff07121e,0xff231b29,0xff040a13}));
+        root.setOnApplyWindowInsetsListener((v,in)->{
+            v.setPadding(in.getSystemWindowInsetLeft()+dp(8),in.getSystemWindowInsetTop()+dp(8),
+                in.getSystemWindowInsetRight()+dp(8),in.getSystemWindowInsetBottom()+dp(8));return in;
+        });
+        LinearLayout head=row();
+        TextView back=Rift.text(host," ‹ ",30,Rift.GOLD);
+        back.setOnClickListener(v->dialog.dismiss());
+        head.addView(back,dp(44),dp(48));
+        head.addView(Rift.text(host,page.optString("name"),18,Rift.IVORY),weight());
+        TextView apply=Rift.text(host,"GUARDAR",14,Rift.GOLD);
+        apply.setGravity(Gravity.CENTER);apply.setBackground(Rift.frame(Rift.INK,Rift.GOLD,dp(1)));
+        apply.setOnClickListener(v->commit());
+        head.addView(apply,dp(100),dp(44));
+        root.addView(head);
+        hint=Rift.text(host,"Elige cuatro runas principales y dos secundarias de filas distintas.",14,Rift.IVORY);
+        hint.setGravity(Gravity.CENTER);hint.setMinHeight(dp(54));root.addView(hint);
+        ScrollView scroll=new ScrollView(host);body=column();scroll.addView(body);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        dialog.setContentView(root);dialog.show();
+        body.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob)->{
+            if(r-l!=or-ol && r>l)body.post(this::draw);
+        });
     }
-    private JSONObject style(Spinner s){return styles.optJSONObject(s.getSelectedItemPosition());}
-    private void rebuild(){
+    private int dp(int n){return Math.round(n*host.getResources().getDisplayMetrics().density);}
+    private JSONObject find(int id){
+        for(int i=0;i<trees.length();i++)if(trees.optJSONObject(i).optInt("id")==id)return trees.optJSONObject(i);
+        return null;
+    }
+    private JSONArray slot(JSONObject tree,int i){return tree.optJSONArray("slots").optJSONArray(i);}
+    private boolean contains(JSONArray ids,int id){
+        for(int i=0;i<ids.length();i++)if(ids.optInt(i)==id)return true;
+        return false;
+    }
+    private int valid(JSONObject tree,int i,int id){
+        JSONArray ids=slot(tree,i);return contains(ids,id)?id:ids.optInt(0);
+    }
+    private LinearLayout column(){LinearLayout b=new LinearLayout(host);b.setOrientation(LinearLayout.VERTICAL);return b;}
+    private LinearLayout row(){LinearLayout b=new LinearLayout(host);b.setGravity(Gravity.CENTER);return b;}
+    private LinearLayout.LayoutParams weight(){return new LinearLayout.LayoutParams(0,-2,1);}
+    private void label(LinearLayout box,String title,int color){
+        TextView text=Rift.text(host,title,14,color);text.setGravity(Gravity.CENTER);
+        text.setPadding(0,dp(12),0,dp(6));box.addView(text,-1,-2);
+    }
+    private void orb(LinearLayout line,int id,boolean active,int tint,String name,int size,Runnable choose){
+        FrameLayout cell=new FrameLayout(host);
+        ImageView icon=Rift.image(host,"rune",id);
+        GradientDrawable ring=Rift.frame(0xff08101c,active?tint:0xff675840,dp(active?2:1));
+        ring.setShape(GradientDrawable.OVAL);icon.setBackground(ring);
+        icon.setPadding(dp(3),dp(3),dp(3),dp(3));
+        if(!active){
+            ColorMatrix grey=new ColorMatrix();grey.setSaturation(0);
+            icon.setColorFilter(new ColorMatrixColorFilter(grey));icon.setImageAlpha(155);
+        }
+        cell.addView(icon,new FrameLayout.LayoutParams(size,size,Gravity.CENTER));
+        cell.setContentDescription(name);cell.setTooltipText(name);cell.setSelected(active);
+        cell.setOnClickListener(v->{choose.run();hint.setText(name);draw();});
+        line.addView(cell,new LinearLayout.LayoutParams(0,Math.max(size+dp(8),dp(46)),1));
+    }
+    private void branch(LinearLayout box,boolean first,int width){
+        JSONObject tree=first?main:sub;
+        int tint=first?Rift.GOLD:Rift.BLUE;
+        label(box,tree.optString("name").toUpperCase(),tint);
+        LinearLayout bar=row();box.addView(bar);
+        for(int id:order){
+            JSONObject t=find(id);
+            if(t==null || (!first && t==main))continue;
+            orb(bar,id,t==tree,tint,t.optString("name"),Math.min(dp(47),width/5-dp(2)),()->{
+                if(t==tree)return;
+                if(first){
+                    if(sub==t){sub=main;java.util.Arrays.fill(secondary,0);last=-1;}
+                    main=t;
+                    for(int i=0;i<4;i++)primary[i]=slot(main,i).optInt(0);
+                }else{sub=t;java.util.Arrays.fill(secondary,0);last=-1;}
+            });
+        }
+        if(first)label(box,"Clave",Rift.GOLD);
+        for(int i=first?0:1;i<4;i++)choices(box,first?0:1,i,width);
+        if(!first){
+            label(box,"Fragmentos",Rift.GOLD);
+            for(int i=4;i<7;i++)choices(box,2,i,width);
+        }
+    }
+    private void choices(LinearLayout box,int kind,int index,int width){
+        JSONArray ids=slot(kind==1?sub:main,index);
+        int[] values=kind==0?primary:kind==1?secondary:shards;
+        int pos=kind==0?index:kind==1?index-1:index-4;
+        LinearLayout line=row();box.addView(line);
+        for(int i=0;i<ids.length();i++){
+            int id=ids.optInt(i);
+            int size=Math.min(dp(index==0?64:kind==2?38:50),width/ids.length()-dp(4));
+            orb(line,id,values[pos]==id,kind==1?Rift.BLUE:Rift.GOLD,Picker.name(perks,id),size,()->{
+                if(kind==1){
+                    if(values[pos]==0 && count()==2)
+                        for(int k=0;k<3;k++)if(k!=last && k!=pos)values[k]=0;
+                    last=pos;
+                }
+                values[pos]=id;
+            });
+        }
+        View rule=new View(host);rule.setBackgroundColor(0x554f4634);box.addView(rule,-1,dp(1));
+    }
+    private int count(){int n=0;for(int x:secondary)if(x>0)n++;return n;}
+    private void draw(){
         body.removeAllViews();
-        if(style(primary)==style(secondary)){title(body,"Selecciona dos ramas distintas");return;}
-        for(int i=0;i<10;i++){
-            boolean sub=i>=4 && i<=6;
-            if(i==0)title(body,"Principal · cuatro runas");
-            if(i==4)title(body,"Secundaria · elige dos de tres filas");
-            if(i==7)title(body,"Fragmentos · ataque, flexible y defensa");
-            JSONArray ids=style(sub?secondary:primary).optJSONArray("slots").optJSONArray(i<4?i:i-3);
-            int offset=sub?1:0, selected=0;
-            String[] names=new String[ids.length()+offset];
-            if(sub)names[0]="Omitir esta fila";
-            for(int j=0;j<ids.length();j++){
-                int id=ids.optInt(j);
-                names[j+offset]=Picker.name(perks,id);
-                if(chosen!=null && (sub?(chosen.optInt(4)==id||chosen.optInt(5)==id):
-                    chosen.optInt(i<4?i:i-1)==id))selected=j+offset;
-            }
-            int[] icons=new int[names.length];
-            for(int j=offset;j<icons.length;j++)icons[j]=ids.optInt(j-offset);
-            slots[i]=spinner(body,names,selected,icons);
-            slots[i].setTag(ids);
+        int width=body.getWidth();
+        boolean split=width>=dp(336);
+        LinearLayout wrap=split?row():column();
+        wrap.setGravity(Gravity.TOP);body.addView(wrap);
+        for(boolean first:new boolean[]{true,false}){
+            LinearLayout b=column();
+            if(split)wrap.addView(b,weight());else wrap.addView(b,-1,-2);
+            if(split)b.setPadding(dp(3),0,dp(3),0);
+            branch(b,first,split?width/2-dp(6):Math.max(width,dp(240)));
         }
     }
-    private JSONObject build()throws Exception{
-        if(style(primary)==style(secondary))throw new IllegalArgumentException();
-        JSONArray ids=new JSONArray();
-        for(int i=0;i<10;i++){
-            int index=slots[i].getSelectedItemPosition()-(i>=4 && i<=6?1:0);
-            if(index>=0)ids.put(((JSONArray)slots[i].getTag()).getInt(index));
-        }
-        if(ids.length()!=9)throw new IllegalArgumentException();
-        return new JSONObject().put("primaryStyleId",style(primary).getInt("id"))
-            .put("subStyleId",style(secondary).getInt("id")).put("selectedPerkIds",ids);
+    private void commit(){
+        if(count()!=2){hint.setText("Elige dos runas secundarias de filas distintas.");return;}
+        try{
+            JSONArray ids=new JSONArray();
+            for(int id:primary)ids.put(id);
+            for(int id:secondary)if(id>0)ids.put(id);
+            for(int id:shards)ids.put(id);
+            JSONObject build=new JSONObject().put("primaryStyleId",main.getInt("id"))
+                .put("subStyleId",sub.getInt("id")).put("selectedPerkIds",ids);
+            dialog.dismiss();save.accept(build);
+        }catch(JSONException ex){hint.setText("Revisa la página seleccionada.");}
     }
 }

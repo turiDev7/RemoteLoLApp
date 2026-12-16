@@ -10,6 +10,11 @@ await mkdir(root,{recursive:true})
 async function get(url){
   return (await curl('curl',['-fsSL','--retry','2','--max-time','20',url],{encoding:'buffer',maxBuffer:4000000})).stdout
 }
+const full=JSON.parse(await get(cdn+'data/es_ES/championFull.json')).data
+const skins=Object.fromEntries(Object.values(full).map(c=>[c.key,c.skins.filter(s=>s.parentSkin==null).map(s=>({
+  id:Number(s.id),name:s.num?s.name:c.name+' · Original',art:c.id+'_'+s.num
+}))]))
+await writeFile(root+'/skins.json',JSON.stringify(skins))
 const files=[]
 for(const type of ['champion','summoner']){
   const rows=Object.values(JSON.parse(await get(cdn+'data/es_ES/'+type+'.json')).data)

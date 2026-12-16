@@ -5,32 +5,62 @@ import org.json.*;
 final class Demo {
     private String phase="Lobby",turn="ban";
     private long started;
-    private int champion,ban,queue=400;
+    private int champion,ban,hover,skin,queue=400,pageId=1;
+    private int[] spells={14,4};
     private String first="MIDDLE",second="TOP";
-    private final JSONObject catalog;
+    private final JSONObject catalog,skins;
+    private final JSONArray pages=new JSONArray(),invites=new JSONArray();
 
-    Demo(String sample) throws JSONException { catalog=new JSONObject(sample); }
+    Demo(String sample,String roster) throws JSONException {
+        catalog=new JSONObject(sample);skins=new JSONObject(roster);
+        for(int i=1;i<=2;i++)pages.put(new JSONObject().put("id",i).put("name",i==1?"Valor · Top":"Precisión · ADC")
+            .put("editable",true).put("primaryStyleId",i==1?8400:8000).put("subStyleId",i==1?8000:8400)
+            .put("selectedPerkIds",new JSONArray(i==1?"[8437,8446,8429,8451,8009,9104,5008,5010,5001]":"[8005,8009,9104,8014,8446,8429,5005,5008,5011]")));
+        invites.put(new JSONObject().put("id","demo").put("name","Draco#MID").put("queue",450).put("allowed",true));
+    }
     JSONObject send(String action,Object a,Object b)throws JSONException{
         switch(action){
             case "roles":first=(String)a;second=(String)b;break;
             case "lobby":queue=(Integer)a;phase="Lobby";break;
+            case "leave":phase="None";break;
+            case "reply":
+                if("accept".equals(b)){phase="Lobby";queue=450;}
+                invites.remove(0);break;
             case "catalog":return catalog;
             case "friends":return new JSONObject("{friends:[{name:'Luna#EUW',id:'1'},{name:'Draco#MID',id:'2'}]}");
-            case "pages":return new JSONObject("{pages:[{name:'Página de prueba',id:1,editable:true,primaryStyleId:8400,subStyleId:8000,selectedPerkIds:[8437,8446,8429,8451,8009,9104,5008,5010,5001]}]}");
-            case "search":phase="Matchmaking";started=android.os.SystemClock.elapsedRealtime();break;
+            case "pages":return new JSONObject().put("pages",pages);
+            case "runes":pageId=(Integer)a;break;
+            case "savePage":
+                pageId=(Integer)a;
+                for(String key:new String[]{"primaryStyleId","subStyleId","selectedPerkIds"})
+                    pages.getJSONObject(pageId-1).put(key,((JSONObject)b).get(key));
+                break;
+            case "spell":
+                int index=(Integer)a;
+                if(spells[1-index]==(Integer)b)spells[1-index]=spells[index];
+                spells[index]=(Integer)b;break;
+            case "search":phase="Matchmaking";started=System.nanoTime()/1000000L;break;
             case "cancel":case "decline":phase="Lobby";break;
-            case "accept":phase="ChampSelect";break;
-            case "ban":ban=(Integer)a;turn="pick";break;
-            case "pick":turn="";champion=(Integer)a;break;
+            case "practice":case "accept":phase="ChampSelect";break;
+            case "hover":hover=(Integer)a;break;
+            case "ban":ban=(Integer)a;turn="pick";hover=0;break;
+            case "pick":turn="";champion=(Integer)a;skin=champion*1000;hover=0;break;
+            case "skins":return new JSONObject().put("skins",skins.optJSONArray(String.valueOf(champion)));
+            case "skin":skin=(Integer)a;break;
             case "state":
-                if(phase.equals("Matchmaking") && android.os.SystemClock.elapsedRealtime()-started>3500)phase="ReadyCheck";
+                if(phase.equals("Matchmaking") && System.nanoTime()/1000000L-started>3500)phase="ReadyCheck";
                 JSONObject state=new JSONObject().put("phase",phase).put("turn",turn).put("actionId",turn.equals("ban")?1:2);
-                state.put("queue",queue).put("members",new JSONArray("[{name:'Tú',leader:true,first:'"+first+"',second:'"+second+"',icon:29},{name:'Luna#EUW',first:'JUNGLE',second:'TOP',icon:7}]"));
+                state.put("invites",invites).put("queue",queue).put("members",new JSONArray("[{name:'Tú',leader:true,first:'"+first+"',second:'"+second+"',icon:29},{name:'Luna#EUW',first:'JUNGLE',second:'TOP',icon:7}]"));
                 state.put("enemy",new JSONArray("[{cellId:5,championId:103},{cellId:6,championId:22},{cellId:7,championId:0},{cellId:8,championId:0},{cellId:9,championId:0}]"));
                 if(ban>0)state.put("bans",new JSONArray().put(ban));
-                state.put("team",new JSONArray().put(new JSONObject().put("cellId",0).put("assignedPosition","MID").put("championId",champion)));
-                JSONArray team=state.getJSONArray("team");
-                for(int i=1;i<5;i++)team.put(new JSONObject().put("cellId",i).put("assignedPosition",new String[]{"","JUNGLE","TOP","BOTTOM","UTILITY"}[i]).put("championId",new int[]{0,64,86,51,40}[i]));
+                state.put("locked",champion).put("skin",skin).put("page",pages.getJSONObject(pageId-1))
+                    .put("spells",new JSONArray().put(spells[0]).put(spells[1])).put("hover",hover);
+                JSONArray team=new JSONArray();
+                team.put(new JSONObject().put("cellId",0).put("assignedPosition","MIDDLE")
+                    .put("spell1Id",spells[0]).put("spell2Id",spells[1]).put("championId",turn.equals("pick")?hover:champion));
+                for(int i=1;i<5;i++)team.put(new JSONObject().put("cellId",i).put("assignedPosition",new String[]{"","JUNGLE","TOP","BOTTOM","UTILITY"}[i])
+                    .put("championId",new int[]{0,64,86,51,40}[i]).put("spell1Id",i==1?11:7).put("spell2Id",4));
+                state.put("team",team);
                 state.put("positionSwaps",new JSONArray("[{id:2,cellId:1,state:'Disponible'}]"));
                 state.put("pickOrderSwaps",state.getJSONArray("positionSwaps"));
                 return state;

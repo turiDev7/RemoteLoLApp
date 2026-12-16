@@ -11,28 +11,30 @@ import java.util.concurrent.*;
 public class MainActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler timer = new Handler(Looper.getMainLooper());
-    private LinearLayout panel;
+    private LinearLayout panel,dock;
+    private final java.util.ArrayDeque<Runnable> waiting=new java.util.ArrayDeque<>();
     private TextView status, info;
     private Bridge bridge;
     private Demo demo;
     private JSONObject catalog;
-    private JSONObject latest;
-    private int selected, selectedAction=-1;
-    private final int[] spells={4,14};
+    private JSONObject latest,artwork;
     private boolean busy, visible;
     private String previous = "";
-    private int generation,mode=0;
+    private int generation,mode=1;
     private long queueStart;
     private AlertDialog ready;
     private String currentPhase="";
-    private final int[] queues={400,420,440,450};
-    private final String[] modes={"Normal · Reclutamiento","Clasificatoria · Solo/Dúo","Clasificatoria · Flexible","ARAM"};
+    private final int[] queues={480,400,420,440,4310,2400,450,1750,-1};
+    private final String[] modes={"Swiftplay","Draft Pick","Ranked Solo/Duo","Ranked Flex","Classic 5v5","ARAM: Mayhem","ARAM","Arena 3x6","Practice Tool"};
+    private final String[] categories={"Summoner’s Rift · 5v5","Classic Rift","ARAM","Arena","Entrenamiento"};
+    private final int[] group={0,0,0,0,1,2,2,3,4};
     private final String[] roles={"TOP","JUNGLE","MIDDLE","BOTTOM","UTILITY","FILL"};
     private final String[] positions={"Superior","Jungla","Central","Inferior","Apoyo","Relleno"};
     private final Runnable poll = () -> request("state", null, null);
 
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        try{artwork=new JSONObject(skinData());}catch(Exception e){artwork=new JSONObject();}
         ScrollView scroll = new ScrollView(this);
         scroll.setBackground(new Rift());
         scroll.setFillViewport(true);
@@ -40,19 +42,32 @@ public class MainActivity extends Activity {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(16), dp(20), dp(16), dp(14));
         scroll.addView(panel);
-        scroll.setOnApplyWindowInsetsListener((v,i) -> {
+        LinearLayout root=new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Rift.INK);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        dock=new LinearLayout(this);
+        dock.setOrientation(LinearLayout.VERTICAL);
+        dock.setBackgroundColor(0xff020a13);
+        root.addView(dock,-1,-2);
+        root.setOnApplyWindowInsetsListener((v,i) -> {
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
                 i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
             return i;
         });
-        setContentView(scroll);
-        label("◆   D R A F T L I N K     /     03", 13, Rift.GOLD);
+        setContentView(root);
+        label("◆   D R A F T L I N K     /     04", 13, Rift.GOLD);
         status = label("", 34, 0xffffe2a8);
         status.setTypeface(android.graphics.Typeface.SERIF,1);
         info = label("", 15, 0xffffce89);
         pairing();
     }
 
+    private String skinData()throws java.io.IOException{
+        try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("art/skins.json"),"UTF-8"))){
+            return in.readLine();
+        }
+    }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private void add(View v) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1,-2);
@@ -104,9 +119,10 @@ public class MainActivity extends Activity {
         add(s);
         return s;
     }
-    private void clear() { panel.removeViews(3,panel.getChildCount()-3); }
+    private void clear() { dock.removeAllViews();panel.removeViews(3,panel.getChildCount()-3); }
     private void pairing() {
         generation++;
+        panel.getChildAt(0).setVisibility(View.VISIBLE);status.setTextSize(34);
         currentPhase=""; queueStart=0; dismissReady();
         timer.removeCallbacks(poll);
         Bridge closing=bridge;
@@ -115,8 +131,8 @@ public class MainActivity extends Activity {
         });
         bridge = null;
         demo=null;
-        ((TextView)panel.getChildAt(0)).setText("◆   D R A F T L I N K     /     03");
-        catalog=null; latest=null; selected=0;
+        ((TextView)panel.getChildAt(0)).setText("◆   D R A F T L I N K     /     04");
+        catalog=null; latest=null; waiting.clear();
         busy = false;
         previous = "";
         clear();
@@ -143,7 +159,7 @@ public class MainActivity extends Activity {
         button("Probar sin PC",()->{
             if(busy)return;
             try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("demo.json"),"UTF-8"))){
-                demo=new Demo(reader.readLine());
+                demo=new Demo(reader.readLine(),artwork.toString());
                 ((TextView)panel.getChildAt(0)).setText("◆   D R A F T L I N K     /     DEMO");
                 poll.run();
             }catch(Exception e){info.setText("No se pudo cargar la demo.");}
@@ -189,7 +205,7 @@ public class MainActivity extends Activity {
     private void request(String action, Object a, Object b) {
         if (bridge == null && demo == null) return;
         if (busy) {
-            if (!action.equals("state")) Toast.makeText(this,"Espera un instante y vuelve a pulsar.",Toast.LENGTH_SHORT).show();
+            if (!action.equals("state") && waiting.size()<8) waiting.add(()->request(action,a,b));
             return;
         }
         busy = true;
@@ -198,7 +214,7 @@ public class MainActivity extends Activity {
         Bridge client = bridge;
         Demo preview=demo;
         boolean read = action.equals("state");
-        boolean query=action.equals("catalog") || action.equals("pages") || action.equals("friends");
+        boolean query=action.equals("skins") || action.equals("catalog") || action.equals("pages") || action.equals("friends");
         if (!read) info.setText(query?"Cargando…":"Enviando…");
         worker.execute(() -> {
             JSONObject result;
@@ -226,7 +242,11 @@ public class MainActivity extends Activity {
                         JSONArray list=data.optJSONArray("friends");
                         if(list==null || list.length()==0) info.setText("No hay amigos disponibles.");
                         else Picker.show(this,"Invitar a la sala",list,false,f->request("invite",f.optString("id"),null));
-                    } else pages(data.optJSONArray("pages"));
+                    } else if(action.equals("skins")){
+                        JSONArray list=data.optJSONArray("skins");
+                        if(list==null || list.length()==0)notice("No hay aspectos disponibles");
+                        else Picker.show(this,"Aspectos disponibles",list,false,item->request("skin",item.optInt("id"),a));
+                    } else pages(data.optJSONArray("pages"),Boolean.TRUE.equals(a));
                 } else if (read) {
                     if (!previous.equals(data.toString())) {
                         previous = data.toString();
@@ -245,7 +265,8 @@ public class MainActivity extends Activity {
                     previous="";
                     info.setText("Sala creada");
                 } else info.setText(demo==null?"Acción enviada":"Demo · Acción simulada");
-                if (visible) timer.postDelayed(poll,read ? 1600 : 150);
+                if(!waiting.isEmpty()){waiting.remove().run();return;}
+                if(visible)timer.postDelayed(poll,read?1200:20);
             });
         });
     }
@@ -285,12 +306,48 @@ public class MainActivity extends Activity {
         for(int i=0;i<roles.length;i++)if(roles[i].equals(role))return positions[i];
         return role.isEmpty()?"Sin asignar":role;
     }
+    private void notice(String text){Toast.makeText(this,text,Toast.LENGTH_SHORT).show();}
+    private void invitations(JSONObject state){
+        JSONArray list=state.optJSONArray("invites");
+        for(int i=0;list!=null && i<list.length();i++){
+            JSONObject invitation=list.optJSONObject(i);
+            String modeName="Partida";
+            for(int k=0;k<queues.length;k++)if(queues[k]==invitation.optInt("queue"))modeName=modes[k];
+            section("Invitación de "+invitation.optString("name")+" · "+modeName);
+            LinearLayout actions=new LinearLayout(this);
+            for(String op:new String[]{"accept","decline"}){
+                boolean yes=op.equals("accept");
+                Button b=button(yes?"Aceptar":"Rechazar",()->request("reply",invitation.optString("id"),op));
+                if(yes&&!invitation.optBoolean("allowed",true)){b.setEnabled(false);b.setAlpha(.45f);}
+                panel.removeView(b);actions.addView(b,new LinearLayout.LayoutParams(0,dp(48),1));
+            }
+            add(actions);
+        }
+    }
     private void modes(boolean back){
         clear();status.setText("Crear sala");
-        section("◆   GRIETA DEL INVOCADOR");
+        if(!back && latest!=null)invitations(latest);
+        GridLayout grid=new GridLayout(this);
+        grid.setColumnCount(2);
+        for(int i=0;i<categories.length;i++){
+            int category=i;
+            boolean chosen=group[mode]==i;
+            TextView tile=Rift.text(this,new String[]{"◈","♜","⚔","♢","✧"}[i]+"  "+categories[i],15,chosen?Rift.IVORY:Rift.GOLD);
+            tile.setGravity(Gravity.CENTER);
+            tile.setBackground(Rift.frame(chosen?0xee124958:0xdd021420,chosen?Rift.BLUE:0xff81693d,dp(1)));
+            tile.setOnClickListener(v->{
+                for(int k=0;k<group.length;k++)if(group[k]==category){mode=k;break;}
+                modes(back);
+            });
+            GridLayout.LayoutParams lp=new GridLayout.LayoutParams(GridLayout.spec(i/2),GridLayout.spec(i%2,i==4?2:1,1f));
+            lp.width=0;lp.height=dp(i==4?48:78);lp.setMargins(dp(3),dp(3),dp(3),dp(3));
+            grid.addView(tile,lp);
+        }
+        add(grid);
+        section(categories[group[mode]]);
         for(int i=0;i<modes.length;i++){
+            if(group[i]!=group[mode])continue;
             int index=i;
-            if(i==3)section("◆   ABISMO DE LOS LAMENTOS");
             Button choice=button((mode==i?"◈   ":"◇   ")+modes[i],()->{mode=index;modes(back);});
             choice.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
             choice.setPadding(dp(14),0,0,0);
@@ -345,6 +402,9 @@ public class MainActivity extends Activity {
         String phase=state.optString("phase");
         if(!phase.equals(currentPhase))((ScrollView)panel.getParent()).scrollTo(0,0);
         currentPhase=phase;
+        if(!phase.equals("ChampSelect"))catalog=null;
+        panel.getChildAt(0).setVisibility(phase.equals("ChampSelect") && demo==null?View.GONE:View.VISIBLE);
+        status.setTextSize(phase.equals("ChampSelect")?21:34);
         if(!phase.equals("ReadyCheck"))dismissReady();
         status.setText(phase);
         switch(phase){
@@ -353,14 +413,18 @@ public class MainActivity extends Activity {
                 status.setText("Sala");
                 queueStart=0;
                 for(int i=0;i<queues.length;i++)if(queues[i]==state.optInt("queue"))mode=i;
-                section(modes[mode]+"   ·   "+(mode==3?"Abismo":"Grieta"));
+                section(categories[group[mode]]+"   /   "+modes[mode]);
+                invitations(state);
                 JSONArray members=state.optJSONArray("members");
                 for(int i=0;members!=null && i<members.length();i++)member(members.optJSONObject(i));
                 button("＋   Invitar a la sala",()->request("friends",null,null));
-                if(mode!=3)button("Elegir posiciones",this::positions);
+                if(group[mode]==0)button("Elegir posiciones",this::positions);
                 button("Cambiar modo",()->modes(true));
+                button("Salir de la sala",()->Rift.skin(new AlertDialog.Builder(this).setTitle("¿Salir de la sala?")
+                    .setPositiveButton("Salir",(d,i)->request("leave",null,null)).setNegativeButton("Volver",null).show()));
                 spacer();
-                button("Buscar partida",()->request("search",null,null));
+                if(queues[mode]==-1)button("Iniciar práctica",()->request("practice",null,null));
+                else button("Buscar partida",()->request("search",null,null));
                 break;
             case "Matchmaking":case "ReadyCheck":
                 status.setText("Buscando partida");
@@ -394,45 +458,12 @@ public class MainActivity extends Activity {
             for(int i=0;i<banned.length();i++)strip.addView(Rift.image(this,"champion",banned.optInt(i)),dp(28),dp(28));
             add(strip);
         }
-        if(id!=selectedAction){ selected=0;selectedAction=id; }
-        if(turn.equals("ban") || turn.equals("pick")){
-            section(turn.equals("ban")?"Tu veto":"Tu elección");
-            button(selected==0?"Elegir campeón":"Cambiar · "+Picker.name(champs,selected),()->
-                Picker.show(this,"Campeones",champs,true,c->{
-                    if(latest!=null && latest.optInt("actionId")==id && turn.equals(latest.optString("turn"))){
-                        selected=c.optInt("id");
-                        render(latest);
-                    }
-                }));
-            if(selected!=0){
-                int champion=selected;
-                if(turn.equals("pick"))button("Preseleccionar",()->request("hover",champion,id));
-                String title=(turn.equals("ban")?"Vetar ":"Fijar ")+Picker.name(champs,champion);
-                button(title,()->new AlertDialog.Builder(this).setTitle("¿"+title+"?")
-                    .setPositiveButton("Confirmar",(d,i)->request(turn,champion,id)).setNegativeButton("Volver",null).show());
-            }
-        } else section("Esperando tu turno");
-        section("Hechizos de invocador");
-        JSONArray choices=catalog.optJSONArray("spells");
-        for(int i=0;i<2;i++){
-            int index=i;
-            Button spell=button((i==0?"D    ·    ":"F    ·    ")+Picker.name(choices,spells[i]),()->
-                Picker.show(this,"Cambiar hechizo",choices,false,item->{
-                    spells[index]=item.optInt("id");
-                    if(latest!=null)render(latest);
-                }));
-            android.graphics.Bitmap icon=Rift.icon(this,"summoner",spells[i]);
-            if(icon!=null){
-                android.graphics.drawable.BitmapDrawable d=new android.graphics.drawable.BitmapDrawable(getResources(),icon);
-                d.setBounds(0,0,dp(40),dp(40));spell.setPadding(dp(8),0,dp(8),0);
-                spell.setCompoundDrawables(d,null,null,null);
-            }
+        draftDock(state,champs,turn,id);
+        int locked=state.optInt("locked");
+        if(locked>0){
+            String name=Picker.name(artwork.optJSONArray(String.valueOf(locked)),state.optInt("skin"));
+            button("Aspectos · "+(name.startsWith("#")?Picker.name(champs,locked):name),()->request("skins",locked,null));
         }
-        button("Aplicar hechizos",()->{
-            if(spells[0]==spells[1]) info.setText("Elige dos hechizos diferentes.");
-            else request("spells",spells[0],spells[1]);
-        });
-        button("Páginas y editor de runas",()->request("pages",null,null));
         for(String side:new String[]{"team","enemy"}){
             JSONArray team=state.optJSONArray(side);
             if(team==null || team.length()==0)continue;
@@ -445,28 +476,97 @@ public class MainActivity extends Activity {
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                     new int[]{ally?0xff10425a:0xff512837,0xee020c15}));
-                row.addView(Rift.image(this,"champion",cid),dp(56),dp(56));
+                if(ally && p.optInt("spell1Id")>0){
+                    LinearLayout stack=new LinearLayout(this);stack.setOrientation(LinearLayout.VERTICAL);
+                    for(String key:new String[]{"spell1Id","spell2Id"})stack.addView(Rift.image(this,"summoner",p.optInt(key)),dp(27),dp(27));
+                    row.addView(stack);
+                }
                 String title=cid>0?Picker.name(champs,cid):"Invocador "+(i+1);
                 TextView text=Rift.text(this,title,17,Rift.IVORY);
                 text.setPadding(dp(12),0,0,0);
                 row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
                 if(ally)row.addView(Rift.text(this,position(p.optString("assignedPosition"))+"   ",13,Rift.GOLD));
-                add(row);
+                FrameLayout banner=new FrameLayout(this);
+                ImageView art=new ImageView(this);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                banner.addView(art,-1,dp(60));
+                JSONArray entries=artwork.optJSONArray(String.valueOf(cid>=60000?cid-60000:cid));
+                if(entries!=null && entries.length()>0){
+                    JSONObject entry=entries.optJSONObject(0);
+                    if(cid==locked)for(int k=0;k<entries.length();k++)
+                        if(entries.optJSONObject(k).optInt("id")==state.optInt("skin"))entry=entries.optJSONObject(k);
+                    Picker.banner(art,entry.optString("art"),cid);
+                    row.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                        new int[]{0xee010914,0x9905111a,0x5505111a}));
+                }
+                banner.addView(row,-1,dp(60));add(banner);
             }
         }
         swaps(state,"positionSwaps","position","Intercambiar posición");
         swaps(state,"pickOrderSwaps","order","Intercambiar orden");
     }
-    private void pages(JSONArray list){
-        if(list==null || list.length()==0){info.setText("Sin páginas disponibles.");return;}
-        Picker.show(this,"Runas",list,false,p->{
-            int id=p.optInt("id");
-            AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(p.optString("name"))
-                .setPositiveButton("Activar",(d,i)->request("runes",id,null)).setNegativeButton("Cancelar",null);
-            if(p.optBoolean("editable"))dialog.setNeutralButton("Editar",(d,i)->
-                new Runes(this,catalog,p,build->request("savePage",id,build)));
-            Rift.skin(dialog.show());
-        });
+    private TextView control(String name,int color,Runnable onClick){
+        TextView t=Rift.text(this,name,15,color);
+        t.setGravity(Gravity.CENTER);t.setSingleLine();t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.setBackground(Rift.frame(0xff10212b,0xff94743c,dp(1)));
+        t.setOnClickListener(v->onClick.run());return t;
+    }
+    private void draftDock(JSONObject state,JSONArray champs,String turn,int id){
+        boolean ban=turn.equals("ban");
+        if(ban||turn.equals("pick")){
+            int hover=state.optInt("hover");
+            LinearLayout buttons=new LinearLayout(this);
+            TextView open=control(hover>0?"⌄  Cambiar":ban?"⌄   Elegir campeón para banear":"⌄   Elegir campeón",Rift.GOLD,()->
+                Picker.show(this,ban?"Banear":"Elegir campeón",champs,true,c->{
+                    if(latest!=null && latest.optInt("actionId")==id && turn.equals(latest.optString("turn")))
+                        request("hover",c.optInt("id"),id);
+                    else notice("Tu turno ha terminado");
+                }));
+            buttons.addView(open,new LinearLayout.LayoutParams(0,dp(46),1));
+            if(hover>0){
+                TextView lock=control((ban?"Banear ":"Fijar ")+Picker.name(champs,hover),Rift.BLUE,()->request(turn,hover,id));
+                buttons.addView(lock,new LinearLayout.LayoutParams(0,dp(46),1.6f));
+            }
+            dock.addView(buttons);
+        }
+        LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(6),dp(6),dp(6),dp(8));
+        JSONObject page=state.optJSONObject("page");
+        TextView pages=control((page==null?"Runas":page.optString("name"))+"  ▾",Rift.IVORY,()->request("pages",false,null));
+        bar.addView(pages,new LinearLayout.LayoutParams(0,dp(44),1));
+        TextView pencil=control("✎",Rift.GOLD,()->request("pages",true,null));
+        pencil.setTextSize(25);pencil.setContentDescription("Editar página de runas");
+        bar.addView(pencil,dp(46),dp(44));
+        JSONArray choices=catalog.optJSONArray("spells"), active=state.optJSONArray("spells");
+        for(int i=0;i<2;i++){
+            int slot=i,spell=active==null?0:active.optInt(i);
+            ImageView image=Rift.image(this,"summoner",spell);
+            if(spell==0)image.setImageResource(android.R.drawable.ic_input_add);
+            image.setContentDescription((i==0?"D · ":"F · ")+Picker.name(choices,spell));
+            image.setOnClickListener(v->Picker.show(this,"Cambiar hechizo",choices,false,
+                item->request("spell",slot,item.optInt("id"))));
+            bar.addView(image,dp(52),dp(52));
+        }
+        dock.addView(bar);
+    }
+    private void editPage(JSONObject p){
+        if(catalog!=null)new Runes(this,catalog,p,build->request("savePage",p.optInt("id"),build));
+    }
+    private void pages(JSONArray list,boolean edit){
+        if(list==null||list.length()==0||latest==null){notice("Sin páginas disponibles.");return;}
+        if(!edit){
+            Picker.show(this,"Páginas de runas",list,false,p->request("runes",p.optInt("id"),null));
+            return;
+        }
+        JSONObject active=latest.optJSONObject("page");
+        JSONArray writable=new JSONArray();
+        for(int i=0;i<list.length();i++){
+            JSONObject p=list.optJSONObject(i);
+            if(!p.optBoolean("editable"))continue;
+            if(active!=null && active.optInt("id")==p.optInt("id")){editPage(p);return;}
+            writable.put(p);
+        }
+        if(writable.length()==0)notice("No hay páginas editables");
+        else Picker.show(this,"Editar página",writable,false,this::editPage);
     }
     private void swaps(JSONObject state,String key,String action,String title) {
         JSONArray list=state.optJSONArray(key);
