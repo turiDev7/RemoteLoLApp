@@ -14,7 +14,7 @@ public class MainActivity extends Activity {
     private LinearLayout panel,dock;
     private CheckBox autoAccept;
     private final java.util.ArrayDeque<Runnable> waiting=new java.util.ArrayDeque<>();
-    private TextView status, info;
+    private TextView header, status, info;
     private Bridge bridge;
     private String game="";
     private boolean reconnectAttempted;
@@ -63,10 +63,6 @@ public class MainActivity extends Activity {
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Rift.INK);
-        LinearLayout languageBar=new LinearLayout(this);
-        languageBar.setGravity(Gravity.END);
-        languageBar.addView(Language.flagButton(this,this::refreshLanguage),dp(56),dp(38));
-        root.addView(languageBar,-1,-2);
         autoAccept=new CheckBox(this);
         autoAccept.setText(Language.t("Autoaceptar partidas"));
         autoAccept.setTextColor(Rift.IVORY);
@@ -91,7 +87,13 @@ public class MainActivity extends Activity {
             return i;
         });
         setContentView(root);
-        label("◆   D R A F T L I N K     /     04", 13, Rift.GOLD);
+        header=label("◆   D R A F T L I N K     /     04", 13, Rift.GOLD);
+        panel.removeView(header);
+        LinearLayout headerRow=new LinearLayout(this);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+        headerRow.addView(header,new LinearLayout.LayoutParams(0,-2,1));
+        headerRow.addView(Language.flagButton(this,this::refreshLanguage),dp(56),dp(38));
+        add(headerRow);
         status = label("", 34, 0xffffe2a8);
         status.setTypeface(android.graphics.Typeface.SERIF,1);
         info = label("", 15, 0xffffce89);
@@ -165,7 +167,7 @@ public class MainActivity extends Activity {
         autoAccept.setVisibility(View.GONE);
         if(bridge!=null)new PairStore(this).clear();
         generation++;
-        panel.getChildAt(0).setVisibility(View.VISIBLE);status.setTextSize(34);
+        header.setVisibility(View.VISIBLE);status.setTextSize(34);
         currentPhase=""; queueStart=0; dismissReady();
         stateFailures=0;
         timer.removeCallbacks(poll);
@@ -180,7 +182,7 @@ public class MainActivity extends Activity {
         bridge = null;
         game="";
         demo=null;
-        ((TextView)panel.getChildAt(0)).setText(Language.t("◆   D R A F T L I N K     /     04"));
+        header.setText(Language.t("◆   D R A F T L I N K     /     04"));
         catalog=null; latest=null; waiting.clear();
         busy = false;
         previous = "";
@@ -210,7 +212,7 @@ public class MainActivity extends Activity {
             if(busy)return;
             try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("demo.json"),"UTF-8"))){
                 demo=new Demo(reader.readLine(),artwork.toString());
-                ((TextView)panel.getChildAt(0)).setText(Language.t("◆   D R A F T L I N K     /     DEMO"));
+                header.setText(Language.t("◆   D R A F T L I N K     /     DEMO"));
                 poll.run();
             }catch(Exception e){info.setText(Language.t("No se pudo cargar la demo."));}
         });
@@ -722,7 +724,7 @@ public class MainActivity extends Activity {
         if(!phase.equals(currentPhase))((ScrollView)panel.getParent()).scrollTo(0,0);
         currentPhase=phase;
         if(!phase.equals("ChampSelect"))catalog=null;
-        panel.getChildAt(0).setVisibility(phase.equals("ChampSelect") && demo==null?View.GONE:View.VISIBLE);
+        header.setVisibility(phase.equals("ChampSelect") && demo==null?View.INVISIBLE:View.VISIBLE);
         status.setTextSize(phase.equals("ChampSelect")?21:34);
         if(!phase.equals("ReadyCheck"))dismissReady();
         status.setText(phase);
