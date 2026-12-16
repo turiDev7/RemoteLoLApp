@@ -25,6 +25,9 @@ final class Language {
             "Modos estándar|Standard modes\nCombate a muerte|Deathmatch\nModos alternativos|Alternative modes\nOtros modos|Other modes\n"+
             "Sin clasificación|Unrated\nEscalada de armas|Escalation\nPlay again · Jugar de nuevo|Play again\n"+
             "Colección de aspectos|Skin collection\n"+
+            "Núcleo|Core\nTiempo limitado|Limited time\nCalentamiento|Warm up\nPersonalizada|Custom\n"+
+            "Sin modos disponibles|No modes available\nEntrenamiento básico|Basic training\nPartida personalizada|Custom game\n"+
+            "Combate a muerte por equipos|Team deathmatch\n"+
             "Faltan cifras del PIN|Enter all PIN digits\nNo se pudo cargar la demo.|Could not load the demo.\n"+
             "Puedes usar el PIN sin dar acceso a la cámara.|You can use the PIN without camera access.\n"+
             "Buscando el PC…|Looking for the PC…\nCargando…|Loading…\nEnviando…|Sending…\n"+

@@ -23,7 +23,7 @@ public final class ValorantActivity extends Activity {
     private TextView status,info;
     private Bridge bridge;
     private boolean active,busy;
-    private boolean modesOpen=true,played;
+    private boolean played;
     private final java.util.ArrayDeque<Runnable> pending=new java.util.ArrayDeque<>();
     private String previous="";
     private JSONObject last;
@@ -122,7 +122,7 @@ public final class ValorantActivity extends Activity {
                 button("Fijar agente",()->send("valLock",agent,null,null));
             }
         }else{
-            label("Cola: "+data.optString("queue"),16,Rift.IVORY);
+            label(Language.t("Cola: ")+modeName(data.optString("queue")),16,Rift.IVORY);
             if(phase.equals("queue")){
                 played=false;
                 button("Cancelar búsqueda",()->send("valCancel",null,null,null));
@@ -130,8 +130,7 @@ public final class ValorantActivity extends Activity {
             else{
                 JSONArray queues=data.optJSONArray("queues");
                 if(queues!=null && data.optBoolean("owner")){
-                    button("Modos de juego",()->{modesOpen=!modesOpen;render(data);});
-                    if(modesOpen)showModes(queues,data.optString("queue"));
+                    button("Modos de juego",()->showModes(queues,data.optString("queue")));
                 }
                 if(played)button("Play again · Jugar de nuevo",()->{
                     played=false;send("valQueue",null,null,null);
@@ -154,15 +153,6 @@ public final class ValorantActivity extends Activity {
     private void disconnect(){
         setResult(RESULT_FIRST_USER);finish();
     }
-    private String modeGroup(String queue){
-        switch(queue.toLowerCase(java.util.Locale.ROOT)){
-            case "competitive":case "premier":return "Competitivo";
-            case "unrated":case "swiftplay":case "spikerush":return "Modos estándar";
-            case "deathmatch":case "ggteam":case "snowball":case "hurm":case "onefa":return "Combate a muerte";
-            case "escalation":case "replication":return "Modos alternativos";
-            default:return "Otros modos";
-        }
-    }
     private String modeName(String queue){
         switch(queue.toLowerCase(java.util.Locale.ROOT)){
             case "unrated":return Language.t("Sin clasificación");
@@ -170,22 +160,90 @@ public final class ValorantActivity extends Activity {
             case "swiftplay":return "Swiftplay";
             case "spikerush":return "Spike Rush";
             case "deathmatch":return Language.t("Combate a muerte");
-            case "ggteam":return "Escalada de armas";
+            case "ggteam":return Language.t("Escalada de armas");
+            case "hurm":return Language.t("Combate a muerte por equipos");
+            case "premier":return "Premier";
+            case "skirmish2v2":return "Skirmish: 2v2";
+            case "training":return Language.t("Entrenamiento básico");
+            case "custom":return Language.t("Partida personalizada");
+            case "abilitydraftarena":return "Gauntlet: Glitched";
+            case "dodgeball":return "Knockout";
+            case "fortcollins":return "Retake";
+            case "valaram":return "All Random One Site";
             default:return queue;
         }
     }
     private void showModes(JSONArray queues,String selected){
-        for(String group:new String[]{"Competitivo","Modos estándar","Combate a muerte","Modos alternativos","Otros modos"}){
-            boolean heading=false;
-            for(int i=0;i<queues.length();i++){
-                String queue=queues.optString(i);
-                if(!modeGroup(queue).equals(group))continue;
-                if(!heading){label(Language.t(group).toUpperCase(java.util.Locale.ROOT),15,Rift.GOLD);heading=true;}
-                button((queue.equals(selected)?"✓  ":"")+modeName(queue),()->{
-                    modesOpen=false;
-                    send("valQueueType",queue,null,null);
+        java.util.Set<String> available=new java.util.LinkedHashSet<>();
+        for(int i=0;i<queues.length();i++)available.add(queues.optString(i));
+        java.util.Set<String> remaining=new java.util.LinkedHashSet<>(available);
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout groups=new LinearLayout(this);
+        groups.setOrientation(LinearLayout.VERTICAL);
+        groups.setPadding(dp(12),dp(8),dp(12),dp(12));
+        scroll.setBackground(Rift.frame(0xff121e26,0xff52616a,dp(2)));
+        scroll.addView(groups);
+        Dialog dialog=new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        String[][] sections={{"Núcleo","unrated","competitive","swiftplay","premier"},
+            {"Tiempo limitado"},{"Calentamiento","skirmish2v2","deathmatch","training"},
+            {"Arcade","hurm","spikerush","ggteam"},{"Personalizada","custom"}};
+        for(String[] section:sections)
+            for(int i=1;i<section.length;i++)remaining.remove(section[i]);
+        for(int s=0;s<sections.length;s++){
+            java.util.List<String> entries=new java.util.ArrayList<>();
+            for(int i=1;i<sections[s].length;i++){
+                String key=sections[s][i];
+                entries.add(key);remaining.remove(key);
+            }
+            if(s==1){
+                for(String key:new String[]{"abilitydraftarena","dodgeball","fortcollins","valaram","newmap"})
+                    if(remaining.remove(key))entries.add(key);
+                for(String key:remaining)entries.add(key);
+                remaining.clear();
+            }
+            TextView heading=Rift.text(this,Language.t(sections[s][0]).toUpperCase(java.util.Locale.ROOT),24,Rift.IVORY);
+            heading.setTypeface(android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.BOLD));
+            heading.setPadding(dp(3),dp(14),0,dp(8));
+            groups.addView(heading);
+            if(entries.isEmpty()){
+                TextView empty=Rift.text(this,Language.t("Sin modos disponibles"),14,0xff82939b);
+                empty.setPadding(dp(12),dp(10),0,dp(10));
+                groups.addView(empty);
+            }
+            for(String key:entries){
+                boolean enabled=available.contains(key),active=key.equals(selected);
+                LinearLayout row=new LinearLayout(this);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(dp(12),0,dp(8),0);
+                row.setBackgroundColor(0xff273039);
+                TextView name=Rift.text(this,modeName(key).toUpperCase(java.util.Locale.ROOT),16,
+                    enabled?Rift.IVORY:0xff82939b);
+                row.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+                if(active){
+                    TextView check=Rift.text(this,"✓",26,Rift.IVORY);
+                    row.addView(check);
+                }else if(!enabled){
+                    ImageView lock=new ImageView(this);
+                    lock.setImageResource(android.R.drawable.ic_lock_lock);
+                    lock.setColorFilter(0xff82939b);
+                    row.addView(lock,dp(22),dp(22));
+                }
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(40));
+                lp.topMargin=dp(4);groups.addView(row,lp);
+                if(enabled)row.setOnClickListener(v->{
+                    dialog.dismiss();
+                    if(!active)send("valQueueType",key,null,null);
                 });
             }
+        }
+        dialog.setContentView(scroll);
+        dialog.show();
+        Window window=dialog.getWindow();
+        if(window!=null){
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            window.setLayout(getResources().getDisplayMetrics().widthPixels-dp(32),
+                (int)(getResources().getDisplayMetrics().heightPixels*.85f));
         }
     }
     private void skinCollection(JSONArray skins){
