@@ -96,16 +96,56 @@ public class MainActivity extends Activity {
         clear();
         status.setText("Conecta tu PC");
         info.setText("");
-        section("Abre el puente en el PC y pega el código privado de esta sesión. Usa la misma red Wi-Fi.");
-        EditText code = field("IP, huella y clave",true);
-        button("Conectar", () -> {
-            try {
-                bridge = new Bridge(code.getText().toString());
-                code.setText("");
+        section("Haz doble clic en la D de la bandeja de Windows. Usa la misma red que tu PC.");
+        button("Escanear código QR", () -> {
+            if (checkSelfPermission(android.Manifest.permission.CAMERA)!=0)
+                requestPermissions(new String[]{android.Manifest.permission.CAMERA},7);
+            else scan();
+        });
+        section("O introduce el PIN de 8 cifras");
+        EditText code = field("0000 0000",false);
+        code.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(8)});
+        code.setTextSize(28);
+        code.setLetterSpacing(0.18f);
+        code.setGravity(Gravity.CENTER);
+        button("Conectar con PIN", () -> {
+            String pin=code.getText().toString();
+            if(pin.length()!=8) {info.setText("Faltan cifras del PIN");return;}
+            code.setText("");
+            connect(pin);
+        });
+    }
+    private void scan(){startActivityForResult(new android.content.Intent(this,Scanner.class),8);}
+    public void onRequestPermissionsResult(int n,String[] p,int[] grants){
+        super.onRequestPermissionsResult(n,p,grants);
+        if(n==7 && grants.length>0 && grants[0]==0) scan();
+        else info.setText("Puedes usar el PIN sin dar acceso a la cámara.");
+    }
+    protected void onActivityResult(int n,int result,android.content.Intent data){
+        super.onActivityResult(n,result,data);
+        if(n==8 && result==RESULT_OK && data!=null) connect(data.getStringExtra("code"));
+    }
+    private void connect(String code){
+        if(busy || code==null) return;
+        busy=true;
+        info.setText("Buscando el PC…");
+        int session=generation;
+        worker.execute(()->{
+            Bridge candidate;
+            try {candidate=code.length()==8?Bridge.discover(code):new Bridge(code).claim();}
+            catch(Exception e){candidate=null;}
+            Bridge result=candidate;
+            runOnUiThread(()->{
+                if(session!=generation)return;
+                busy=false;
+                if(result==null){info.setText("Comprueba la red y los códigos. Si el PIN falla, prueba el QR.");return;}
+                bridge=result;
                 clear();
-                button("Desconectar", this::pairing);
+                status.setText("PC conectado");
+                info.setText("");
+                button("Desconectar",this::pairing);
                 poll.run();
-            } catch (Exception ex) { info.setText("Revisa el código completo y la IP privada."); }
+            });
         });
     }
     public void onResume() { super.onResume(); visible=true; poll.run(); }

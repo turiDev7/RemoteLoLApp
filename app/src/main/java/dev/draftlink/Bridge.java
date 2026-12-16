@@ -9,7 +9,7 @@ import org.json.JSONObject;
 
 final class Bridge {
     private final URL endpoint;
-    private final String token;
+    private String token;
     private final SSLSocketFactory sockets;
 
     Bridge(String code) throws Exception {
@@ -38,6 +38,41 @@ final class Bridge {
             }
         }}, null);
         sockets = tls.getSocketFactory();
+    }
+
+    Bridge claim() throws Exception {
+        token = send("claim",null,null).getString("token");
+        return this;
+    }
+
+    Bridge pair(String fingerprint, String pin) throws Exception {
+        PinExchange exchange = new PinExchange(pin, fingerprint);
+        JSONObject challenge = send("pair",new JSONObject().put("A",exchange.start()),null);
+        String proof = exchange.prove(challenge.getString("salt"),challenge.getString("B"));
+        JSONObject reply = send("pair",new JSONObject().put("id",challenge.getString("id")).put("proof",proof),null);
+        token = reply.getString("token");
+        return this;
+    }
+
+    static Bridge discover(String pin) throws Exception {
+        try (DatagramSocket socket = new DatagramSocket()) {
+            socket.setBroadcast(true);
+            socket.setSoTimeout(900);
+            byte[] hello = "DRAFTLINK/2".getBytes("UTF-8");
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (int i=0;i<4;i++) {
+                socket.send(new DatagramPacket(hello,hello.length,InetAddress.getByName("255.255.255.255"),8788));
+                DatagramPacket packet = new DatagramPacket(new byte[150],150);
+                try { socket.receive(packet); } catch (SocketTimeoutException ex) { continue; }
+                String[] parts = new String(packet.getData(),0,packet.getLength(),"UTF-8").split(" ");
+                if (parts.length!=3 || !parts[0].equals("DL2") || !seen.add(parts[2])) continue;
+                try {
+                    return new Bridge(parts[1]+" "+parts[2]+" 000000000000000000000000000000000000000000000000")
+                            .pair(parts[2],pin);
+                } catch (Exception ignored) {}
+            }
+            throw new IOException("PIN");
+        }
     }
 
     JSONObject send(String action, Object a, Object b) throws Exception {

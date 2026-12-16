@@ -1,0 +1,41 @@
+import {createHash,randomBytes,timingSafeEqual} from 'node:crypto'
+
+// SRP-6a, RFC 5054 2048-bit group. Bind the proof to the TLS certificate.
+const N=BigInt('0xAC6BDB41324A9A9BF166DE5E1389582FAF72B6651987EE07FC3192943DB56050A37329CBB4A099ED8193E0757767A13DD52312AB4B03310DCD7F48A9DA04FD50E8083969EDB767B0CF6095179A163AB3661A05FBD5FAAAE82918A9962F0B93B855F97993EC975EEAA80D740ADBF4FF747359D041D5C33EA71D281E446B14773BCA97B43A23FB801676BD207A436C6481F1D2B9078717461A5B9D32E688F87748544523B524B0D57D5EA77A2775D2ECFA032CFBDBF52FB3786160279004E57AE6AF874E7303CE53299CCC041C7BC308D82A5698F3A8D0C38271AE35F8E9DBFBB694B5C803D89F7AE435DE236D525F54759B65E372FCD68EF20FA7111F9E4AFF73')
+const pad=n=>Buffer.from(n.toString(16).padStart(512,'0'),'hex')
+const hash=(...parts)=>parts.reduce((h,p)=>h.update(p),createHash('sha256')).digest()
+const int=b=>BigInt('0x'+b.toString('hex'))
+const k=int(hash(pad(N),pad(2n)))
+function pow(x,y){
+  let r=1n
+  for(;y;y>>=1n,x=x*x%N) if(y&1n) r=r*x%N
+  return r
+}
+
+export function pairing(pin,fingerprint){
+  let attempts=0
+  const pending=new Map()
+  const salt=randomBytes(16)
+  const v=pow(2n,int(hash(salt,hash('DraftLink:'+pin))))
+  return function pair({A,id,proof}){
+    if(id){
+      const entry=pending.get(id)
+      pending.delete(id)
+      if(!entry || entry.expires<Date.now() || !/^[a-f0-9]{64}$/.test(proof) ||
+          !timingSafeEqual(entry.expected,Buffer.from(proof,'hex'))) return null
+      return true
+    }
+    if(!/^[a-f0-9]{512}$/.test(A) || attempts>=6) return null
+    const a=BigInt('0x'+A)
+    if(a<=1n || a>=N-1n) return null
+    attempts++
+    const b=int(randomBytes(32))
+    const B=(k*v+pow(2n,b))%N
+    const u=int(hash(pad(a),pad(B)))
+    const key=hash(pad(pow(a*pow(v,u)%N,b)))
+    const expected=hash(pad(a),pad(B),key,fingerprint)
+    const nonce=randomBytes(16).toString('hex')
+    pending.set(nonce,{expected,expires:Date.now()+15000})
+    return {salt:salt.toString('hex'),B:pad(B).toString('hex'),id:nonce}
+  }
+}
