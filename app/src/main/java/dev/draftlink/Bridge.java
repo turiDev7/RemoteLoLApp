@@ -45,25 +45,44 @@ final class Bridge {
     String savedCode(){return endpoint.getHost()+" "+fingerprint+" "+token;}
 
     static Bridge reconnect(String code)throws Exception{
-        String[] parts=code.split(" ");
+        String[] parts=code.trim().split("\\s+");
+        Bridge saved=new Bridge(code);
+        try{if(saved.send("ping",null,null).optBoolean("ok"))return saved;}catch(IOException ignored){}
+        java.util.Set<InetAddress> destinations=new java.util.LinkedHashSet<>();
+        destinations.add(InetAddress.getByName("255.255.255.255"));
+        try{
+            java.util.Enumeration<NetworkInterface> interfaces=NetworkInterface.getNetworkInterfaces();
+            while(interfaces!=null && interfaces.hasMoreElements()){
+                NetworkInterface network=interfaces.nextElement();
+                if(!network.isUp() || network.isLoopback())continue;
+                for(InterfaceAddress address:network.getInterfaceAddresses())
+                    if(address.getBroadcast()!=null)destinations.add(address.getBroadcast());
+            }
+        }catch(SocketException ignored){}
         try(DatagramSocket socket=new DatagramSocket()){
-            socket.setBroadcast(true);socket.setSoTimeout(700);
+            socket.setBroadcast(true);
             byte[] hello="DRAFTLINK/3".getBytes("UTF-8");
             for(int i=0;i<3;i++){
-                socket.send(new DatagramPacket(hello,hello.length,InetAddress.getByName("255.255.255.255"),8788));
-                try {
+                for(InetAddress destination:destinations){
+                    try{socket.send(new DatagramPacket(hello,hello.length,destination,8788));}catch(IOException ignored){}
+                }
+                long deadline=android.os.SystemClock.elapsedRealtime()+700;
+                while(android.os.SystemClock.elapsedRealtime()<deadline){
+                  try {
+                    socket.setSoTimeout((int)Math.max(1,deadline-android.os.SystemClock.elapsedRealtime()));
                     DatagramPacket packet=new DatagramPacket(new byte[180],180);socket.receive(packet);
                     String[] reply=new String(packet.getData(),0,packet.getLength(),"UTF-8").split(" ");
                     if(reply.length==3 && reply[0].equals("DL3") && reply[2].equals(parts[1])){
-                        Bridge candidate=new Bridge(reply[1]+" "+parts[1]+" "+parts[2]);
-                        if(candidate.send("ping",null,null).optBoolean("ok"))return candidate;
+                        try{
+                            Bridge candidate=new Bridge(reply[1]+" "+parts[1]+" "+parts[2]);
+                            if(candidate.send("ping",null,null).optBoolean("ok"))return candidate;
+                        }catch(Exception ignored){}
                     }
-                }catch(SocketTimeoutException ignored){}
+                  }catch(SocketTimeoutException ignored){break;}
+                }
             }
         }catch(IOException ignored){}
-        Bridge candidate=new Bridge(code);
-        if(!candidate.send("ping",null,null).optBoolean("ok"))throw new IOException("Vínculo caducado");
-        return candidate;
+        throw new IOException("No se pudo encontrar el PC guardado");
     }
 
     Bridge claim() throws Exception {
@@ -117,8 +136,8 @@ final class Bridge {
             http.setSSLSocketFactory(sockets);
             http.setHostnameVerifier((host,session)->true); // Certificate identity is verified by its pinned SHA-256.
             http.setInstanceFollowRedirects(false);
-            http.setConnectTimeout(3500);
-            http.setReadTimeout(action.startsWith("val")?22000:6500);
+            http.setConnectTimeout(action.equals("ping")?1500:3500);
+            http.setReadTimeout(action.equals("ping")?2500:action.startsWith("val")?22000:6500);
             http.setRequestMethod("POST");
             http.setDoOutput(true);
             http.setRequestProperty("Authorization", "Bearer " + token);

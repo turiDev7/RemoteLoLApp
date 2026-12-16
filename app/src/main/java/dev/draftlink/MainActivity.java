@@ -23,10 +23,11 @@ public class MainActivity extends Activity {
     private Bridge bridge;
     private String game="";
     private boolean reconnectAttempted;
+    private boolean reconnecting, manualReconnect;
     private final Runnable retryConnection=new Runnable(){
         public void run(){
             if(!visible || bridge!=null || demo!=null || new PairStore(MainActivity.this).load()==null)return;
-            reconnectSaved();
+            reconnectSaved(false);
             timer.postDelayed(this,15000);
         }
     };
@@ -212,7 +213,7 @@ public class MainActivity extends Activity {
             code.setText(Language.t(""));
             connect(pin);
         });
-        if(new PairStore(this).load()!=null)button("Reconectar PC guardado",()->reconnectSaved());
+        if(new PairStore(this).load()!=null)button("Reconectar PC guardado",()->reconnectSaved(true));
         button("Probar sin PC",()->{
             if(busy)return;
             try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("demo.json"),"UTF-8"))){
@@ -256,10 +257,16 @@ public class MainActivity extends Activity {
             });
         });
     }
-    private void reconnectSaved(){
+    private void reconnectSaved(boolean manual){
         String code=new PairStore(this).load();
-        if(code==null || busy || bridge!=null || demo!=null)return;
+        if(code==null || bridge!=null || demo!=null)return;
+        if(manual && (!busy || reconnecting)){
+            manualReconnect=true;
+            info.setText(Language.t("Buscando el PC guardado…"));
+        }
+        if(busy)return;
         busy=true;
+        reconnecting=true;
         int session=generation;
         worker.execute(()->{
             Bridge candidate;
@@ -268,10 +275,12 @@ public class MainActivity extends Activity {
             runOnUiThread(()->{
                 if(session!=generation)return;
                 busy=false;
+                reconnecting=false;
                 if(result!=null){
                     new PairStore(this).save(result.savedCode());
                     connected(result);
-                }
+                }else if(manualReconnect)info.setText(Language.t("No se pudo conectar al PC guardado. Comprueba que RiftBeacon esté abierto y ambos dispositivos estén en la misma red."));
+                manualReconnect=false;
             });
         });
     }
