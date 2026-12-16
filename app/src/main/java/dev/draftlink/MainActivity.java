@@ -783,6 +783,7 @@ public class MainActivity extends Activity {
                 break;
             case "ChampSelect":
                 status.setText(Language.t("Selección"));
+                incomingSwaps(state);
                 if(demo==null)button("Chat de selección",this::showChat);
                 draft(state);break;
             default:section("Esperando al cliente de League…");
@@ -879,6 +880,29 @@ public class MainActivity extends Activity {
                         new int[]{0xee010914,0x9905111a,0x5505111a}));
                 }
                 banner.addView(row,-1,dp(60));add(banner);
+            }
+        }
+    }
+    private void incomingSwaps(JSONObject state){
+        for(String key:new String[]{"positionSwaps","pickOrderSwaps"}){
+            JSONArray list=state.optJSONArray(key);
+            for(int i=0;list!=null && i<list.length();i++){
+                JSONObject swap=list.optJSONObject(i);
+                if(swap==null || !"RECEIVED".equalsIgnoreCase(swap.optString("state")))continue;
+                int id=swap.optInt("id",-1), cell=swap.optInt("cellId",-1);
+                if(id<0)continue;
+                String action=key.equals("positionSwaps")?"position":"order";
+                String name="Jugador "+(cell+1);
+                JSONArray team=state.optJSONArray("team");
+                for(int j=0;team!=null && j<team.length();j++){
+                    JSONObject player=team.optJSONObject(j);
+                    if(player!=null && player.optInt("cellId",-2)==cell && !player.optString("name").isEmpty())name=player.optString("name");
+                }
+                section(Language.t(action.equals("position")?"Solicitud de intercambio de rol":"Solicitud de intercambio de pick order")+" · "+name);
+                LinearLayout row=new LinearLayout(this);
+                row.addView(control(Language.t("Aceptar"),Rift.GOLD,()->request(action,id,"accept")),new LinearLayout.LayoutParams(0,dp(44),1));
+                row.addView(control(Language.t("Rechazar"),Rift.IVORY,()->request(action,id,"decline")),new LinearLayout.LayoutParams(0,dp(44),1));
+                add(row);
             }
         }
     }

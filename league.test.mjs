@@ -118,6 +118,26 @@ test('read team messages from the active conversation in chronological order',as
   assert.deepEqual(await execute(api,{action:'chat'}),{messages:[
     {name:'Yo',body:'Primero'},{name:'Aliado',body:'Segundo'}]})
 })
+
+test('show sent messages while the client history catches up and accept group chat messages',async()=>{
+  let history=[]
+  const api=async(method,path)=>{
+    if(method==='POST')return {ok:true}
+    if(path.endsWith('phase'))return 'ChampSelect'
+    if(path.endsWith('/session'))return {actions:[],localPlayerCellId:0,
+      myTeam:[{cellId:0,puuid:'me'},{cellId:1,puuid:'ally',gameName:'Aliado'}],chatDetails:{multiUserChatId:'room'}}
+    if(path.endsWith('/conversations'))return [{id:'room',type:'championSelect'}]
+    return history
+  }
+  await execute(api,{action:'chatSend',a:'Hola'})
+  history=[{type:'groupchat',body:'Buenas',fromPuuid:'ally'}]
+  let messages=(await execute(api,{action:'chat'})).messages
+  assert.ok(messages.some(m=>m.name==='Tú' && m.body==='Hola'))
+  assert.ok(messages.some(m=>m.name==='Aliado' && m.body==='Buenas'))
+  history.push({type:'chat',body:'Hola',fromPuuid:'me',timestamp:new Date().toISOString()})
+  messages=(await execute(api,{action:'chat'})).messages
+  assert.equal(messages.filter(m=>m.body==='Hola').length,1)
+})
 for(const type of ['pick','ban'])test('preview before confirming '+type,async()=>{
   const api=draftTurn(type)
   const hover={action:'hover',a:22,b:70}

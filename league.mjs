@@ -48,6 +48,7 @@ async function wardrobe(get,id){
 const roles=['TOP','JUNGLE','MIDDLE','BOTTOM','UTILITY','FILL']
 const draftNames=new Map()
 let pendingPick=null
+let chatCache={path:'',sent:[]}
 async function draftMember(get,player,actions){
   const {cellId,assignedPosition,championId,spell1Id,spell2Id}=player
   const pick=actions.find(a=>a.actorCellId===cellId && a.type==='pick' && !a.completed)
@@ -86,10 +87,12 @@ async function memberName(get,p){
 async function draftChat(get,session){
   const rooms=await get('/lol-chat/v1/conversations')
   const active=session.chatDetails?.multiUserChatId
-  const room=Array.isArray(rooms)&&(rooms.find(c=>c.id && active &&
-    (c.id===active || c.id.split('@')[0]===active.split('@')[0])) ||
-    rooms.find(c=>c.id && c.type==='championSelect'))
-  return room?'/lol-chat/v1/conversations/'+encodeURIComponent(room.id)+'/messages':null
+  const list=Array.isArray(rooms)?rooms:rooms?.conversations || []
+  const room=list.find(c=>c.id && c.id===active) ||
+    list.find(c=>c.id && active && c.id.split('@')[0]===active.split('@')[0]) ||
+    list.find(c=>c.id && c.type==='championSelect')
+  const id=room?.id || active
+  return id?{path:'/lol-chat/v1/conversations/'+encodeURIComponent(id)+'/messages',room}:null
 }
 export async function execute(api,{action,a,b}) {
   const get=path=>api('GET',path)
@@ -97,6 +100,7 @@ export async function execute(api,{action,a,b}) {
 
   const phase=await get('/lol-gameflow/v1/gameflow-phase')
   if(phase!=='ChampSelect')pendingPick=null
+  if(phase!=='ChampSelect')chatCache={path:'',sent:[]}
   if(action==='readyStatus'){
     if(phase!=='ReadyCheck')return {phase,pending:false}
     const check=await get('/lol-matchmaking/v1/ready-check')
@@ -212,17 +216,32 @@ export async function execute(api,{action,a,b}) {
   }
   if(session) {
     if(action==='chat' || (action==='chatSend' && typeof a==='string' && a.trim() && a.length<=400)){
-      const path=await draftChat(get,session)
-      if(!path)throw Error('Acción no disponible: no hay chat de selección activo')
-      if(action==='chatSend')return post(path,{body:a.trim(),type:'chat'})
+      const conversation=await draftChat(get,session)
+      if(!conversation)throw Error('Acción no disponible: no hay chat de selección activo')
+      const {path,room}=conversation
+      if(chatCache.path!==path)chatCache={path,sent:[]}
+      if(action==='chatSend'){
+        const result=await post(path,{body:a.trim(),type:'chat'})
+        chatCache.sent.push({body:a.trim(),time:Date.now()})
+        chatCache.sent=chatCache.sent.slice(-30)
+        return result
+      }
       const messages=await get(path)
-      const list=Array.isArray(messages)?messages:messages?.messages || []
+      const list=Array.isArray(messages)?messages:messages?.messages || messages?.data || []
+      const history=Array.isArray(list)?[...list]:[]
+      if(room?.lastMessage?.body && !history.some(m=>m && m.id && m.id===room.lastMessage.id))history.push(room.lastMessage)
       const players=[...(session.myTeam || []),...(session.theirTeam || [])]
-      return {messages:list.filter(m=>m && (!m.type || m.type==='chat') && typeof m.body==='string' && m.body.trim())
+      const localPlayer=session.myTeam?.find(p=>p.cellId===session.localPlayerCellId)
+      const isLocal=m=>localPlayer && ((m.fromPuuid && m.fromPuuid===localPlayer.puuid) ||
+        (m.fromSummonerId && String(m.fromSummonerId)===String(localPlayer.summonerId)))
+      chatCache.sent=chatCache.sent.filter(s=>Date.now()-s.time<30000 &&
+        !history.some(m=>m && isLocal(m) && m.body===s.body && Date.parse(m.timestamp)>=s.time-5000))
+      for(const s of chatCache.sent)history.push({body:s.body,fromName:'Tú',timestamp:new Date(s.time).toISOString()})
+      return {messages:history.filter(m=>m && !['system','error','notice'].includes(String(m.type || '').toLowerCase()) && typeof m.body==='string' && m.body.trim())
         .sort((a,b)=>String(a.timestamp || '').localeCompare(String(b.timestamp || '')))
         .slice(-30).map(m=>{
-          const player=players.find(p=>(m.fromSummonerId && p.summonerId===m.fromSummonerId) ||
-            (m.fromPuuid && p.puuid===m.fromPuuid))
+          const player=players.find(p=>(m.fromSummonerId && String(p.summonerId)===String(m.fromSummonerId)) ||
+            (m.fromPuuid && p.puuid===m.fromPuuid) || (m.fromObfuscatedPuuid && p.obfuscatedPuuid===m.fromObfuscatedPuuid))
           return {name:m.fromSummonerName || m.fromName || player?.gameName || player?.summonerName ||
             (player && player.nameVisibilityType!=='HIDDEN' ? 'Jugador '+(player.cellId+1) : 'Jugador'),body:m.body}
         })}
