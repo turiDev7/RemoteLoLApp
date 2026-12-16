@@ -101,7 +101,17 @@ export async function execute(api,{action,a,b}) {
   const session=phase==='ChampSelect' ? await get(draft) : null
   if(action==='catalog' && session){
     const game=await get('/lol-gameflow/v1/session').catch(()=>null)
-    return catalog(api,game?.gameData?.queue?.id)
+    const data=await catalog(api,game?.gameData?.queue?.id)
+    const [owned,pickable]=await Promise.all([
+      get('/lol-champions/v1/owned-champions-minimal').catch(()=>null),
+      get('/lol-champ-select/v1/pickable-champion-ids').catch(()=>null)])
+    if(Array.isArray(owned)){
+      const ids=new Set(owned.filter(c=>c.ownership?.owned || c.owned).map(c=>c.id))
+      const selectable=Array.isArray(pickable)?new Set(pickable):null
+      data.champions=data.champions.map(c=>({...c,owned:ids.has(c.id),
+        available:selectable?selectable.has(c.id):ids.has(c.id)}))
+    }
+    return data
   }
   const local=session?.myTeam?.find(p=>p.cellId===session.localPlayerCellId)
   const current=session?.actions.flat().find(x=>x.actorCellId===session.localPlayerCellId && x.isInProgress && !x.completed)

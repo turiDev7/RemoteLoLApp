@@ -21,6 +21,10 @@ final class Language {
             "Elige un juego|Choose a game\nPC conectado|PC connected\nCambiar juego|Change game\n"+
             "Autoaceptar partidas|Automatically accept matches\nAutoaceptando partida…|Automatically accepting match…\n"+
             "Selección de campeón|Champion select\nHas entrado en la selección de campeón.|You have entered champion select.\n"+
+            "En partida|In game\nPartida en curso|Match in progress\nModos de juego|Game modes\nCompetitivo|Competitive\n"+
+            "Modos estándar|Standard modes\nCombate a muerte|Deathmatch\nModos alternativos|Alternative modes\nOtros modos|Other modes\n"+
+            "Sin clasificación|Unrated\nEscalada de armas|Escalation\nPlay again · Jugar de nuevo|Play again\n"+
+            "Colección de aspectos|Skin collection\n"+
             "Faltan cifras del PIN|Enter all PIN digits\nNo se pudo cargar la demo.|Could not load the demo.\n"+
             "Puedes usar el PIN sin dar acceso a la cámara.|You can use the PIN without camera access.\n"+
             "Buscando el PC…|Looking for the PC…\nCargando…|Loading…\nEnviando…|Sending…\n"+

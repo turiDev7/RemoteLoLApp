@@ -111,6 +111,9 @@ final class Picker {
         dialog.getWindow().setLayout(-1,(int)(host.getResources().getDisplayMetrics().heightPixels*.72));
     }
     static void show(Activity a,String title,JSONArray items,boolean portraits,Consumer<JSONObject> choose){
+        show(a,title,items,portraits,false,choose);
+    }
+    static void show(Activity a,String title,JSONArray items,boolean portraits,boolean allowLocked,Consumer<JSONObject> choose){
         int unit=(int)(a.getResources().getDisplayMetrics().density*8);
         LinearLayout root=new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -136,6 +139,8 @@ final class Picker {
             public int getCount(){return rows.size();}
             public Object getItem(int i){return rows.get(i);}
             public long getItemId(int i){return i;}
+            public boolean areAllItemsEnabled(){return false;}
+            public boolean isEnabled(int i){return allowLocked || rows.get(i).optBoolean("available",true);}
             public View getView(int i,View old,ViewGroup parent){
                 LinearLayout row=(LinearLayout)old;
                 if(row==null){
@@ -155,9 +160,11 @@ final class Picker {
                 }
                 JSONObject item=rows.get(i);
                 if(portraits)portrait((ImageView)row.getChildAt(0),item.optInt("id")%60000);
+                boolean owned=item.optBoolean("owned",true);
+                row.setAlpha(allowLocked || item.optBoolean("available",true)?1f:.45f);
                 if(friends)profile((ImageView)row.getChildAt(0),item.optInt("icon"));
                 if(spells)((ImageView)row.getChildAt(0)).setImageBitmap(Rift.icon(a,"summoner",item.optInt("id")));
-                ((TextView)row.getChildAt(1)).setText(item.optString("name")+(friends?"  ·  "+Language.t(item.optBoolean("online")?"En línea":"Desconectado")+(item.optString("folder").isEmpty()?"":" / "+item.optString("folder")):""));
+                ((TextView)row.getChildAt(1)).setText((!owned?"🔒 ":"")+item.optString("name")+(friends?"  ·  "+Language.t(item.optBoolean("online")?"En línea":"Desconectado")+(item.optString("folder").isEmpty()?"":" / "+item.optString("folder")):""));
                 return row;
             }
         };

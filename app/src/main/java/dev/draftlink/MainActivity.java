@@ -226,6 +226,7 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int n,int result,android.content.Intent data){
         super.onActivityResult(n,result,data);
         if(n==8 && result==RESULT_OK && data!=null) connect(data.getStringExtra("code"));
+        if(n==14 && result==RESULT_FIRST_USER)pairing();
     }
     private void connect(String code){
         if(busy || code==null) return;
@@ -291,7 +292,7 @@ public class MainActivity extends Activity {
         });
         button("VALORANT",()->{
             game="valorant";
-            startActivity(new android.content.Intent(this,ValorantActivity.class));
+            startActivityForResult(new android.content.Intent(this,ValorantActivity.class),14);
         });
         button("Desconectar",this::pairing);
     }
@@ -733,6 +734,10 @@ public class MainActivity extends Activity {
                 button("Play again · Volver a la sala",()->request("playAgain",null,null));
                 button("Salir",()->request("leaveAfterGame",null,null));
                 break;
+            case "InProgress":case "GameStart":case "Reconnect":case "WaitingForStats":
+                status.setText(Language.t("En partida"));
+                section("Partida en curso");
+                break;
             case "ChampSelect":
                 status.setText(Language.t("Selección"));
                 if(demo==null)button("Chat de selección",this::showChat);
@@ -859,7 +864,7 @@ public class MainActivity extends Activity {
             int hover=state.optInt("hover");
             LinearLayout buttons=new LinearLayout(this);
             TextView open=control(hover>0?"⌄  Cambiar":ban?"⌄   Elegir campeón para banear":"⌄   Elegir campeón",Rift.GOLD,()->
-                Picker.show(this,ban?"Banear":"Elegir campeón",champs,true,c->{
+                Picker.show(this,ban?"Banear":"Elegir campeón",champs,true,ban,c->{
                     if(latest!=null && latest.optInt("actionId")==id && turn.equals(latest.optString("turn")))
                         request("hover",c.optInt("id"),id);
                     else notice("Tu turno ha terminado");

@@ -92,6 +92,9 @@ export async function riotSession(){
 }
 
 const catalogCache=new Map()
+const agentType='01bb38e1-da47-4e6a-9b3d-945fe4655707'
+const skinType='e7c63390-eda7-46e0-bb7a-a6abdacd2433'
+const chromaType='3ad1b2b2-acdb-4524-852f-954a76ddae0a'
 async function catalog(kind){
   const old=catalogCache.get(kind)
   if(old && Date.now()-old.time<3600000)return old.data
@@ -110,13 +113,12 @@ export function ownedSkinOptions(weapons,owned,variants,loadout){
     const levels=skin.levels || []
     const level=levels.filter(l=>ids.has(l.uuid.toLowerCase())).at(-1)
     const base=skin.displayName===item.displayName
-    if(!level && !base)continue
     for(const chroma of skin.chromas || []){
       const first=chroma===skin.chromas[0]
-      if(!first && !chromas.has(chroma.uuid.toLowerCase()))continue
+      const available=!!(level || base) && (first || chromas.has(chroma.uuid.toLowerCase()))
       result.push({weapon:item.uuid,weaponName:item.displayName,skin:skin.uuid,
         level:level?.uuid || levels[0]?.uuid,chroma:chroma.uuid,name:chroma.displayName || skin.displayName,
-        image:chroma.fullRender || skin.displayIcon || '',equipped:loadout.Guns?.some(g=>
+        available,image:chroma.fullRender || skin.displayIcon || '',equipped:loadout.Guns?.some(g=>
           g.ID===item.uuid && g.SkinID===skin.uuid && g.ChromaID===chroma.uuid) || false})
     }
   }
@@ -131,6 +133,20 @@ export async function executeValorant(command,sessionFactory=riotSession){
   const safeId=x=>typeof x==='string' && uuid.test(x)
   const missing=async promise=>{try{return await promise}catch(e){if(e.message==='Valorant HTTP 404')return null;throw e}}
   const preg=()=>missing(glz('/pregame/v1/players/'+id))
+  const entitlement=async type=>{
+    const data=await pd('/store/v1/entitlements/'+id+'/'+type)
+    return data?.Entitlements || []
+  }
+  const agentsWithOwnership=async()=>{
+    const [agents,owned]=await Promise.all([catalog('agents'),entitlement(agentType)])
+    const ids=new Set(owned.map(x=>x.ItemID?.toLowerCase()))
+    return agents.filter(x=>x.isPlayableCharacter).map(x=>({id:x.uuid,name:x.displayName,
+      image:x.displayIcon,available:!!x.isBaseContent || ids.has(x.uuid.toLowerCase())}))
+  }
+  const getLoadout=async()=>{
+    const current=await missing(pd('/personalization/v3/players/'+id+'/playerloadout'))
+    return current || pd('/personalization/v2/players/'+id+'/playerloadout')
+  }
   const party=async()=>{
     const p=await missing(glz('/parties/v1/players/'+id))
     if(!safeId(p?.CurrentPartyID))fail('Abre VALORANT para gestionar la sala')
@@ -138,12 +154,13 @@ export async function executeValorant(command,sessionFactory=riotSession){
   }
   const loadPath='/personalization/v2/players/'+id+'/playerloadout'
   if(action==='valState'){
+    const current=await missing(glz('/core-game/v1/players/'+id))
+    if(safeId(current?.MatchID))return {phase:'game',match:current.MatchID}
     const p=await preg()
     if(p?.MatchID && safeId(p.MatchID)){
       const match=await glz('/pregame/v1/matches/'+p.MatchID)
       const team=match.AllyTeam || match.Teams?.find(t=>t.Players?.some(x=>x.Subject===id))
-      const agents=(await catalog('agents')).filter(x=>x.isPlayableCharacter)
-        .map(x=>({id:x.uuid,name:x.displayName,image:x.displayIcon}))
+      const agents=await agentsWithOwnership()
       return {phase:'select',match:match.ID,agents,self:id,remaining:match.PhaseTimeRemainingNS,
         team:(team?.Players || []).map(x=>({id:x.Subject,agent:x.CharacterID,state:x.CharacterSelectionState}))}
     }
@@ -161,9 +178,7 @@ export async function executeValorant(command,sessionFactory=riotSession){
     const self=team?.Players?.find(x=>x.Subject===id)
     if(!self || self.CharacterSelectionState==='locked' ||
       team.Players.some(x=>x.Subject!==id && x.CharacterID===a && x.CharacterSelectionState==='locked'))fail('Agente no disponible')
-    const owned=await pd('/store/v1/entitlements/'+id+'/01bb38e1-da47-4e6a-9b3d-945fe4655707')
-    const agents=await catalog('agents')
-    if(!owned.Entitlements?.some(x=>x.ItemID===a) && !agents.some(x=>x.uuid===a && x.isBaseContent))fail('Agente no adquirido')
+    if(!(await agentsWithOwnership()).some(x=>x.id===a && x.available))fail('Agente no adquirido')
     if(action==='valLock' && self.CharacterID!==a)fail('Preselecciona primero el agente')
     await glz('/pregame/v1/matches/'+p.MatchID+'/'+(action==='valLock'?'lock':'select')+'/'+a,'POST')
     return {ok:true}
@@ -194,14 +209,13 @@ export async function executeValorant(command,sessionFactory=riotSession){
     return {ok:true}
   }
   if(action==='valSkins' || action==='valEquip'){
-    const [loadout,skins,variants,weapons]=await Promise.all([pd(loadPath),
-      pd('/store/v1/entitlements/'+id+'/e7c63390-eda7-46e0-bb7a-a6abdacd2433'),
-      pd('/store/v1/entitlements/'+id+'/3ad1b2b2-acdb-4524-852f-954a76ddae0a'),catalog('weapons')])
-    const options=ownedSkinOptions(weapons,skins.Entitlements || [],variants.Entitlements || [],loadout)
+    const [loadout,skins,variants,weapons]=await Promise.all([getLoadout(),
+      entitlement(skinType),entitlement(chromaType),catalog('weapons')])
+    const options=ownedSkinOptions(weapons,skins,variants,loadout)
     if(action==='valSkins')return {skins:options}
     const chosen=options.find(x=>x.weapon===a && x.chroma===b)
     const gun=loadout.Guns?.find(x=>x.ID===a)
-    if(!chosen?.level || !gun)fail('Aspecto no disponible')
+    if(!chosen?.available || !chosen.level || !gun)fail('Aspecto no disponible')
     gun.SkinID=chosen.skin;gun.SkinLevelID=chosen.level;gun.ChromaID=chosen.chroma
     await pd(loadPath,'PUT',{Guns:loadout.Guns,Sprays:loadout.Sprays,Identity:loadout.Identity,Incognito:loadout.Incognito})
     return {ok:true}

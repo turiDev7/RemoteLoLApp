@@ -23,6 +23,7 @@ public final class ValorantActivity extends Activity {
     private TextView status,info;
     private Bridge bridge;
     private boolean active,busy;
+    private boolean modesOpen=true,played;
     private final java.util.ArrayDeque<Runnable> pending=new java.util.ArrayDeque<>();
     private String previous="";
     private JSONObject last;
@@ -97,9 +98,15 @@ public final class ValorantActivity extends Activity {
         panel.removeAllViews();
         label("RIFTBEACON  /  VALORANT",14,Rift.GOLD);
         String phase=data.optString("phase");
-        status=label(phase.equals("select")?"Selección de agente":phase.equals("queue")?"En cola":"Sala",28,Rift.IVORY);
+        status=label(phase.equals("game")?"En partida":phase.equals("select")?"Selección de agente":phase.equals("queue")?"En cola":"Sala",28,Rift.IVORY);
+        status.setText(Language.t(status.getText().toString()));
         info=label("",15,Rift.GOLD);
-        if(phase.equals("select")){
+        if(phase.equals("game")){
+            played=true;
+            label(Language.t("Partida en curso"),18,Rift.GOLD);
+            button("Desconectar",this::disconnect);
+            return;
+        }else if(phase.equals("select")){
             JSONArray team=data.optJSONArray("team"),agents=data.optJSONArray("agents");
             for(int i=0;team!=null && i<team.length();i++){
                 JSONObject p=team.optJSONObject(i),agent=find(agents,p.optString("agent"));
@@ -116,15 +123,20 @@ public final class ValorantActivity extends Activity {
             }
         }else{
             label("Cola: "+data.optString("queue"),16,Rift.IVORY);
-            if(phase.equals("queue"))button("Cancelar búsqueda",()->send("valCancel",null,null,null));
+            if(phase.equals("queue")){
+                played=false;
+                button("Cancelar búsqueda",()->send("valCancel",null,null,null));
+            }
             else{
                 JSONArray queues=data.optJSONArray("queues");
-                if(queues!=null && data.optBoolean("owner"))button("Cambiar cola",()->{
-                    String[] names=new String[queues.length()];
-                    for(int i=0;i<names.length;i++)names[i]=queues.optString(i);
-                    new AlertDialog.Builder(this).setTitle(Language.t("Cola")).setItems(names,(d,i)->send("valQueueType",names[i],null,null)).show();
+                if(queues!=null && data.optBoolean("owner")){
+                    button("Modos de juego",()->{modesOpen=!modesOpen;render(data);});
+                    if(modesOpen)showModes(queues,data.optString("queue"));
+                }
+                if(played)button("Play again · Jugar de nuevo",()->{
+                    played=false;send("valQueue",null,null,null);
                 });
-                button("Buscar partida",()->send("valQueue",null,null,null));
+                else button("Buscar partida",()->send("valQueue",null,null,null));
                 button("Invitar amigos",()->send("valFriends",null,null,r->{
                     if(r.has("error")){Toast.makeText(this,r.optString("error"),1).show();return;}
                     JSONArray friends=r.optJSONArray("friends");
@@ -133,11 +145,65 @@ public final class ValorantActivity extends Activity {
             }
             button("Colección de aspectos",()->send("valSkins",null,null,r->{
                 if(r.has("error")){Toast.makeText(this,r.optString("error"),1).show();return;}
-                picker("Aspectos disponibles",r.optJSONArray("skins"),true,
-                    item->send("valEquip",item.optString("weapon"),item.optString("chroma"),null));
+                skinCollection(r.optJSONArray("skins"));
             }));
         }
         button("Volver a juegos",this::finish);
+        button("Desconectar",this::disconnect);
+    }
+    private void disconnect(){
+        setResult(RESULT_FIRST_USER);finish();
+    }
+    private String modeGroup(String queue){
+        switch(queue.toLowerCase(java.util.Locale.ROOT)){
+            case "competitive":case "premier":return "Competitivo";
+            case "unrated":case "swiftplay":case "spikerush":return "Modos estándar";
+            case "deathmatch":case "ggteam":case "snowball":case "hurm":case "onefa":return "Combate a muerte";
+            case "escalation":case "replication":return "Modos alternativos";
+            default:return "Otros modos";
+        }
+    }
+    private String modeName(String queue){
+        switch(queue.toLowerCase(java.util.Locale.ROOT)){
+            case "unrated":return Language.t("Sin clasificación");
+            case "competitive":return Language.t("Competitivo");
+            case "swiftplay":return "Swiftplay";
+            case "spikerush":return "Spike Rush";
+            case "deathmatch":return Language.t("Combate a muerte");
+            case "ggteam":return "Escalada de armas";
+            default:return queue;
+        }
+    }
+    private void showModes(JSONArray queues,String selected){
+        for(String group:new String[]{"Competitivo","Modos estándar","Combate a muerte","Modos alternativos","Otros modos"}){
+            boolean heading=false;
+            for(int i=0;i<queues.length();i++){
+                String queue=queues.optString(i);
+                if(!modeGroup(queue).equals(group))continue;
+                if(!heading){label(Language.t(group).toUpperCase(java.util.Locale.ROOT),15,Rift.GOLD);heading=true;}
+                button((queue.equals(selected)?"✓  ":"")+modeName(queue),()->{
+                    modesOpen=false;
+                    send("valQueueType",queue,null,null);
+                });
+            }
+        }
+    }
+    private void skinCollection(JSONArray skins){
+        if(skins==null)return;
+        java.util.LinkedHashMap<String,JSONArray> groups=new java.util.LinkedHashMap<>();
+        java.util.LinkedHashMap<String,String> names=new java.util.LinkedHashMap<>();
+        for(int i=0;i<skins.length();i++){
+            JSONObject skin=skins.optJSONObject(i);
+            String key=skin.optString("weapon");
+            if(!groups.containsKey(key)){groups.put(key,new JSONArray());names.put(key,skin.optString("weaponName"));}
+            groups.get(key).put(skin);
+        }
+        String[] keys=groups.keySet().toArray(new String[0]), titles=new String[keys.length];
+        for(int i=0;i<keys.length;i++)titles[i]=names.get(keys[i]);
+        new AlertDialog.Builder(this).setTitle(Language.t("Colección de aspectos"))
+            .setItems(titles,(d,i)->picker("Aspectos",groups.get(keys[i]),true,
+                item->send("valEquip",item.optString("weapon"),item.optString("chroma"),null)))
+            .setNegativeButton(Language.t("Cerrar"),null).show();
     }
     private JSONObject find(JSONArray list,String id){
         for(int i=0;list!=null && i<list.length();i++)if(list.optJSONObject(i).optString("id").equalsIgnoreCase(id))return list.optJSONObject(i);
@@ -150,14 +216,18 @@ public final class ValorantActivity extends Activity {
             public int getCount(){return items.length();}
             public Object getItem(int i){return items.optJSONObject(i);}
             public long getItemId(int i){return i;}
+            public boolean areAllItemsEnabled(){return false;}
+            public boolean isEnabled(int i){return items.optJSONObject(i).optBoolean("available",true);}
             public View getView(int i,View old,ViewGroup parent){
                 JSONObject item=items.optJSONObject(i);
                 LinearLayout row=new LinearLayout(ValorantActivity.this);
                 row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(6),dp(8),dp(6));
                 ImageView image=new ImageView(ValorantActivity.this);
                 image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                boolean available=item.optBoolean("available",true);
+                image.setAlpha(available?1f:.4f);
                 row.addView(image,dp(skins?112:64),dp(64));load(image,item.optString("image"));
-                TextView text=Rift.text(ValorantActivity.this,(skins?item.optString("weaponName")+" · ":"")+
+                TextView text=Rift.text(ValorantActivity.this,(!available?"🔒  ":"")+
                     item.optString("name")+(item.optBoolean("equipped")?" ✓":""),16,Rift.IVORY);
                 text.setPadding(dp(8),0,0,0);row.addView(text);return row;
             }
