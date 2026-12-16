@@ -53,7 +53,7 @@ class Tray : Form {
     }
 
     Tray(){
-        Text=devMode?"RiftBeacon Dev":"RiftBeacon";
+        Text=devMode?"RemoteQueue Dev":"RemoteQueue";
         ClientSize=new Size(370,585);
         BackColor=Color.FromArgb(11,21,35);
         ForeColor=Color.White;
@@ -61,7 +61,7 @@ class Tray : Form {
         StartPosition=FormStartPosition.CenterScreen;
         FormBorderStyle=FormBorderStyle.FixedSingle;
         MaximizeBox=false;
-        var title=new Label {Text="D R A F T L I N K",ForeColor=Color.Turquoise,
+        var title=new Label {Text="R E M O T E Q U E U E",ForeColor=Color.Turquoise,
             Font=new Font("Segoe UI",14,FontStyle.Bold),TextAlign=ContentAlignment.MiddleCenter};
         title.SetBounds(0,14,370,36);
         caption.SetBounds(12,54,346,48);
@@ -94,10 +94,10 @@ class Tray : Form {
             }
             icon.Icon=Icon=Icon.FromHandle(bmp.GetHicon());
         }
-        icon.Text=devMode?"RiftBeacon Dev · Doble clic para conectar":"RiftBeacon · Doble clic para conectar";
+        icon.Text=devMode?"RemoteQueue Dev · Doble clic para conectar":"RemoteQueue · Doble clic para conectar";
         icon.MouseDoubleClick+=(s,e)=>{if(e.Button==MouseButtons.Left)OpenPanel(false);};
         var menu=new ContextMenuStrip();
-        menu.Items.Add("Abrir RiftBeacon",null,(s,e)=>OpenPanel(false));
+        menu.Items.Add("Abrir RemoteQueue",null,(s,e)=>OpenPanel(false));
         var startup=new ToolStripMenuItem("Iniciar con Windows");
         var automatic=new ToolStripMenuItem("Actualización automática");
         startup.Checked=StartupEnabled();
@@ -141,7 +141,7 @@ class Tray : Form {
         startupRetry.Tick+=(s,e)=>{if(child==null)OpenBridgeInBackground();else startupRetry.Stop();};
         startupRetry.Start();
         FormClosing+=(s,e)=>{if(!exiting && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}};
-        icon.ShowBalloonTip(3500,"DraftLink","Haz doble clic en la D para mostrar el QR y el PIN.",ToolTipIcon.Info);
+        icon.ShowBalloonTip(3500,"RemoteQueue","Haz doble clic en la D para mostrar el QR y el PIN.",ToolTipIcon.Info);
     }
 
     readonly Button search=new Button();
@@ -161,7 +161,7 @@ class Tray : Form {
     void CheckUpdates(bool manual,bool automatic=false){
         if(devMode){
             updateStatus.Text="Modo desarrollo · actualización local";
-            if(manual)MessageBox.Show(this,"Actualiza desde el script local de desarrollo.","DraftLink");
+            if(manual)MessageBox.Show(this,"Actualiza desde el script local de desarrollo.","RemoteQueue");
             return;
         }
         if(checking || preparing)return;

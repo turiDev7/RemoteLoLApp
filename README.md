@@ -1,6 +1,6 @@
-﻿# RiftBeacon · DraftLink
+# RemoteQueue
 
-Control your **League of Legends** or **VALORANT** lobby and champion or agent selection from Android. RiftBeacon connects your phone to the PC client through a local Windows bridge.
+Control your **League of Legends** or **VALORANT** lobby and champion or agent selection from Android. RemoteQueue connects your phone to the PC client through a local Windows bridge.
 
 The app focuses on the pre-match phase. The game client runs on the PC and determines which actions are available.
 

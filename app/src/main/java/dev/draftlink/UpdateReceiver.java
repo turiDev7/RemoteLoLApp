@@ -30,10 +30,10 @@ public final class UpdateReceiver extends BroadcastReceiver {
             // Let the user reopen the app from the notification.
             if(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)return;
             NotificationManager nm=c.getSystemService(NotificationManager.class);
-            nm.createNotificationChannel(new NotificationChannel("draftlink-updated","DraftLink actualizado",NotificationManager.IMPORTANCE_DEFAULT));
+            nm.createNotificationChannel(new NotificationChannel("draftlink-updated","RemoteQueue actualizado",NotificationManager.IMPORTANCE_DEFAULT));
             PendingIntent tap=PendingIntent.getActivity(c,54,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
             nm.notify(54,new Notification.Builder(c,"draftlink-updated").setSmallIcon(android.R.drawable.stat_notify_sync)
-                .setContentTitle("DraftLink actualizado").setContentText("Abrir la nueva versión")
+                .setContentTitle("RemoteQueue actualizado").setContentText("Abrir la nueva versión")
                 .setContentIntent(tap).setAutoCancel(true).build());
         }
     }

@@ -93,7 +93,7 @@ public class MainActivity extends Activity {
             return i;
         });
         setContentView(root);
-        header=label("◆   D R A F T L I N K     /     04", 13, Rift.GOLD);
+        header=label("◆   R E M O T E Q U E U E     /     04", 13, Rift.GOLD);
         panel.removeView(header);
         LinearLayout headerRow=new LinearLayout(this);
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -188,7 +188,7 @@ public class MainActivity extends Activity {
         bridge = null;
         game="";
         demo=null;
-        header.setText(Language.t("◆   D R A F T L I N K     /     04"));
+        header.setText(Language.t("◆   R E M O T E Q U E U E     /     04"));
         catalog=null; latest=null; waiting.clear();
         busy = false;
         previous = "";
@@ -218,7 +218,7 @@ public class MainActivity extends Activity {
             if(busy)return;
             try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("demo.json"),"UTF-8"))){
                 demo=new Demo(reader.readLine(),artwork.toString());
-                header.setText(Language.t("◆   D R A F T L I N K     /     DEMO"));
+                header.setText(Language.t("◆   R E M O T E Q U E U E     /     DEMO"));
                 poll.run();
             }catch(Exception e){info.setText(Language.t("No se pudo cargar la demo."));}
         });
@@ -279,7 +279,7 @@ public class MainActivity extends Activity {
                 if(result!=null){
                     new PairStore(this).save(result.savedCode());
                     connected(result);
-                }else if(manualReconnect)info.setText(Language.t("No se pudo conectar al PC guardado. Comprueba que RiftBeacon esté abierto y ambos dispositivos estén en la misma red."));
+                }else if(manualReconnect)info.setText(Language.t("No se pudo conectar al PC guardado. Comprueba que RemoteQueue esté abierto y ambos dispositivos estén en la misma red."));
                 manualReconnect=false;
             });
         });

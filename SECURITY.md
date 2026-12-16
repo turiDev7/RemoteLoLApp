@@ -2,7 +2,7 @@
 
 ## Local connection
 
-RiftBeacon exposes a TLS bridge on the selected private IPv4 address (TCP 8787) and responds to local discovery on UDP 8788. Android pins the bridge certificate fingerprint. Pair only on a trusted network and prefer scanning the QR shown on your own PC. The short PIN uses discovery and is less suitable on an untrusted network. A paired device can control the game until the PC generates new codes. Disconnect devices you no longer trust by generating new codes.
+RemoteQueue exposes a TLS bridge on the selected private IPv4 address (TCP 8787) and responds to local discovery on UDP 8788. Android pins the bridge certificate fingerprint. Pair only on a trusted network and prefer scanning the QR shown on your own PC. The short PIN uses discovery and is less suitable on an untrusted network. A paired device can control the game until the PC generates new codes. Disconnect devices you no longer trust by generating new codes.
 
 The bridge reads local Riot client credentials to access loopback APIs. Certificate verification is disabled only for these fixed loopback requests because the client uses a self-signed certificate. Remote Riot requests use normal TLS verification. The game interfaces may change and may be subject to Riot's terms.
 

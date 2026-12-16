@@ -9,7 +9,7 @@ android {
         targetSdk 36
         versionCode 20
         versionName '0.8.2'
-        manifestPlaceholders = [appLabel: draftlinkDev ? 'RiftBeacon Dev' : 'RiftBeacon']
+        manifestPlaceholders = [appLabel: draftlinkDev ? 'RemoteQueue Dev' : 'RemoteQueue']
     }
     if (draftlinkDev) {
         buildTypes { debug { applicationIdSuffix '.dev' } }

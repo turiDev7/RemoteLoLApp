@@ -33,7 +33,7 @@ function Stop-DevTray {
     $processes = @(Get-Process -Name DraftLink -ErrorAction SilentlyContinue)
     foreach ($process in $processes) {
         if ($process.Path -ne $exe) {
-            throw 'Cierra RiftBeacon de producción antes de iniciar el puente de desarrollo.'
+            throw 'Cierra RemoteQueue de producción antes de iniciar el puente de desarrollo.'
         }
     }
     if (!$processes.Count) { return }
@@ -42,7 +42,7 @@ function Stop-DevTray {
         try { $signal.Set() | Out-Null } finally { $signal.Dispose() }
     } catch { throw 'No se pudo cerrar el proceso de desarrollo. Ciérralo desde la bandeja.' }
     foreach ($process in $processes) {
-        if (!$process.WaitForExit(15000)) { throw 'RiftBeacon Dev no se cerró a tiempo.' }
+        if (!$process.WaitForExit(15000)) { throw 'RemoteQueue Dev no se cerró a tiempo.' }
     }
 }
 
@@ -51,7 +51,7 @@ function Publish-DevWindows {
         $exe = Join-Path $windows 'DraftLink.exe'
         foreach ($process in @(Get-Process -Name DraftLink -ErrorAction SilentlyContinue)) {
             if ($process.Path -ne $exe) {
-                throw 'Cierra RiftBeacon de producción antes de iniciar el puente de desarrollo.'
+                throw 'Cierra RemoteQueue de producción antes de iniciar el puente de desarrollo.'
             }
         }
     }
@@ -198,7 +198,7 @@ $script:installedDevice = ''
 $previousAndroidHome = $env:ANDROID_HOME
 Push-Location $root
 try {
-    Write-Host 'DraftLink Dev activo. Ctrl+C detiene la vigilancia.'
+    Write-Host 'RemoteQueue Dev activo. Ctrl+C detiene la vigilancia.'
     do {
         if (!$SkipWindows) {
             $stamp = Get-SourceStamp $windowsPaths

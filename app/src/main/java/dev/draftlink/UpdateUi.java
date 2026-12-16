@@ -27,7 +27,7 @@ final class UpdateUi {
         if(settings){
             settings=false;
             if(activity.getPackageManager().canRequestPackageInstalls())download();
-            else message("Permite instalar actualizaciones desde DraftLink para continuar.");
+            else message("Permite instalar actualizaciones desde RemoteQueue para continuar.");
         }else show();
     }
     void pause(){resumed=false;}
@@ -85,7 +85,7 @@ final class UpdateUi {
         }
         Updates.Release release=pending;
         dialog=new AlertDialog.Builder(activity).setTitle(Language.t("Hay una nueva versión disponible"))
-            .setMessage(Language.t("DraftLink ")+release.tag)
+            .setMessage(Language.t("RemoteQueue ")+release.tag)
             .setPositiveButton(Language.t("Actualizar"),(d,w)->begin())
             .setNegativeButton(Language.t("Cancelar"),(d,w)->dismiss(release)).create();
         dialog.setOnCancelListener(d->dismiss(release));
@@ -102,7 +102,7 @@ final class UpdateUi {
     private void begin(){
         if(!activity.getPackageManager().canRequestPackageInstalls()){
             new AlertDialog.Builder(activity).setTitle(Language.t("Permiso de instalación"))
-                .setMessage(Language.t("Android necesita que permitas instalar aplicaciones desde DraftLink."))
+                .setMessage(Language.t("Android necesita que permitas instalar aplicaciones desde RemoteQueue."))
                 .setNegativeButton(Language.t("Cancelar"),null).setPositiveButton(Language.t("Abrir ajustes"),(d,w)->{
                     settings=true;
                     activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

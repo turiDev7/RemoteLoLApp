@@ -1,6 +1,6 @@
-﻿# RiftBeacon · DraftLink
+# RemoteQueue
 
-Controla la sala y la selección de campeones o agentes de **League of Legends** y **VALORANT** desde Android. RiftBeacon conecta el móvil con el cliente del PC mediante un puente local de Windows.
+Controla la sala y la selección de campeones o agentes de **League of Legends** y **VALORANT** desde Android. RemoteQueue conecta el móvil con el cliente del PC mediante un puente local de Windows.
 
 [Read in English](README.md)
 
@@ -102,9 +102,9 @@ Desde PowerShell, en la raíz del proyecto:
 ./scripts/dev.ps1
 ```
 
-El script vigila los cambios, recompila Windows y Android y reinicia RiftBeacon Dev en Windows. Con un dispositivo Android autorizado por ADB mediante USB o depuración inalámbrica, instala la versión Dev y la reabre si estaba activa. Vincula ambas versiones Dev por QR o PIN la primera vez.
+El script vigila los cambios, recompila Windows y Android y reinicia RemoteQueue Dev en Windows. Con un dispositivo Android autorizado por ADB mediante USB o depuración inalámbrica, instala la versión Dev y la reabre si estaba activa. Vincula ambas versiones Dev por QR o PIN la primera vez.
 
-Antes de empezar, cierra RiftBeacon de producción para liberar los puertos del puente. Android Dev usa el identificador `dev.draftlink.dev` y puede convivir con la app normal. Windows Dev guarda su vínculo por separado. Ctrl+C detiene la vigilancia y deja la aplicación de Windows abierta.
+Antes de empezar, cierra RemoteQueue de producción para liberar los puertos del puente. Android Dev usa el identificador `dev.draftlink.dev` y puede convivir con la app normal. Windows Dev guarda su vínculo por separado. Ctrl+C detiene la vigilancia y deja la aplicación de Windows abierta.
 
 Requiere .NET Framework 4.8, Node.js 24, SDK Android 36.1, Gradle 9.3.1 y ADB. Si faltan los recursos gráficos, ejecuta `node artwork.mjs` una vez. La primera compilación puede descargar dependencias. El script reutiliza las dependencias de Windows de `build/Windows` o del ZIP local disponible en `outputs/`.
 

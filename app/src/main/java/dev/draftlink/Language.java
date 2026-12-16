@@ -14,7 +14,7 @@ final class Language {
     static {
         String entries=
             "Buscando el PC guardado…|Looking for the saved PC…\n"+
-            "No se pudo conectar al PC guardado. Comprueba que RiftBeacon esté abierto y ambos dispositivos estén en la misma red.|Could not connect to the saved PC. Check that RiftBeacon is open and both devices are on the same network.\n"+
+            "No se pudo conectar al PC guardado. Comprueba que RemoteQueue esté abierto y ambos dispositivos estén en la misma red.|Could not connect to the saved PC. Check that RemoteQueue is open and both devices are on the same network.\n"+
             "Conecta tu PC|Connect your PC\n"+
             "Haz doble clic en la D de la bandeja de Windows. Usa la misma red que tu PC.|Double-click the D in the Windows tray. Use the same network as your PC.\n"+
             "Escanear código QR|Scan QR code\nO introduce el PIN de 8 cifras|Or enter the 8-digit PIN\n"+
@@ -71,10 +71,10 @@ final class Language {
             "Revisa la página seleccionada.|Check the selected page.\nSin páginas disponibles.|No pages available.\nNo hay páginas editables|No editable pages\n"+
             "No hay intercambios disponibles con este jugador.|No swaps available with this player.\nTu turno ha terminado|Your turn has ended\n"+
             "Hay una nueva versión disponible|A new version is available\nActualizar|Update\nAbrir ajustes|Open settings\nPermiso de instalación|Installation permission\n"+
-            "Android necesita que permitas instalar aplicaciones desde DraftLink.|Android needs permission to install apps from DraftLink.\n"+
-            "Permite instalar actualizaciones desde DraftLink para continuar.|Allow updates from DraftLink to continue.\n"+
+            "Android necesita que permitas instalar aplicaciones desde RemoteQueue.|Android needs permission to install apps from RemoteQueue.\n"+
+            "Permite instalar actualizaciones desde RemoteQueue para continuar.|Allow updates from RemoteQueue to continue.\n"+
             "No se pudieron consultar las actualizaciones|Could not check for updates\nActualizaciones|Updates\n"+
-            "No hay una versión publicada más reciente.|No newer release is available.\nCentra el QR de DraftLink en la cámara|Center the DraftLink QR code in the camera\n"+
+            "No hay una versión publicada más reciente.|No newer release is available.\nCentra el QR de RemoteQueue en la cámara|Center the RemoteQueue QR code in the camera\n"+
             "Solicitar|Request\nClave|Keystone\nFragmentos|Shards\n"+
             "Aspectos · |Skins · \nCola: |Queue: \nJugador |Player \nAliado |Ally \nInvitación de |Invitation from \n"+
             "Gestionar a |Manage \nIntercambios con |Swaps with \n"+

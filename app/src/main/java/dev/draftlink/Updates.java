@@ -102,7 +102,7 @@ final class Updates {
         PendingIntent cancel=PendingIntent.getBroadcast(c,53,new Intent(c,UpdateReceiver.class).setAction(CANCEL).putExtra("tag",r.tag),
             PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         nm.notify(NOTICE,new Notification.Builder(c,CHANNEL).setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("Hay una nueva versión disponible").setContentText("DraftLink "+r.tag)
+            .setContentTitle("Hay una nueva versión disponible").setContentText("RemoteQueue "+r.tag)
             .setContentIntent(update).setAutoCancel(true)
             .addAction(new Notification.Action.Builder(null,"Actualizar",update).build())
             .addAction(new Notification.Action.Builder(null,"Cancelar",cancel).build()).build());
@@ -135,7 +135,7 @@ final class Updates {
         if(archive==null || !c.getPackageName().equals(archive.packageName) ||
             archive.versionCode<=current.versionCode || compare(archive.versionName,r.tag)!=0 ||
             archive.signatures==null || current.signatures==null || !Arrays.equals(archive.signatures,current.signatures)){
-            file.delete();throw new IOException("El APK no coincide con la firma o versión de DraftLink");
+            file.delete();throw new IOException("El APK no coincide con la firma o versión de RemoteQueue");
         }
         return file;
     }
