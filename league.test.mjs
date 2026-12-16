@@ -20,6 +20,20 @@ test('reject invalid lobby and ready check commands',async()=>{
   await assert.rejects(execute(fake('Lobby'),{action:'roles',a:'TOP',b:'TOP'}))
   assert.equal((await execute(fake('ReadyCheck'),{action:'accept'})).method,'POST')
 })
+test('report phase and only offer unanswered ready checks to the monitor',async()=>{
+  const calls=[]
+  const api=(phase,response='None')=>async(method,path)=>{
+    calls.push(path)
+    if(path.endsWith('gameflow-phase'))return phase
+    if(path.endsWith('ready-check'))return {state:'InProgress',playerResponse:response}
+    throw Error('Unexpected request')
+  }
+  assert.deepEqual(await execute(api('ChampSelect'),{action:'readyStatus'}),{phase:'ChampSelect',pending:false})
+  assert.equal(calls.length,1)
+  assert.deepEqual(await execute(api('ReadyCheck'),{action:'readyStatus'}),{phase:'ReadyCheck',pending:true})
+  assert.deepEqual(await execute(api('ReadyCheck','Accepted'),{action:'readyStatus'}),{phase:'ReadyCheck',pending:false})
+  await assert.rejects(execute(api('ReadyCheck','Accepted'),{action:'accept',b:'notification'}))
+})
 test('only expose display fields for lobby members',async()=>{
   const state=await execute(async(_,path)=>path.endsWith('phase')?'Lobby':{
     gameConfig:{queueId:420},members:[{summonerName:'Luna',puuid:'private',firstPositionPreference:'TOP'}]

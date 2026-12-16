@@ -8,7 +8,9 @@ import org.json.JSONObject;
 public final class QueueAlerts extends Service {
     static volatile Bridge connection;
     static volatile boolean inApp;
-    private static final String STATUS="draftlink-monitor", MATCH="draftlink-match";
+    private static final String STATUS="draftlink-monitor", CHAMP="riftbeacon-champ";
+    private String previousPhase="";
+    private volatile boolean accepted;
     private final Handler timer=new Handler(Looper.getMainLooper());
     private final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private NotificationManager notifications;
@@ -18,13 +20,23 @@ public final class QueueAlerts extends Service {
 
     @Override public IBinder onBind(Intent intent){return null;}
 
+    static boolean autoAccept(Context context){
+        return context.getSharedPreferences("league",0).getBoolean("autoAccept",false);
+    }
+
+    static void setAutoAccept(Context context,boolean enabled){
+        context.getSharedPreferences("league",0).edit().putBoolean("autoAccept",enabled).apply();
+    }
+
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         if(connection==null){stopSelf();return START_NOT_STICKY;}
         notifications=getSystemService(NotificationManager.class);
+        Language.init(this);
         notifications.createNotificationChannel(new NotificationChannel(STATUS,"Conexión con el PC",NotificationManager.IMPORTANCE_LOW));
         NotificationChannel matchChannel=new NotificationChannel("riftbeacon-match","Partida encontrada",NotificationManager.IMPORTANCE_HIGH);
         matchChannel.setSound(null,null);
         notifications.createNotificationChannel(matchChannel);
+        notifications.createNotificationChannel(new NotificationChannel(CHAMP,Language.t("Selección de campeón"),NotificationManager.IMPORTANCE_HIGH));
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
         startForeground(40,new Notification.Builder(this,STATUS).setSmallIcon(android.R.drawable.stat_notify_sync)
@@ -49,18 +61,41 @@ public final class QueueAlerts extends Service {
     private void poll(){
         Bridge client=connection;
         if(!running || client==null){stopSelf();return;}
-        if(inApp){clearOffer();timer.postDelayed(tick,1200);return;}
         worker.execute(()->{
-            boolean pending=false;
-            try{pending=client.send("readyStatus",null,null).optBoolean("pending");}catch(Exception ignored){}
-            boolean match=pending;
+            JSONObject state=null;
+            try{
+                state=client.send("readyStatus",null,null);
+                if(state.optBoolean("pending") && autoAccept(this) && !accepted && connection==client){
+                    JSONObject result=client.send("accept",null,"notification");
+                    accepted=result.optBoolean("ok");
+                }
+            }catch(Exception ignored){}
+            JSONObject result=state;
             timer.post(()->{
                 if(!running || connection!=client)return;
-                if(match && !inApp){if(offer==0)showOffer();}
-                else clearOffer();
+                if(result!=null && result.has("phase")){
+                    String phase=result.optString("phase");
+                    if(!phase.equals("ReadyCheck"))accepted=false;
+                    if(phase.equals("ChampSelect") && !previousPhase.equals(phase))showChampSelect();
+                    previousPhase=phase;
+                    if(result.optBoolean("pending") && !inApp && !autoAccept(this)){
+                        if(offer==0)showOffer();
+                    }else clearOffer();
+                }else clearOffer();
                 timer.postDelayed(tick,1200);
             });
         });
+    }
+
+    private void showChampSelect(){
+        if(!notifications.areNotificationsEnabled())return;
+        PendingIntent open=PendingIntent.getActivity(this,43,new Intent(this,MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_IMMUTABLE);
+        notifications.notify(43,new Notification.Builder(this,CHAMP)
+            .setSmallIcon(android.R.drawable.stat_notify_more)
+            .setContentTitle(Language.t("Selección de campeón"))
+            .setContentText(Language.t("Has entrado en la selección de campeón."))
+            .setContentIntent(open).setAutoCancel(true).build());
     }
 
     private void showOffer(){

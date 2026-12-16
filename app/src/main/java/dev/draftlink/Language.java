@@ -19,6 +19,8 @@ final class Language {
             "Conectar con PIN|Connect with PIN\nReconectar PC guardado|Reconnect saved PC\n"+
             "Probar sin PC|Try without a PC\nBuscar actualizaciones|Check for updates\nDesconectar|Disconnect\n"+
             "Elige un juego|Choose a game\nPC conectado|PC connected\nCambiar juego|Change game\n"+
+            "Autoaceptar partidas|Automatically accept matches\nAutoaceptando partida…|Automatically accepting match…\n"+
+            "Selección de campeón|Champion select\nHas entrado en la selección de campeón.|You have entered champion select.\n"+
             "Faltan cifras del PIN|Enter all PIN digits\nNo se pudo cargar la demo.|Could not load the demo.\n"+
             "Puedes usar el PIN sin dar acceso a la cámara.|You can use the PIN without camera access.\n"+
             "Buscando el PC…|Looking for the PC…\nCargando…|Loading…\nEnviando…|Sending…\n"+

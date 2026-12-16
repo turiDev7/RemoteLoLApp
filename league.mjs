@@ -93,15 +93,15 @@ export async function execute(api,{action,a,b}) {
   const post=(path,data)=>api('POST',path,data)
 
   const phase=await get('/lol-gameflow/v1/gameflow-phase')
+  if(action==='readyStatus'){
+    if(phase!=='ReadyCheck')return {phase,pending:false}
+    const check=await get('/lol-matchmaking/v1/ready-check')
+    return {phase,pending:check.state==='InProgress' && (!check.playerResponse || check.playerResponse==='None')}
+  }
   const session=phase==='ChampSelect' ? await get(draft) : null
   if(action==='catalog' && session){
     const game=await get('/lol-gameflow/v1/session').catch(()=>null)
     return catalog(api,game?.gameData?.queue?.id)
-  }
-  if(action==='readyStatus'){
-    if(phase!=='ReadyCheck')return {pending:false}
-    const check=await get('/lol-matchmaking/v1/ready-check')
-    return {pending:check.state==='InProgress' && (!check.playerResponse || check.playerResponse==='None')}
   }
   const local=session?.myTeam?.find(p=>p.cellId===session.localPlayerCellId)
   const current=session?.actions.flat().find(x=>x.actorCellId===session.localPlayerCellId && x.isInProgress && !x.completed)

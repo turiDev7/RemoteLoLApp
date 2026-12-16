@@ -12,6 +12,7 @@ public class MainActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler timer = new Handler(Looper.getMainLooper());
     private LinearLayout panel,dock;
+    private CheckBox autoAccept;
     private final java.util.ArrayDeque<Runnable> waiting=new java.util.ArrayDeque<>();
     private TextView status, info;
     private Bridge bridge;
@@ -66,6 +67,19 @@ public class MainActivity extends Activity {
         languageBar.setGravity(Gravity.END);
         languageBar.addView(Language.flagButton(this,this::refreshLanguage),dp(56),dp(38));
         root.addView(languageBar,-1,-2);
+        autoAccept=new CheckBox(this);
+        autoAccept.setText(Language.t("Autoaceptar partidas"));
+        autoAccept.setTextColor(Rift.IVORY);
+        autoAccept.setChecked(QueueAlerts.autoAccept(this));
+        autoAccept.setVisibility(View.GONE);
+        autoAccept.setOnCheckedChangeListener((button,checked)->{
+            QueueAlerts.setAutoAccept(this,checked);
+            if(currentPhase.equals("ReadyCheck")){
+                if(checked)dismissReady();
+                else showReady();
+            }
+        });
+        root.addView(autoAccept,-1,-2);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         dock=new LinearLayout(this);
         dock.setOrientation(LinearLayout.VERTICAL);
@@ -141,12 +155,14 @@ public class MainActivity extends Activity {
     }
     private void clear() { dock.removeAllViews();panel.removeViews(3,panel.getChildCount()-3); }
     private void refreshLanguage(){
+        autoAccept.setText(Language.t("Autoaceptar partidas"));
         if(demo!=null && latest!=null){render(latest);return;}
         if(bridge==null){pairing();return;}
         if(game.equals("lol") && latest!=null){previous="";render(latest);return;}
         chooseGame();
     }
     private void pairing() {
+        autoAccept.setVisibility(View.GONE);
         if(bridge!=null)new PairStore(this).clear();
         generation++;
         panel.getChildAt(0).setVisibility(View.VISIBLE);status.setTextSize(34);
@@ -203,7 +219,7 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int n,String[] p,int[] grants){
         super.onRequestPermissionsResult(n,p,grants);
         if(n==7 && grants.length>0 && grants[0]==0) scan();
-        else if(n==9){if(grants.length>0 && grants[0]==0)startAlerts();}
+        else if(n==9){if(game.equals("lol") && bridge!=null)startAlerts();}
         else if(n==12){if(updates!=null)updates.permissionResult();}
         else info.setText(Language.t("Puedes usar el PIN sin dar acceso a la cámara."));
     }
@@ -259,11 +275,14 @@ public class MainActivity extends Activity {
     }
     private void chooseGame(){
         game="";
+        autoAccept.setVisibility(View.GONE);
         timer.removeCallbacks(poll);
         stopService(new android.content.Intent(this,QueueAlerts.class));
         clear();status.setText(Language.t("Elige un juego"));info.setText(Language.t(""));
         button("League of Legends",()->{
             game="lol";
+            autoAccept.setText(Language.t("Autoaceptar partidas"));
+            autoAccept.setVisibility(View.VISIBLE);
             if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
                 requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},9);
             else startAlerts();
@@ -700,7 +719,13 @@ public class MainActivity extends Activity {
                 clock.setBase(queueStart);clock.setTextSize(40);clock.setGravity(Gravity.CENTER);
                 clock.setTextColor(Rift.GOLD);add(clock);clock.start();
                 spacer();
-                if(phase.equals("ReadyCheck"))showReady();
+                if(phase.equals("ReadyCheck")){
+                    if(demo==null && QueueAlerts.autoAccept(this)){
+                        if(ready==null){
+                            status.setText(Language.t("Autoaceptando partida…"));
+                        }
+                    }else showReady();
+                }
                 else button("Cancelar búsqueda",()->request("cancel",null,null));
                 break;
             case "EndOfGame":
