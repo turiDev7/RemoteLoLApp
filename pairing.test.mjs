@@ -1,6 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {pairing,pairingLimiter} from './pairing.mjs'
+import {connectionSession,pairing,pairingLimiter} from './pairing.mjs'
+
+test('disconnect revokes the session once and a new session can pair',()=>{
+  let time=0
+  const session=connectionSession(()=>time)
+  assert.equal(session.active(),true)
+  assert.equal(session.markPaired(),true)
+  assert.equal(session.markPaired(),false)
+  assert.equal(session.active(),false)
+  assert.equal(session.disconnect(),true)
+  assert.equal(session.revoked,true)
+  assert.equal(session.disconnect(),false)
+  assert.equal(session.markPaired(),false)
+  assert.equal(session.active(),false)
+  const renewed=connectionSession(()=>time)
+  assert.equal(renewed.active(),true)
+  time=180000
+  assert.equal(renewed.active(),false)
+})
 
 test('pairing requests are limited per address and expire',()=>{
   let time=0

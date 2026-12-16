@@ -3,7 +3,7 @@ import {createSocket} from 'node:dgram'
 import {randomBytes,randomInt,timingSafeEqual} from 'node:crypto'
 import {createInterface} from 'node:readline'
 import {league,execute} from './league.mjs'
-import {pairing,pairingLimiter} from './pairing.mjs'
+import {connectionSession,pairing,pairingLimiter} from './pairing.mjs'
 import {executeValorant} from './valorant.mjs'
 
 const input=createInterface({input:process.stdin})
@@ -20,11 +20,11 @@ input.once('line',line=>{
   const secret=()=>randomBytes(24).toString('hex')
   const pin=String(randomInt(100000000)).padStart(8,'0')
   const qr=secret()
-  let paired=false, busy=false
-  const expires=Date.now()+180000
+  let busy=false
+  const session=connectionSession()
   const pair=pairing(pin,fingerprint)
   const discovery=createSocket('udp4')
-  const active=()=>!paired && Date.now()<expires
+  const active=session.active
   discovery.on('message',(msg,peer)=>{
     if(msg.toString()==='DRAFTLINK/3' && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(peer.address)){
       discovery.send('DL3 '+ip+' '+fingerprint,peer.port,peer.address)
@@ -36,17 +36,16 @@ input.once('line',line=>{
   })
   discovery.bind(8788,'0.0.0.0')
   function claim(){
-    paired=true
-    console.log('paired')
+    if(session.markPaired())console.log('paired')
     return {token}
   }
   const server=createServer({pfx:Buffer.from(pfx,'base64'),passphrase,minVersion:'TLSv1.2'},async(req,res)=>{
-    function send(status,value){
+    function send(status,value,done){
       res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'})
-      res.end(JSON.stringify(value))
+      res.end(JSON.stringify(value),done)
     }
     const denied=()=>send(403,{error:'Código incorrecto, agotado o caducado'})
-    if(!privateAddress(req.socket.remoteAddress) || req.method!=='POST'||req.url!=='/') return denied()
+    if(session.revoked || !privateAddress(req.socket.remoteAddress) || req.method!=='POST'||req.url!=='/') return denied()
     const auth=req.headers.authorization
     if(!active() && !matches(auth,token)) return denied()
     let locked=false
@@ -58,7 +57,7 @@ input.once('line',line=>{
         if(raw.length>4096) return send(413,{error:'Solicitud demasiado larga'})
       }
       const command=JSON.parse(raw)
-      if(!command || typeof command!=='object' || Array.isArray(command)) return denied()
+      if(session.revoked || !command || typeof command!=='object' || Array.isArray(command)) return denied()
       if(active() && matches(auth,qr) && command.action==='claim') return send(200,claim())
       if(active() && command.action==='pair'){
         if(!command.a || typeof command.a!=='object')return denied()
@@ -67,9 +66,17 @@ input.once('line',line=>{
         return result ? send(200,result===true?claim():result) : denied()
       }
       if(!matches(auth,token)) return denied()
-      if(!paired){paired=true;console.log('paired')}
+      if(session.markPaired())console.log('paired')
       if(command.action==='disconnect'){
-        return send(200,{ok:true})
+        session.disconnect()
+        let notified=false
+        const notify=()=>{
+          if(!notified){notified=true;console.log('disconnected')}
+        }
+        res.once('close',notify)
+        if(res.destroyed)notify()
+        else send(200,{ok:true},notify)
+        return
       }
       if(command.action==='ping')return send(200,{ok:true})
       if(busy) return send(409,{error:'Ocupado'})

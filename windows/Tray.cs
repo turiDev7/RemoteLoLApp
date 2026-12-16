@@ -350,6 +350,11 @@ class Tray : Form {
 
     void Receive(string line){
         ClearCodes();
+        if(line=="disconnected"){
+            paired=false;
+            OpenPanel(true,true);
+            return;
+        }
         if(line=="paired"){
             paired=true;
             caption.Text="Móvil conectado. Puedes cerrar esta ventana.";
