@@ -168,3 +168,38 @@ test('planning exposes pick intent and rejects premature bans',async()=>{
   assert.deepEqual((await execute(api,{action:'hover',a:103,b:-1})).body,{championId:103,completed:false})
   await assert.rejects(execute(api,{action:'ban',a:103,b:70}))
 })
+test('preselects after a completed ban and hovers when the pick turn starts',async()=>{
+  let turn=false
+  const patches=[]
+  const api=async(method,path,body)=>{
+    if(method==='PATCH'){
+      patches.push({path,body})
+      if(!turn)throw Error('League HTTP 400')
+      return {}
+    }
+    if(path.endsWith('phase'))return 'ChampSelect'
+    if(path.endsWith('currentpage'))return null
+    return {gameId:123,timer:{phase:'BAN_PICK'},localPlayerCellId:1,myTeam:[{cellId:1}],
+      actions:[[{actorCellId:1,id:70,type:'ban',completed:true}],
+        [{actorCellId:1,id:71,type:'pick',isInProgress:turn}]]}
+  }
+  assert.equal((await execute(api,{action:'state'})).turn,'intent')
+  await execute(api,{action:'hover',a:103,b:-1})
+  assert.equal((await execute(api,{action:'state'})).hover,103)
+  turn=true
+  const state=await execute(api,{action:'state'})
+  assert.equal(state.turn,'pick')
+  assert.equal(state.hover,103)
+  assert.ok(patches.every(p=>p.path.endsWith('/71') && p.body.completed===false))
+  assert.equal(patches.at(-1).body.championId,103)
+})
+test('does not preselect before the local ban or after the pick is completed',async()=>{
+  const api=async(_,path)=>{
+    if(path.endsWith('phase'))return 'ChampSelect'
+    if(path.endsWith('currentpage'))return null
+    return {timer:{phase:'BAN_PICK'},localPlayerCellId:1,myTeam:[{cellId:1}],
+      actions:[[{actorCellId:1,id:70,type:'ban',isInProgress:true}],
+        [{actorCellId:1,id:71,type:'pick',completed:true}]]}
+  }
+  await assert.rejects(execute(api,{action:'hover',a:103,b:-1}))
+})

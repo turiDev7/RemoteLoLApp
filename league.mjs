@@ -47,6 +47,7 @@ async function wardrobe(get,id){
 }
 const roles=['TOP','JUNGLE','MIDDLE','BOTTOM','UTILITY','FILL']
 const draftNames=new Map()
+let pendingPick=null
 async function draftMember(get,player){
   const {cellId,assignedPosition,championId,spell1Id,spell2Id}=player
   const visibility=String(player.nameVisibilityType || '').toUpperCase()
@@ -93,6 +94,7 @@ export async function execute(api,{action,a,b}) {
   const post=(path,data)=>api('POST',path,data)
 
   const phase=await get('/lol-gameflow/v1/gameflow-phase')
+  if(phase!=='ChampSelect')pendingPick=null
   if(action==='readyStatus'){
     if(phase!=='ReadyCheck')return {phase,pending:false}
     const check=await get('/lol-matchmaking/v1/ready-check')
@@ -115,7 +117,22 @@ export async function execute(api,{action,a,b}) {
   }
   const local=session?.myTeam?.find(p=>p.cellId===session.localPlayerCellId)
   const current=session?.actions.flat().find(x=>x.actorCellId===session.localPlayerCellId && x.isInProgress && !x.completed)
-  const intent=session?.timer?.phase==='PLANNING'
+  const actions=session?.actions?.flat() || []
+  const nextPick=actions.find(x=>x.actorCellId===session?.localPlayerCellId && x.type==='pick' && !x.completed)
+  const banDone=actions.some(x=>x.actorCellId===session?.localPlayerCellId && x.type==='ban' && x.completed)
+  const intent=session?.timer?.phase==='PLANNING' || (!current && banDone && !!nextPick)
+  const pickKey=nextPick ? String(session.gameId ?? '')+':'+session.localPlayerCellId+':'+nextPick.id : ''
+  if(pendingPick && pendingPick.key!==pickKey)pendingPick=null
+  if(action==='state' && current?.type==='pick' && pendingPick){
+    if(current.championId===pendingPick.champion)pendingPick=null
+    else {
+      try{
+        await api('PATCH',draft+'/actions/'+current.id,{championId:pendingPick.champion,completed:false})
+        current.championId=pendingPick.champion
+        pendingPick=null
+      }catch{} // The client may still be transitioning into the pick turn.
+    }
+  }
   const locked=local?.championId>0 && (session.actions.flat().some(x=>x.type==='pick' &&
     x.actorCellId===local.cellId && x.completed) || session.timer?.phase==='FINALIZATION' ||
     !session.actions.flat().some(x=>x.type==='pick' && x.actorCellId===local.cellId))
@@ -142,7 +159,7 @@ export async function execute(api,{action,a,b}) {
       state.localCell=session.localPlayerCellId
       state.locked=locked?local.championId:0
       state.skin=local?.selectedSkinId||0
-      state.hover=intent?(local?.championPickIntent||0):current?.championId || 0
+      state.hover=intent?(pendingPick?.champion || local?.championPickIntent || 0):current?.championId || 0
       state.enemy=(session.theirTeam||[]).map(({cellId,championId})=>({cellId,championId}))
       state.bans=session.actions.flat().filter(x=>x.type==='ban' && x.completed && x.championId>0).map(x=>x.championId)
       state.team=await Promise.all(session.myTeam.map(p=>draftMember(get,p)))
@@ -213,14 +230,23 @@ export async function execute(api,{action,a,b}) {
       return api('PATCH',draft+'/my-selection',{selectedSkinId:a})
     if(action==='pages') return loadPages(api)
     if(action==='savePage') return savePage(api,a,b)
-    if(intent && action==='hover' && b===-1 && Number.isInteger(a) && a>0){
-      const pick=session.actions.flat().find(x=>x.actorCellId===session.localPlayerCellId &&
-        x.type==='pick' && !x.completed)
-      if(pick) return api('PATCH',draft+'/actions/'+pick.id,{championId:a,completed:false})
+    if(intent && action==='hover' && b===-1 && Number.isInteger(a) && a>0 && nextPick){
+      try{
+        const result=await api('PATCH',draft+'/actions/'+nextPick.id,{championId:a,completed:false})
+        pendingPick={key:pickKey,champion:a}
+        return result
+      }catch(error){
+        // Some client phases reject a pick action until its turn begins.
+        if(!/^League HTTP (400|403|404|409)$/.test(error.message))throw error
+        pendingPick={key:pickKey,champion:a}
+        return {ok:true}
+      }
     }
     if(!intent && ['ban','pick','hover'].includes(action) && current && current.id===b &&
-      (action===current.type || (action==='hover' && ['pick','ban'].includes(current.type))) && Number.isInteger(a) && a>0)
+      (action===current.type || (action==='hover' && ['pick','ban'].includes(current.type))) && Number.isInteger(a) && a>0){
+      if(current.type==='pick')pendingPick=null
       return api('PATCH',draft+'/actions/'+current.id,{championId:a,completed:action!=='hover'})
+    }
     if(action==='spell' && local && [0,1].includes(a) && Number.isInteger(b) && b>0){
       const ids=[local.spell1Id,local.spell2Id]
       if(ids[1-a]===b) ids[1-a]=ids[a]
