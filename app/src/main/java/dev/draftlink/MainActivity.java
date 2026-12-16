@@ -9,6 +9,11 @@ import org.json.*;
 import java.util.concurrent.*;
 
 public class MainActivity extends Activity {
+    private boolean alertsBound;
+    private final android.content.ServiceConnection alertsConnection=new android.content.ServiceConnection(){
+        @Override public void onServiceConnected(android.content.ComponentName name,android.os.IBinder service){}
+        @Override public void onServiceDisconnected(android.content.ComponentName name){}
+    };
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler timer = new Handler(Looper.getMainLooper());
     private LinearLayout panel,dock;
@@ -174,7 +179,7 @@ public class MainActivity extends Activity {
         Bridge closing=bridge;
         if(closing!=null){
             QueueAlerts.connection=null;
-            stopService(new android.content.Intent(this,QueueAlerts.class));
+            stopAlerts();
         }
         if(closing!=null)worker.execute(()->{
             try{closing.send("disconnect",null,null);}catch(Exception ignored){}
@@ -281,7 +286,7 @@ public class MainActivity extends Activity {
         game="";
         autoAccept.setVisibility(View.GONE);
         timer.removeCallbacks(poll);
-        stopService(new android.content.Intent(this,QueueAlerts.class));
+        stopAlerts();
         clear();status.setText(Language.t("Elige un juego"));info.setText(Language.t(""));
         button("League of Legends",()->{
             game="lol";
@@ -300,7 +305,10 @@ public class MainActivity extends Activity {
         button("Desconectar",this::pairing);
     }
     private void startAlerts(){
-        startForegroundService(new android.content.Intent(this,QueueAlerts.class));
+        if(!alertsBound)alertsBound=bindService(new android.content.Intent(this,QueueAlerts.class),alertsConnection,BIND_AUTO_CREATE);
+    }
+    private void stopAlerts(){
+        if(alertsBound){unbindService(alertsConnection);alertsBound=false;}
     }
     public void onResume() {
         super.onResume();visible=true;QueueAlerts.inApp=true;
@@ -316,7 +324,7 @@ public class MainActivity extends Activity {
         if(chatDialog!=null && chatDialog.isShowing())timer.post(chatPoll);
     }
     public void onPause() { visible=false; QueueAlerts.inApp=false; if(updates!=null)updates.pause(); timer.removeCallbacks(poll);timer.removeCallbacks(chatPoll);timer.removeCallbacks(retryConnection); super.onPause(); }
-    public void onDestroy() { timer.removeCallbacks(chatPoll); if(chatDialog!=null)chatDialog.dismiss(); generation++; if(updates!=null)updates.close(); worker.shutdownNow(); super.onDestroy(); }
+    public void onDestroy() { stopAlerts(); timer.removeCallbacks(chatPoll); if(chatDialog!=null)chatDialog.dismiss(); generation++; if(updates!=null)updates.close(); worker.shutdownNow(); super.onDestroy(); }
 
     private void request(String action, Object a, Object b) {
         if (bridge == null && demo == null) return;
@@ -346,7 +354,7 @@ public class MainActivity extends Activity {
                     String error=data==null?"":data.optString("error");
                     if(client!=null && error.contains("Código incorrecto")){
                         QueueAlerts.connection=null;
-                        stopService(new android.content.Intent(this,QueueAlerts.class));
+                        stopAlerts();
                         bridge=null;
                         pairing();
                         timer.removeCallbacks(retryConnection);

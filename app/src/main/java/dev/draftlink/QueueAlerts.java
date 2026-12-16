@@ -8,7 +8,8 @@ import org.json.JSONObject;
 public final class QueueAlerts extends Service {
     static volatile Bridge connection;
     static volatile boolean inApp;
-    private static final String STATUS="draftlink-monitor", CHAMP="riftbeacon-champ";
+    private static final String CHAMP="riftbeacon-champ";
+    private static QueueAlerts active;
     private String previousPhase="";
     private volatile boolean accepted;
     private final Handler timer=new Handler(Looper.getMainLooper());
@@ -18,7 +19,7 @@ public final class QueueAlerts extends Service {
     private int offer;
     private final Runnable tick=this::poll;
 
-    @Override public IBinder onBind(Intent intent){return null;}
+    @Override public IBinder onBind(Intent intent){return new Binder();}
 
     static boolean autoAccept(Context context){
         return context.getSharedPreferences("league",0).getBoolean("autoAccept",false);
@@ -28,20 +29,26 @@ public final class QueueAlerts extends Service {
         context.getSharedPreferences("league",0).edit().putBoolean("autoAccept",enabled).apply();
     }
 
-    @Override public int onStartCommand(Intent intent,int flags,int startId){
-        if(connection==null){stopSelf();return START_NOT_STICKY;}
+    @Override public void onCreate(){
+        super.onCreate();
+        active=this;
         notifications=getSystemService(NotificationManager.class);
         Language.init(this);
-        notifications.createNotificationChannel(new NotificationChannel(STATUS,"Conexión con el PC",NotificationManager.IMPORTANCE_LOW));
+        notifications.cancel(40);
         NotificationChannel matchChannel=new NotificationChannel("riftbeacon-match","Partida encontrada",NotificationManager.IMPORTANCE_HIGH);
         matchChannel.setSound(null,null);
         notifications.createNotificationChannel(matchChannel);
         notifications.createNotificationChannel(new NotificationChannel(CHAMP,Language.t("Selección de campeón"),NotificationManager.IMPORTANCE_HIGH));
-        PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class)
-            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
-        startForeground(40,new Notification.Builder(this,STATUS).setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("DraftLink conectado").setContentText("Avisos de partida activos").setContentIntent(open).build());
         if(!running){running=true;timer.post(tick);}
+    }
+
+    public static final class OfferReceiver extends BroadcastReceiver {
+        @Override public void onReceive(Context context,Intent intent){
+            if(active!=null)active.respond(intent);
+        }
+    }
+
+    private void respond(Intent intent){
         String action=intent==null?null:intent.getAction();
         if(("accept".equals(action)||"decline".equals(action)) && offer!=0 && intent.getIntExtra("offer",0)==offer){
             clearOffer();
@@ -55,7 +62,6 @@ public final class QueueAlerts extends Service {
                 timer.post(()->android.widget.Toast.makeText(this,"No se pudo responder a la partida",0).show());
             });
         }
-        return START_NOT_STICKY;
     }
 
     private void poll(){
@@ -78,6 +84,7 @@ public final class QueueAlerts extends Service {
                     String phase=result.optString("phase");
                     if(!phase.equals("ReadyCheck"))accepted=false;
                     if(phase.equals("ChampSelect") && !previousPhase.equals(phase))showChampSelect();
+                    if(!phase.equals("ChampSelect") && previousPhase.equals("ChampSelect"))notifications.cancel(43);
                     previousPhase=phase;
                     if(result.optBoolean("pending") && !inApp && !autoAccept(this)){
                         if(offer==0)showOffer();
@@ -110,8 +117,8 @@ public final class QueueAlerts extends Service {
             .setCategory(Notification.CATEGORY_EVENT).setVisibility(Notification.VISIBILITY_PRIVATE)
             .setOnlyAlertOnce(true);
         for(String action:new String[]{"accept","decline"}){
-            Intent command=new Intent(this,QueueAlerts.class).setAction(action).putExtra("offer",offer);
-            PendingIntent tap=PendingIntent.getForegroundService(this,offer,command,
+            Intent command=new Intent(this,OfferReceiver.class).setAction(action).putExtra("offer",offer);
+            PendingIntent tap=PendingIntent.getBroadcast(this,offer,command,
                 PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
             alert.addAction(new Notification.Action.Builder(null,action.equals("accept")?"Aceptar":"Rechazar",tap).build());
         }
@@ -122,8 +129,10 @@ public final class QueueAlerts extends Service {
 
     @Override public void onDestroy(){
         running=false;
+        if(active==this)active=null;
         timer.removeCallbacksAndMessages(null);
         if(notifications!=null)clearOffer();
+        if(notifications!=null)notifications.cancel(43);
         worker.shutdownNow();
         super.onDestroy();
     }
