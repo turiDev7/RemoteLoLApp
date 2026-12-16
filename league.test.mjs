@@ -63,3 +63,32 @@ test('open supported queues and isolate practice from matchmaking',async()=>{
   const api=async(method,path)=>method==='POST'?path:path.endsWith('phase')?'Lobby':{gameConfig:{gameMode:'PRACTICETOOL'}}
   assert.match(await execute(api,{action:'practice'}),/start-champ-select$/)
 })
+test('leave a lobby and respond only to a current invitation',async()=>{
+  const api=async(method,path)=>{
+    if(method!=='GET')return [method,path]
+    if(path.endsWith('phase'))return 'Lobby'
+    return [{invitationId:'a/b',state:'Pending',canAcceptInvitation:true},{invitationId:'old',state:'Revoked'}]
+  }
+  for(const b of ['accept','decline'])
+    assert.deepEqual(await execute(api,{action:'reply',a:'a/b',b}),['POST','/lol-lobby/v2/received-invitations/a%2Fb/'+b])
+  await assert.rejects(execute(api,{action:'reply',a:'old',b:'accept'}))
+  assert.deepEqual(await execute(api,{action:'leave'}),['DELETE','/lol-lobby/v2/lobby'])
+  await assert.rejects(execute(fake('Matchmaking'),{action:'leave'}))
+})
+test('only equip an available skin for the currently locked champion',async()=>{
+  let completed=false
+  const api=async(method,path,body)=>{
+    if(method==='PATCH')return body
+    if(path.endsWith('phase'))return 'ChampSelect'
+    if(path.endsWith('skin-ids'))return [22000,22001]
+    if(path.endsWith('skins'))return [22000,22001,22002].map(id=>({id,championId:22,name:'Ashe'}))
+    return {localPlayerCellId:1,myTeam:[{cellId:1,championId:22}],actions:[[{type:'pick',actorCellId:1,completed}]]}
+  }
+  const cmd={action:'skin',a:22001,b:22}
+  await assert.rejects(execute(api,cmd))
+  completed=true
+  assert.equal((await execute(api,{action:'skins',a:22})).skins.length,2)
+  assert.deepEqual(await execute(api,cmd),{selectedSkinId:22001})
+  await assert.rejects(execute(api,{...cmd,a:22002}))
+  await assert.rejects(execute(api,{...cmd,b:23}))
+})

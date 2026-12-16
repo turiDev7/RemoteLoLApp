@@ -67,7 +67,7 @@ input.once('line',line=>{
       if(busy) return send(409,{error:'Ocupado'})
       busy=locked=true
       const result=await execute(league,command)
-      send(200,['state','catalog','friends','pages'].includes(command.action)?result:{ok:true})
+      send(200,['state','catalog','friends','pages','skins'].includes(command.action)?result:{ok:true})
     } catch(e) {
       send(400,{error:/^(Acción|League HTTP|Página)/.test(e.message)?e.message:'Abre League y comprueba la sesión del PC'})
     } finally {if(locked) busy=false}
