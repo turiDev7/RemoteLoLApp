@@ -421,6 +421,7 @@ public class MainActivity extends Activity {
                         }
                     }
                 } else if(action.equals("accept")||action.equals("decline")){
+                    if(action.equals("accept"))QueueAlerts.notifyAccepted(this);
                     if(ready!=null){
                         LinearLayout waitingBox=new LinearLayout(this);
                         waitingBox.setPadding(dp(20),dp(28),dp(20),dp(28));

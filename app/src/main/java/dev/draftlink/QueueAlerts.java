@@ -12,6 +12,9 @@ public final class QueueAlerts extends Service {
     private static QueueAlerts active;
     private String previousPhase="";
     private volatile boolean accepted;
+    private Bridge lastClient;
+    private boolean found;
+    private volatile long lastAccept;
     private final Handler timer=new Handler(Looper.getMainLooper());
     private final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private NotificationManager notifications;
@@ -57,7 +60,10 @@ public final class QueueAlerts extends Service {
                 try{
                     if(connection!=client)return;
                     JSONObject result=client.send(action,null,"notification");
-                    if(result.optBoolean("ok"))return;
+                    if(result.optBoolean("ok")){
+                        if(action.equals("accept"))timer.post(()->notifyAccepted(this));
+                        return;
+                    }
                 }catch(Exception ignored){}
                 timer.post(()->android.widget.Toast.makeText(this,"No se pudo responder a la partida",0).show());
             });
@@ -66,23 +72,30 @@ public final class QueueAlerts extends Service {
 
     private void poll(){
         Bridge client=connection;
-        if(!running || client==null){stopSelf();return;}
+        if(!running)return;
+        if(client==null){lastClient=null;accepted=false;found=false;clearOffer();timer.postDelayed(tick,1200);return;}
+        if(lastClient!=client){lastClient=client;accepted=false;found=false;lastAccept=0;clearOffer();}
         worker.execute(()->{
             JSONObject state=null;
+            boolean didAccept=false;
             try{
                 state=client.send("readyStatus",null,null);
-                if(state.optBoolean("pending") && autoAccept(this) && !accepted && connection==client){
+                if(state.optBoolean("pending") && autoAccept(this) && SystemClock.elapsedRealtime()-lastAccept>3000 && connection==client){
                     JSONObject result=client.send("accept",null,"notification");
-                    accepted=result.optBoolean("ok");
+                    didAccept=result.optBoolean("ok");
+                    if(didAccept)lastAccept=SystemClock.elapsedRealtime();
                 }
             }catch(Exception ignored){}
             JSONObject result=state;
+            boolean sent=didAccept;
             timer.post(()->{
                 if(!running)return;
                 if(connection!=client){timer.post(tick);return;}
                 if(result!=null && result.has("phase")){
                     String phase=result.optString("phase");
-                    if(!phase.equals("ReadyCheck"))accepted=false;
+                    if(!phase.equals("ReadyCheck")){accepted=false;found=false;lastAccept=0;}
+                    if(result.optBoolean("pending") && !found){found=true;showFound();}
+                    if(sent || result.optBoolean("accepted"))notifyAccepted(this);
                     if(phase.equals("ChampSelect") && !previousPhase.equals(phase))showChampSelect();
                     if(!phase.equals("ChampSelect") && previousPhase.equals("ChampSelect"))notifications.cancel(43);
                     previousPhase=phase;
@@ -93,6 +106,26 @@ public final class QueueAlerts extends Service {
                 timer.postDelayed(tick,1200);
             });
         });
+    }
+
+    static void notifyAccepted(Context context){
+        QueueAlerts service=active;
+        if(service==null || service.accepted)return;
+        service.accepted=true;
+        service.notice(45,"Partida aceptada","La confirmación se ha enviado.");
+    }
+
+    private void notice(int id,String title,String message){
+        if(!notifications.areNotificationsEnabled())return;
+        notifications.notify(id,new Notification.Builder(this,"riftbeacon-match")
+            .setSmallIcon(android.R.drawable.stat_notify_more)
+            .setContentTitle(Language.t(title)).setContentText(Language.t(message))
+            .setAutoCancel(true).setOnlyAlertOnce(true).build());
+    }
+
+    private void showFound(){
+        MatchSound.play(this);
+        notice(44,"¡Partida encontrada!","Hay una confirmación de partida disponible.");
     }
 
     private void showChampSelect(){
@@ -108,7 +141,6 @@ public final class QueueAlerts extends Service {
 
     private void showOffer(){
         offer=(int)(SystemClock.elapsedRealtime() & 0x7fffffff)+1;
-        MatchSound.play(this);
         Notification.Builder alert=new Notification.Builder(this,"riftbeacon-match")
             .setSmallIcon(android.R.drawable.stat_notify_more)
             .setContentTitle("¡Partida encontrada!").setContentText("Acepta o rechaza desde aquí")
