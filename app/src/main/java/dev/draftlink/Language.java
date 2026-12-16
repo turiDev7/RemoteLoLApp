@@ -22,6 +22,7 @@ final class Language {
             "Autoaceptar partidas|Automatically accept matches\nAutoaceptando partida…|Automatically accepting match…\n"+
             "Selección de campeón|Champion select\nHas entrado en la selección de campeón.|You have entered champion select.\n"+
             "En partida|In game\nPartida en curso|Match in progress\nModos de juego|Game modes\nCompetitivo|Competitive\n"+
+            "Preselección|Hover\n"+
             "Modos estándar|Standard modes\nCombate a muerte|Deathmatch\nModos alternativos|Alternative modes\nOtros modos|Other modes\n"+
             "Sin clasificación|Unrated\nEscalada de armas|Escalation\nPlay again · Jugar de nuevo|Play again\n"+
             "Colección de aspectos|Skin collection\n"+

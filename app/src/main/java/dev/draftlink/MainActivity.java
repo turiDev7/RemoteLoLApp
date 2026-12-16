@@ -811,13 +811,17 @@ public class MainActivity extends Activity {
             for(int i=0;i<team.length();i++){
                 JSONObject p=team.optJSONObject(i);
                 int cid=p.optInt("championId");
-                if(cid==0 && ally && p.optInt("cellId")==state.optInt("localCell",-1) && !turn.equals("ban"))
-                    cid=state.optInt("hover");
+                int hover=ally?p.optInt("pickHover"):0;
+                if(ally && p.optInt("cellId")==state.optInt("localCell",-1) && !turn.equals("ban") && state.optInt("hover")>0)
+                    hover=state.optInt("hover");
+                boolean hovering=cid==0 && hover>0;
+                if(hovering)cid=hover;
                 LinearLayout row=new LinearLayout(this);
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                     new int[]{ally?0xff10425a:0xff512837,0xee020c15}));
                 ImageView portrait=Rift.image(this,"champion",cid%60000);
+                if(hovering)portrait.setAlpha(.75f);
                 row.addView(portrait,dp(50),dp(50));
                 if(ally && p.optInt("spell1Id")>0){
                     LinearLayout stack=new LinearLayout(this);stack.setOrientation(LinearLayout.VERTICAL);
@@ -832,7 +836,15 @@ public class MainActivity extends Activity {
                 }
                 TextView text=Rift.text(this,title,17,Rift.IVORY);
                 text.setPadding(dp(12),0,0,0);
-                row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
+                if(hovering){
+                    LinearLayout caption=new LinearLayout(this);
+                    caption.setOrientation(LinearLayout.VERTICAL);
+                    caption.addView(text);
+                    TextView pick=Rift.text(this,Language.t("Preselección")+" · "+Picker.name(champs,cid),13,Rift.BLUE);
+                    pick.setPadding(dp(12),0,0,0);
+                    caption.addView(pick);
+                    row.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
+                }else row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
                 if(ally && queues[mode]!=-1 && !p.optString("name").isEmpty())
                     row.addView(Rift.text(this,position(p.optString("assignedPosition").toUpperCase(java.util.Locale.ROOT))+"   ",13,Rift.GOLD));
                 int cell=p.optInt("cellId");

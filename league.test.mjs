@@ -60,6 +60,23 @@ function draftTurn(type){
       actions:[[{actorCellId:1,id:70,type,isInProgress:true,championId:22}]]}
   }
 }
+test('exposes allied pick hovers before lock without exposing ban intents or enemy hovers',async()=>{
+  const api=async(_,path)=>{
+    if(path.endsWith('phase'))return 'ChampSelect'
+    if(path.endsWith('currentpage'))return null
+    return {localPlayerCellId:0,myTeam:[
+      {cellId:0,championId:0,championPickIntent:22},
+      {cellId:1,championId:0,championPickIntent:0},
+      {cellId:2,championId:64,championPickIntent:0}],
+      theirTeam:[{cellId:5,championId:0,championPickIntent:99}],
+      actions:[[{actorCellId:1,type:'ban',championId:11,isInProgress:true}],
+        [{actorCellId:1,type:'pick',championId:103}],
+        [{actorCellId:2,type:'pick',championId:64,completed:true}]]}
+  }
+  const state=await execute(api,{action:'state'})
+  assert.deepEqual(state.team.map(p=>p.pickHover),[22,103,0])
+  assert.deepEqual(state.enemy,[{cellId:5,championId:0}])
+})
 test('resolve lobby names and restrict management to the local leader',async()=>{
   const localMember={puuid:'local',isLeader:true,gameName:'Local'}
   const room={localMember,members:[localMember,{puuid:'guest'}]}

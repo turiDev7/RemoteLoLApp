@@ -48,8 +48,10 @@ async function wardrobe(get,id){
 const roles=['TOP','JUNGLE','MIDDLE','BOTTOM','UTILITY','FILL']
 const draftNames=new Map()
 let pendingPick=null
-async function draftMember(get,player){
+async function draftMember(get,player,actions){
   const {cellId,assignedPosition,championId,spell1Id,spell2Id}=player
+  const pick=actions.find(a=>a.actorCellId===cellId && a.type==='pick' && !a.completed)
+  const pickHover=pick?.championId || player.championPickIntent || 0
   const visibility=String(player.nameVisibilityType || '').toUpperCase()
   let name=''
   if(!visibility || visibility==='VISIBLE'){
@@ -62,7 +64,7 @@ async function draftMember(get,player){
       }
     }
   }
-  return {cellId,assignedPosition,championId,spell1Id,spell2Id,name}
+  return {cellId,assignedPosition,championId,pickHover,spell1Id,spell2Id,name}
 }
 function memberAction(room,id){
   const local=room.localMember || room.members?.find(p=>p.isLocalPlayer)
@@ -162,7 +164,7 @@ export async function execute(api,{action,a,b}) {
       state.hover=intent?(pendingPick?.champion || local?.championPickIntent || 0):current?.championId || 0
       state.enemy=(session.theirTeam||[]).map(({cellId,championId})=>({cellId,championId}))
       state.bans=session.actions.flat().filter(x=>x.type==='ban' && x.completed && x.championId>0).map(x=>x.championId)
-      state.team=await Promise.all(session.myTeam.map(p=>draftMember(get,p)))
+      state.team=await Promise.all(session.myTeam.map(p=>draftMember(get,p,actions)))
       for(const field of ['pickOrderSwaps','positionSwaps'])
         state[field]=(session[field]||[]).map(({id,cellId,state})=>({id,cellId,state}))
     }
