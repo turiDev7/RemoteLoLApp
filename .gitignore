@@ -7,3 +7,4 @@ build/
 *.apk
 .env
 lockfile
+app/src/main/assets/art/

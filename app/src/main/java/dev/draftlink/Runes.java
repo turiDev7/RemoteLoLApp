@@ -27,6 +27,7 @@ final class Runes {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(pad,pad/2,pad,pad);
         scroll.addView(root);
+        root.setBackgroundColor(Rift.INK);
         title(root,"Rama principal");
         primary=tree(root,page.optInt("primaryStyleId"));
         title(root,"Rama secundaria");
@@ -43,6 +44,7 @@ final class Runes {
         rebuild();
         AlertDialog dialog=new AlertDialog.Builder(host).setTitle(page.optString("name"))
             .setView(scroll).setNegativeButton("Cancelar",null).setPositiveButton("Guardar y activar",null).show();
+        Rift.skin(dialog);
         dialog.getButton(-1).setOnClickListener(v->{
             try{
                 JSONObject build=build();
@@ -54,12 +56,27 @@ final class Runes {
     }
     private void title(LinearLayout box,String text){
         TextView t=new TextView(host);
-        t.setText(text);t.setTextColor(0xff76efda);t.setPadding(0,pad,0,0);
+        t.setText(text);t.setTextColor(Rift.GOLD);t.setPadding(0,pad,0,0);
         box.addView(t);
     }
-    private Spinner spinner(LinearLayout box,String[] names,int pos){
+    private Spinner spinner(LinearLayout box,String[] names,int pos,int[] icons){
         Spinner s=new Spinner(host);
-        s.setAdapter(new ArrayAdapter<>(host,android.R.layout.simple_spinner_dropdown_item,names));
+        s.setAdapter(new ArrayAdapter<String>(host,android.R.layout.simple_spinner_dropdown_item,names){
+            private View row(int i){
+                LinearLayout line=new LinearLayout(host);
+                line.setGravity(Gravity.CENTER_VERTICAL);
+                line.setBackgroundColor(Rift.INK);
+                line.setPadding(0,pad/4,0,pad/4);
+                if(icons[i]>0)line.addView(Rift.image(host,"rune",icons[i]),pad*2,pad*2);
+                TextView text=Rift.text(host,"  "+names[i],15,Rift.IVORY);
+                text.setMinHeight(pad*2);
+                text.setGravity(Gravity.CENTER_VERTICAL);
+                line.addView(text);
+                return line;
+            }
+            public View getView(int i,View old,ViewGroup parent){return row(i);}
+            public View getDropDownView(int i,View old,ViewGroup parent){return row(i);}
+        });
         s.setMinimumHeight(3*pad);
         s.setSelection(pos);
         box.addView(s);
@@ -73,7 +90,9 @@ final class Runes {
             names[i]=tree.optString("name");
             if(tree.optInt("id")==id)pos=i;
         }
-        return spinner(root,names,pos);
+        int[] icons=new int[names.length];
+        for(int i=0;i<icons.length;i++)icons[i]=styles.optJSONObject(i).optInt("id");
+        return spinner(root,names,pos,icons);
     }
     private JSONObject style(Spinner s){return styles.optJSONObject(s.getSelectedItemPosition());}
     private void rebuild(){
@@ -94,7 +113,9 @@ final class Runes {
                 if(chosen!=null && (sub?(chosen.optInt(4)==id||chosen.optInt(5)==id):
                     chosen.optInt(i<4?i:i-1)==id))selected=j+offset;
             }
-            slots[i]=spinner(body,names,selected);
+            int[] icons=new int[names.length];
+            for(int j=offset;j<icons.length;j++)icons[j]=ids.optInt(j-offset);
+            slots[i]=spinner(body,names,selected,icons);
             slots[i].setTag(ids);
         }
     }

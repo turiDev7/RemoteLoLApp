@@ -21,17 +21,24 @@ public class MainActivity extends Activity {
     private final int[] spells={4,14};
     private boolean busy, visible;
     private String previous = "";
-    private int generation;
+    private int generation,mode=0;
+    private long queueStart;
+    private AlertDialog ready;
+    private String currentPhase="";
+    private final int[] queues={400,420,440,450};
+    private final String[] modes={"Normal · Reclutamiento","Clasificatoria · Solo/Dúo","Clasificatoria · Flexible","ARAM"};
+    private final String[] roles={"TOP","JUNGLE","MIDDLE","BOTTOM","UTILITY","FILL"};
+    private final String[] positions={"Superior","Jungla","Central","Inferior","Apoyo","Relleno"};
     private final Runnable poll = () -> request("state", null, null);
 
     public void onCreate(Bundle state) {
         super.onCreate(state);
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff142e3d,0xff0a1422,0xff080e19}));
+        scroll.setBackground(new Rift());
+        scroll.setFillViewport(true);
         panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(22), dp(28), dp(22), dp(36));
+        panel.setPadding(dp(16), dp(20), dp(16), dp(14));
         scroll.addView(panel);
         scroll.setOnApplyWindowInsetsListener((v,i) -> {
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
@@ -39,7 +46,7 @@ public class MainActivity extends Activity {
             return i;
         });
         setContentView(scroll);
-        label("◆   D R A F T L I N K     /     02", 13, 0xff62e3cd);
+        label("◆   D R A F T L I N K     /     03", 13, Rift.GOLD);
         status = label("", 34, 0xffffe2a8);
         status.setTypeface(android.graphics.Typeface.SERIF,1);
         info = label("", 15, 0xffffce89);
@@ -56,11 +63,12 @@ public class MainActivity extends Activity {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextColor(color);
+        t.setShadowLayer(4,0,2,0xff000000);
         t.setTextSize(size);
         add(t);
         return t;
     }
-    private void section(String s) { label(s,18,0xffa9c5e1).setPadding(0,dp(14),0,0); }
+    private void section(String s) { TextView t=label(s,16,Rift.IVORY);t.setTypeface(android.graphics.Typeface.SERIF,1);t.setBackgroundColor(0xbb03101b);t.setPadding(dp(10),dp(8),dp(10),dp(8)); }
     private EditText field(String s, boolean secret) {
         EditText e = new EditText(this);
         e.setHint(s);
@@ -70,22 +78,24 @@ public class MainActivity extends Activity {
         add(e);
         return e;
     }
-    private void button(String title, Runnable fn) {
+    private Button button(String title, Runnable fn) {
         Button b = new Button(this);
         b.setText(title);
-        b.setAllCaps(false);
-        b.setTextColor(0xff76efda);
+        b.setTypeface(android.graphics.Typeface.SERIF,1);
+        b.setAllCaps(true);
+        b.setTextColor(Rift.GOLD);
         GradientDrawable bg = new GradientDrawable();
         boolean accent=title.startsWith("Escanear") || title.equals("Buscar partida") || title.equals("Aceptar") || title.startsWith("Elegir campeón");
-        bg.setColor(accent?0xff67e5ce:0xff162c40);
-        bg.setStroke(dp(1),accent?0xff67e5ce:0xff2b485e);
-        if(accent)b.setTextColor(0xff082532);
+        bg.setColor(accent?0xff123343:0xee101c27);
+        bg.setStroke(dp(1),accent?Rift.BLUE:0xff977641);
+        if(accent)b.setTextColor(Rift.IVORY);
         b.setMinHeight(dp(54));
         b.setTextSize(16);
-        bg.setCornerRadius(dp(14));
+        bg.setCornerRadius(0);
         b.setBackground(bg);
         b.setOnClickListener(v -> fn.run());
         add(b);
+        return b;
     }
     private Spinner options(String... names) {
         Spinner s = new Spinner(this);
@@ -97,6 +107,7 @@ public class MainActivity extends Activity {
     private void clear() { panel.removeViews(3,panel.getChildCount()-3); }
     private void pairing() {
         generation++;
+        currentPhase=""; queueStart=0; dismissReady();
         timer.removeCallbacks(poll);
         Bridge closing=bridge;
         if(closing!=null)worker.execute(()->{
@@ -104,7 +115,7 @@ public class MainActivity extends Activity {
         });
         bridge = null;
         demo=null;
-        ((TextView)panel.getChildAt(0)).setText("◆   D R A F T L I N K     /     02");
+        ((TextView)panel.getChildAt(0)).setText("◆   D R A F T L I N K     /     03");
         catalog=null; latest=null; selected=0;
         busy = false;
         previous = "";
@@ -178,7 +189,7 @@ public class MainActivity extends Activity {
     private void request(String action, Object a, Object b) {
         if (bridge == null && demo == null) return;
         if (busy) {
-            if (!action.equals("state")) info.setText("Espera un instante y vuelve a pulsar.");
+            if (!action.equals("state")) Toast.makeText(this,"Espera un instante y vuelve a pulsar.",Toast.LENGTH_SHORT).show();
             return;
         }
         busy = true;
@@ -199,8 +210,9 @@ public class MainActivity extends Activity {
                 busy = false;
                 if (data == null || data.has("error")) {
                     info.setText(data == null ? "Sin respuesta. Comprueba el PC y la red." : data.optString("error"));
+                    if(!read)Toast.makeText(this,info.getText(),Toast.LENGTH_LONG).show();
                     if (read) {
-                        previous = "";
+                        previous = ""; dismissReady();
                         status.setText("Esperando a League");
                         clear();
                         button("Desconectar",this::pairing);
@@ -226,51 +238,145 @@ public class MainActivity extends Activity {
                             return;
                         }
                     }
+                } else if(action.equals("accept")||action.equals("decline")){
+                    dismissReady();
+                    info.setText(action.equals("accept")?"Esperando al resto de jugadores…":"Partida rechazada");
+                } else if(action.equals("lobby")){
+                    previous="";
+                    info.setText("Sala creada");
                 } else info.setText(demo==null?"Acción enviada":"Demo · Acción simulada");
                 if (visible) timer.postDelayed(poll,read ? 1600 : 150);
             });
         });
     }
 
+    private void dismissReady(){
+        if(ready!=null){ready.dismiss();ready=null;}
+    }
+    private void showReady(){
+        if(ready!=null)return;
+        LinearLayout box=new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16),dp(22),dp(16),dp(20));
+        box.setBackground(Rift.frame(Rift.INK,Rift.GOLD,dp(2)));
+        TextView title=Rift.text(this,"PARTIDA ENCONTRADA",20,Rift.IVORY);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0,0,0,dp(20));
+        box.addView(title);
+        for(String action:new String[]{"accept","decline"}){
+            boolean yes=action.equals("accept");
+            Button b=new Button(this);
+            b.setText(yes?"ACEPTAR":"RECHAZAR");
+            b.setTextColor(yes?Rift.BLUE:Rift.GOLD);
+            b.setTypeface(android.graphics.Typeface.SERIF,1);
+            b.setBackground(Rift.frame(0xff152531,yes?Rift.BLUE:Rift.GOLD,dp(1)));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(52));
+            lp.topMargin=dp(10);
+            box.addView(b,lp);
+            b.setOnClickListener(v->request(action,null,null));
+        }
+        ready=new AlertDialog.Builder(this).setView(box).setCancelable(false).show();
+        Rift.skin(ready);
+    }
+    private void spacer(){
+        panel.addView(new View(this),new LinearLayout.LayoutParams(-1,dp(12),1));
+    }
+    private String position(String role){
+        for(int i=0;i<roles.length;i++)if(roles[i].equals(role))return positions[i];
+        return role.isEmpty()?"Sin asignar":role;
+    }
+    private void modes(boolean back){
+        clear();status.setText("Crear sala");
+        section("◆   GRIETA DEL INVOCADOR");
+        for(int i=0;i<modes.length;i++){
+            int index=i;
+            if(i==3)section("◆   ABISMO DE LOS LAMENTOS");
+            Button choice=button((mode==i?"◈   ":"◇   ")+modes[i],()->{mode=index;modes(back);});
+            choice.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+            choice.setPadding(dp(14),0,0,0);
+            choice.setTextColor(mode==i?Rift.BLUE:Rift.IVORY);
+            choice.setBackground(Rift.frame(mode==i?0xdd103848:0xaa03111c,mode==i?Rift.GOLD:0xff24404a,dp(1)));
+        }
+        spacer();
+        button("Confirmar",()->request("lobby",queues[mode],null));
+        if(back)button("Volver a la sala",()->render(latest));
+        else button(demo==null?"Desconectar":"Salir de la demo",this::pairing);
+    }
+    private void member(JSONObject p){
+        LinearLayout row=new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackgroundColor(0xcc072131);
+        row.setPadding(dp(10),dp(8),dp(10),dp(8));
+        ImageView avatar=new ImageView(this);
+        Picker.profile(avatar,p.optInt("icon"));
+        avatar.setBackground(Rift.frame(Rift.INK,Rift.GOLD,dp(1)));
+        avatar.setPadding(4,4,4,4);
+        avatar.setClipToOutline(true);
+        avatar.setOutlineProvider(new ViewOutlineProvider(){
+            public void getOutline(View view,android.graphics.Outline out){out.setOval(0,0,view.getWidth(),view.getHeight());}
+        });
+        row.addView(avatar,dp(46),dp(46));
+        LinearLayout names=new LinearLayout(this);names.setOrientation(LinearLayout.VERTICAL);
+        names.setPadding(dp(12),0,0,0);
+        names.addView(Rift.text(this,(p.optBoolean("leader")?"♛  ":"")+p.optString("name"),17,Rift.IVORY));
+        names.addView(Rift.text(this,position(p.optString("first"))+"  ·  "+position(p.optString("second")),13,Rift.GOLD));
+        row.addView(names);add(row);
+    }
+    private void positions(){
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20),dp(16),dp(20),dp(16));
+        Spinner first=options(positions),second=options(positions);
+        panel.removeView(first);panel.removeView(second);
+        second.setSelection(1);
+        box.addView(Rift.text(this,"Principal",15,Rift.GOLD));box.addView(first);
+        box.addView(Rift.text(this,"Secundaria",15,Rift.GOLD));box.addView(second);
+        AlertDialog d=new AlertDialog.Builder(this).setTitle("Posiciones").setView(box)
+            .setNegativeButton("Volver",null).setPositiveButton("Confirmar",null).show();
+        Rift.skin(d);
+        d.getButton(-1).setOnClickListener(v->{
+            if(first.getSelectedItemPosition()==second.getSelectedItemPosition()){
+                Toast.makeText(this,"Elige dos posiciones distintas",Toast.LENGTH_SHORT).show();return;
+            }
+            d.dismiss();request("roles",roles[first.getSelectedItemPosition()],roles[second.getSelectedItemPosition()]);
+        });
+    }
     private void render(JSONObject state) {
         clear();
-        String phase = state.optString("phase");
+        String phase=state.optString("phase");
+        if(!phase.equals(currentPhase))((ScrollView)panel.getParent()).scrollTo(0,0);
+        currentPhase=phase;
+        if(!phase.equals("ReadyCheck"))dismissReady();
         status.setText(phase);
-        switch (phase) {
+        switch(phase){
+            case "None":modes(false);return;
             case "Lobby":
                 status.setText("Sala");
-                button("Buscar partida", () -> request("search",null,null));
-                button("Invitar a un amigo", () -> request("friends",null,null));
-                section("Posición principal y secundaria");
-                String[] roles = {"TOP","JUNGLE","MIDDLE","BOTTOM","UTILITY","FILL"};
-                String[] positions={"Superior","Jungla","Central","Inferior","Apoyo","Relleno"};
-                Spinner first = options(positions), second = options(positions);
-                second.setSelection(1);
-                button("Guardar posiciones", () -> request("roles",roles[first.getSelectedItemPosition()],roles[second.getSelectedItemPosition()]));
-                // Mode changes are also available from an existing lobby.
-            case "None":
-                if (phase.equals("None")) status.setText("Jugar");
-                section("Modo de juego");
-                Spinner mode = options("Normal · Reclutamiento","Clasificatoria · Solo/Dúo","Clasificatoria · Flexible","ARAM");
-                button("Crear sala", () -> request("lobby",new int[]{400,420,440,450}[mode.getSelectedItemPosition()],null));
+                queueStart=0;
+                for(int i=0;i<queues.length;i++)if(queues[i]==state.optInt("queue"))mode=i;
+                section(modes[mode]+"   ·   "+(mode==3?"Abismo":"Grieta"));
+                JSONArray members=state.optJSONArray("members");
+                for(int i=0;members!=null && i<members.length();i++)member(members.optJSONObject(i));
+                button("＋   Invitar a la sala",()->request("friends",null,null));
+                if(mode!=3)button("Elegir posiciones",this::positions);
+                button("Cambiar modo",()->modes(true));
+                spacer();
+                button("Buscar partida",()->request("search",null,null));
                 break;
-            case "Matchmaking":
+            case "Matchmaking":case "ReadyCheck":
                 status.setText("Buscando partida");
-                button("Cancelar búsqueda", () -> request("cancel",null,null));
+                section(modes[mode]);
+                if(queueStart==0)queueStart=SystemClock.elapsedRealtime();
+                Chronometer clock=new Chronometer(this);
+                clock.setBase(queueStart);clock.setTextSize(40);clock.setGravity(Gravity.CENTER);
+                clock.setTextColor(Rift.GOLD);add(clock);clock.start();
+                spacer();
+                if(phase.equals("ReadyCheck"))showReady();
+                else button("Cancelar búsqueda",()->request("cancel",null,null));
                 break;
-            case "ReadyCheck":
-                status.setText("¡Partida encontrada!");
-                button("Aceptar", () -> request("accept",null,null));
-                button("Rechazar", () -> request("decline",null,null));
-                break;
-            case "ChampSelect":
-                status.setText("Selección");
-                draft(state);
-                break;
-            default: section("Esperando al cliente de League…");
+            case "ChampSelect":status.setText("Selección");draft(state);break;
+            default:section("Esperando al cliente de League…");
         }
-        section(demo==null?"Sesión local":"Demostración sin conexión al juego");
-        button(demo==null?"Desconectar":"Salir de la demo",this::pairing);
+        button(demo==null?"Desconectar":"Salir de la demo",this::pairing).setTextSize(12);
     }
 
     private void draft(JSONObject state) {
@@ -281,6 +387,13 @@ public class MainActivity extends Activity {
             return;
         }
         JSONArray champs=catalog.optJSONArray("champions");
+        JSONArray banned=state.optJSONArray("bans");
+        if(banned!=null && banned.length()>0){
+            LinearLayout strip=new LinearLayout(this);
+            strip.setGravity(Gravity.CENTER);
+            for(int i=0;i<banned.length();i++)strip.addView(Rift.image(this,"champion",banned.optInt(i)),dp(28),dp(28));
+            add(strip);
+        }
         if(id!=selectedAction){ selected=0;selectedAction=id; }
         if(turn.equals("ban") || turn.equals("pick")){
             section(turn.equals("ban")?"Tu veto":"Tu elección");
@@ -303,23 +416,43 @@ public class MainActivity extends Activity {
         JSONArray choices=catalog.optJSONArray("spells");
         for(int i=0;i<2;i++){
             int index=i;
-            button((i==0?"D    ·    ":"F    ·    ")+Picker.name(choices,spells[i]),()->
+            Button spell=button((i==0?"D    ·    ":"F    ·    ")+Picker.name(choices,spells[i]),()->
                 Picker.show(this,"Cambiar hechizo",choices,false,item->{
                     spells[index]=item.optInt("id");
                     if(latest!=null)render(latest);
                 }));
+            android.graphics.Bitmap icon=Rift.icon(this,"summoner",spells[i]);
+            if(icon!=null){
+                android.graphics.drawable.BitmapDrawable d=new android.graphics.drawable.BitmapDrawable(getResources(),icon);
+                d.setBounds(0,0,dp(40),dp(40));spell.setPadding(dp(8),0,dp(8),0);
+                spell.setCompoundDrawables(d,null,null,null);
+            }
         }
         button("Aplicar hechizos",()->{
             if(spells[0]==spells[1]) info.setText("Elige dos hechizos diferentes.");
             else request("spells",spells[0],spells[1]);
         });
         button("Páginas y editor de runas",()->request("pages",null,null));
-        section("Tu equipo");
-        JSONArray team=state.optJSONArray("team");
-        for(int i=0;team!=null && i<team.length();i++){
-            JSONObject p=team.optJSONObject(i);
-            label((p.optInt("cellId")+1)+"   "+p.optString("assignedPosition")+"   ·   "+
-                Picker.name(champs,p.optInt("championId")),16,0xffd2deea);
+        for(String side:new String[]{"team","enemy"}){
+            JSONArray team=state.optJSONArray(side);
+            if(team==null || team.length()==0)continue;
+            boolean ally=side.equals("team");
+            section(ally?"TU EQUIPO":"EQUIPO RIVAL");
+            for(int i=0;i<team.length();i++){
+                JSONObject p=team.optJSONObject(i);
+                int cid=p.optInt("championId");
+                LinearLayout row=new LinearLayout(this);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{ally?0xff10425a:0xff512837,0xee020c15}));
+                row.addView(Rift.image(this,"champion",cid),dp(56),dp(56));
+                String title=cid>0?Picker.name(champs,cid):"Invocador "+(i+1);
+                TextView text=Rift.text(this,title,17,Rift.IVORY);
+                text.setPadding(dp(12),0,0,0);
+                row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
+                if(ally)row.addView(Rift.text(this,position(p.optString("assignedPosition"))+"   ",13,Rift.GOLD));
+                add(row);
+            }
         }
         swaps(state,"positionSwaps","position","Intercambiar posición");
         swaps(state,"pickOrderSwaps","order","Intercambiar orden");
@@ -332,7 +465,7 @@ public class MainActivity extends Activity {
                 .setPositiveButton("Activar",(d,i)->request("runes",id,null)).setNegativeButton("Cancelar",null);
             if(p.optBoolean("editable"))dialog.setNeutralButton("Editar",(d,i)->
                 new Runes(this,catalog,p,build->request("savePage",id,build)));
-            dialog.show();
+            Rift.skin(dialog.show());
         });
     }
     private void swaps(JSONObject state,String key,String action,String title) {

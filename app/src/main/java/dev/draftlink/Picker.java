@@ -29,6 +29,10 @@ final class Picker {
     }
     static void portrait(ImageView image,int id){
         image.setTag(id);
+        if(cache.get(id)==null){
+            Bitmap bundled=Rift.icon(image.getContext(),"champion",id);
+            if(bundled!=null)cache.put(id,bundled);
+        }
         image.setImageBitmap(cache.get(id));
         if(cache.get(id)!=null || id<=0)return;
         images.execute(()->{
@@ -46,6 +50,21 @@ final class Picker {
             }catch(IOException ignored){}
         });
     }
+    static void profile(ImageView image,int id){
+        image.setImageResource(android.R.drawable.ic_menu_myplaces);
+        image.setTag(id);
+        if(id<=0)return;
+        images.execute(()->{
+            try{
+                URLConnection connection=new URL("https://ddragon.leagueoflegends.com/cdn/16.24.1/img/profileicon/"+id+".png").openConnection();
+                connection.setConnectTimeout(2500);connection.setReadTimeout(3000);
+                try(InputStream in=connection.getInputStream()){
+                    Bitmap bitmap=BitmapFactory.decodeStream(in);
+                    if(bitmap!=null)image.post(()->{if(Integer.valueOf(id).equals(image.getTag()))image.setImageBitmap(bitmap);});
+                }
+            }catch(IOException ignored){}
+        });
+    }
     static void show(Activity a,String title,JSONArray items,boolean portraits,Consumer<JSONObject> choose){
         int unit=(int)(a.getResources().getDisplayMetrics().density*8);
         LinearLayout root=new LinearLayout(a);
@@ -55,7 +74,15 @@ final class Picker {
         search.setHint("Buscar por nombre");
         search.setSingleLine();
         root.addView(search);
-        ListView list=new ListView(a);
+        root.setBackgroundColor(Rift.INK);
+        search.setTextColor(Rift.IVORY);
+        search.setHintTextColor(0xff9aaab0);
+        boolean friends=title.startsWith("Invitar"), spells=title.contains("hechizo");
+        GridView list=new GridView(a);
+        list.setNumColumns(portraits?3:1);
+        list.setHorizontalSpacing(unit);
+        list.setVerticalSpacing(unit);
+        list.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
         root.addView(list,new LinearLayout.LayoutParams(-1,unit*48));
         List<JSONObject> rows=new ArrayList<>();
         BaseAdapter adapter=new BaseAdapter(){
@@ -66,19 +93,24 @@ final class Picker {
                 LinearLayout row=(LinearLayout)old;
                 if(row==null){
                     row=new LinearLayout(a);
-                    row.setGravity(Gravity.CENTER_VERTICAL);
+                    row.setGravity(portraits?Gravity.CENTER:Gravity.CENTER_VERTICAL);
+                    row.setOrientation(portraits?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);
+                    row.setBackgroundColor(0xff09202d);
                     row.setPadding(0,unit,0,unit);
                     ImageView icon=new ImageView(a);
-                    row.addView(icon,unit*6,unit*6);
-                    if(!portraits)icon.setVisibility(View.GONE);
+                    row.addView(icon,unit*(portraits?8:5),unit*(portraits?8:5));
+                    if(!portraits && !friends && !spells)icon.setVisibility(View.GONE);
                     TextView text=new TextView(a);
-                    text.setPadding(unit*2,unit,0,unit);
-                    text.setTextSize(17);
+                    text.setPadding(portraits?0:unit,unit,0,0);
+                    text.setTextColor(Rift.IVORY);text.setSingleLine();text.setEllipsize(TextUtils.TruncateAt.END);
+                    text.setTextSize(portraits?13:16);
                     row.addView(text);
                 }
                 JSONObject item=rows.get(i);
                 if(portraits)portrait((ImageView)row.getChildAt(0),item.optInt("id"));
-                ((TextView)row.getChildAt(1)).setText(item.optString("name"));
+                if(friends)profile((ImageView)row.getChildAt(0),item.optInt("icon"));
+                if(spells)((ImageView)row.getChildAt(0)).setImageBitmap(Rift.icon(a,"summoner",item.optInt("id")));
+                ((TextView)row.getChildAt(1)).setText(item.optString("name")+(friends?"   ＋":""));
                 return row;
             }
         };
@@ -102,5 +134,7 @@ final class Picker {
         });
         search.setText("");
         dialog.show();
+        Rift.skin(dialog);
+        dialog.getWindow().setLayout(-1,-2);
     }
 }

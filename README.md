@@ -2,7 +2,7 @@
 
 Control de la fase previa a una partida de League of Legends desde Android. El móvil se comunica con un proceso de la bandeja de Windows a través de la red local.
 
-**Versión 0.2 experimental** · Android 8 o posterior · Windows x64 · Un móvil por sesión
+**Versión 0.3 experimental** · Android 8 o posterior · Windows x64 · Un móvil por sesión
 
 ## Conexión en tres pasos
 
@@ -18,11 +18,11 @@ Capturas de la ventana de Windows con datos de prueba. Los códigos de la imagen
 
 ## Demostración
 
-Pulsa **Probar sin PC** en Android. En la sala puedes buscar a un amigo de ejemplo o pulsar **Buscar partida**. Después de unos segundos, acepta la partida simulada, veta un campeón y selecciona otro. Abre **Páginas y editor de runas** para probar el editor. Los cambios de la demo son temporales y no llegan al cliente de League. Los retratos requieren conexión a Internet.
+Pulsa **Probar sin PC** en Android. En la sala puedes buscar a un amigo de ejemplo o pulsar **Buscar partida**. Después de unos segundos, acepta la partida simulada, veta un campeón y selecciona otro. Abre **Páginas y editor de runas** para probar el editor. Los cambios de la demo son temporales y no llegan al cliente de League. Los 173 retratos de campeón del parche 16.24.1 están incluidos en el APK. Los avatares de invocador requieren conexión a Internet.
 
 ## Funciones
 
-- Salas de reclutamiento normal, clasificatoria Solo/Dúo, flexible y ARAM. Preferencias de posición e invitaciones por nombre desde la lista de amigos.
+- Sala con miembros, posiciones y líder. Modos de reclutamiento normal, clasificatoria Solo/Dúo, flexible y ARAM. Preferencias de posición e invitaciones por nombre desde la lista de amigos.
 - Búsqueda y cancelación de cola, aceptación y rechazo manuales.
 - Campeones con buscador y retratos. Preselección, veto y elección con comprobación del turno en el PC. El cliente decide si el campeón está disponible.
 - Solicitud y respuesta a intercambios de posición y orden cuando el cliente los expone.
@@ -46,7 +46,7 @@ Si League está en una ruta personalizada, abre el cliente antes de generar los 
 ## Desarrollo
 
 - **Windows** · Node.js 24 x64 y .NET Framework 4.8. Ejecuta `./windows/build.ps1` desde PowerShell. El script obtiene QRCoder, comprueba su hash y empaqueta el entorno local en `build/DraftLink-Windows.zip`.
-- **Android** · Android Studio, SDK 36.1 y Gradle 9.3.1 instalado. Ejecuta `gradle :app:assembleDebug` desde la raíz. El repositorio no incluye el wrapper.
+- **Android** · Android Studio, SDK 36.1 y Gradle 9.3.1 instalado. Con Node.js 24 y curl disponibles, ejecuta `node artwork.mjs` desde la raíz para obtener los iconos de [Data Dragon](https://developer.riotgames.com/docs/lol#data-dragon) y CommunityDragon. A continuación ejecuta `gradle :app:assembleDebug`. El repositorio no incluye el wrapper.
 - **Pruebas** · Ejecuta `node --test league.test.mjs loadout.test.mjs`. Las pruebas usan datos simulados y no modifican tu cuenta.
 
 ## Estado de validación
