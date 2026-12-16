@@ -30,9 +30,11 @@ const lobby='/lol-lobby/v2/lobby'
 const inbox='/lol-lobby/v2/received-invitations'
 async function pending(get){
   const list=await get(inbox)
-  return Array.isArray(list)?list.filter(x=>['Pending','Requested'].includes(x.state) && x.invitationId)
-    .map(x=>({id:x.invitationId,name:x.fromSummonerName||'Invocador',queue:x.gameConfig?.queueId,
-      allowed:x.canAcceptInvitation!==false})):[]
+  if(!Array.isArray(list))return []
+  return Promise.all(list.filter(x=>['Pending','Requested'].includes(x.state) && x.invitationId)
+    .map(async x=>({id:x.invitationId,name:x.fromSummonerName || x.fromGameName ||
+      (x.fromPuuid || x.fromSummonerId ? await memberName(get,{puuid:x.fromPuuid,summonerId:x.fromSummonerId}) : '') || 'Invocador',
+      queue:x.gameConfig?.queueId,allowed:x.canAcceptInvitation!==false})))
 }
 async function wardrobe(get,id){
   const [all,ids]=await Promise.all([get('/lol-champ-select/v1/skin-carousel-skins'),
@@ -41,6 +43,48 @@ async function wardrobe(get,id){
     available:!x.disabled && (x.isBase || (Array.isArray(ids)?ids.includes(x.id):!!(x.unlocked||x.ownership?.owned)))}))
 }
 const roles=['TOP','JUNGLE','MIDDLE','BOTTOM','UTILITY','FILL']
+const draftNames=new Map()
+async function draftMember(get,player){
+  const {cellId,assignedPosition,championId,spell1Id,spell2Id}=player
+  const visibility=String(player.nameVisibilityType || '').toUpperCase()
+  let name=''
+  if(!visibility || visibility==='VISIBLE'){
+    name=player.gameName || player.summonerName || ''
+    if(!name && visibility==='VISIBLE' && player.puuid){
+      name=draftNames.get(player.puuid) || await memberName(get,player) || ''
+      if(name){
+        if(draftNames.size>=100)draftNames.clear()
+        draftNames.set(player.puuid,name)
+      }
+    }
+  }
+  return {cellId,assignedPosition,championId,spell1Id,spell2Id,name}
+}
+function memberAction(room,id){
+  const local=room.localMember || room.members?.find(p=>p.isLocalPlayer)
+  if(!local?.isLeader)return
+  const target=room.members?.find(p=>String(p.puuid || p.summonerId)===id)
+  if(!target || target.isLocalPlayer || target.isLeader || target===local ||
+    (local.puuid && target.puuid===local.puuid) ||
+    (local.summonerId>0 && target.summonerId===local.summonerId))return
+  if(target.puuid)return '/lol-lobby/v3/lobby/members/'+encodeURIComponent(target.puuid)
+  if(target.summonerId>0)return lobby+'/members/'+target.summonerId
+}
+async function memberName(get,p){
+  if(p.gameName || p.summonerName)return p.gameName || p.summonerName
+  const key=p.puuid?'v2/summoners/puuid/'+encodeURIComponent(p.puuid):
+    p.summonerId>0?'v1/summoners/'+p.summonerId:null
+  const profile=key?await get('/lol-summoner/'+key).catch(()=>null):null
+  return profile?.gameName || profile?.displayName || profile?.internalName
+}
+async function draftChat(get,session){
+  const rooms=await get('/lol-chat/v1/conversations')
+  const active=session.chatDetails?.multiUserChatId
+  const room=Array.isArray(rooms)&&(rooms.find(c=>c.id && active &&
+    (c.id===active || c.id.split('@')[0]===active.split('@')[0])) ||
+    rooms.find(c=>c.id && c.type==='championSelect'))
+  return room?'/lol-chat/v1/conversations/'+encodeURIComponent(room.id)+'/messages':null
+}
 export async function execute(api,{action,a,b}) {
   const get=path=>api('GET',path)
   const post=(path,data)=>api('POST',path,data)
@@ -50,6 +94,11 @@ export async function execute(api,{action,a,b}) {
   if(action==='catalog' && session){
     const game=await get('/lol-gameflow/v1/session').catch(()=>null)
     return catalog(api,game?.gameData?.queue?.id)
+  }
+  if(action==='readyStatus'){
+    if(phase!=='ReadyCheck')return {pending:false}
+    const check=await get('/lol-matchmaking/v1/ready-check')
+    return {pending:check.state==='InProgress' && (!check.playerResponse || check.playerResponse==='None')}
   }
   const local=session?.myTeam?.find(p=>p.cellId===session.localPlayerCellId)
   const current=session?.actions.flat().find(x=>x.actorCellId===session.localPlayerCellId && x.isInProgress && !x.completed)
@@ -63,11 +112,15 @@ export async function execute(api,{action,a,b}) {
     if(phase==='Lobby'){
       const room=await get(lobby)
       state.queue=room.gameConfig?.gameMode==='PRACTICETOOL' ? -1 : room.gameConfig?.queueId
-      state.members=(room.members||[]).map(p=>({
-        name:p.gameName || p.summonerName || (p.summonerId===room.localMember?.summonerId?'Tú':'Invocador'),
+      const localMember=room.localMember || (room.members||[]).find(p=>p.isLocalPlayer)
+      state.first=localMember?.firstPositionPreference || ''
+      state.second=localMember?.secondPositionPreference || ''
+      state.members=await Promise.all((room.members||[]).map(async p=>({
+        name:await memberName(get,p) || (p.isLocalPlayer?'Tú':'Invocador'),
+        manage:memberAction(room,String(p.puuid || p.summonerId))?String(p.puuid || p.summonerId):undefined,
         icon:p.summonerIconId,leader:!!p.isLeader,
         first:p.firstPositionPreference,second:p.secondPositionPreference
-      }))
+      })))
     }
     if(session) {
       const page=await get('/lol-perks/v1/currentpage').catch(()=>null)
@@ -79,7 +132,7 @@ export async function execute(api,{action,a,b}) {
       state.hover=intent?(local?.championPickIntent||0):current?.championId || 0
       state.enemy=(session.theirTeam||[]).map(({cellId,championId})=>({cellId,championId}))
       state.bans=session.actions.flat().filter(x=>x.type==='ban' && x.completed && x.championId>0).map(x=>x.championId)
-      state.team=session.myTeam.map(({cellId,assignedPosition,championId,spell1Id,spell2Id})=>({cellId,assignedPosition,championId,spell1Id,spell2Id}))
+      state.team=await Promise.all(session.myTeam.map(p=>draftMember(get,p)))
       for(const field of ['pickOrderSwaps','positionSwaps'])
         state[field]=(session[field]||[]).map(({id,cellId,state})=>({id,cellId,state}))
     }
@@ -90,12 +143,16 @@ export async function execute(api,{action,a,b}) {
     if(invite && (b==='decline'||invite.allowed))return post(inbox+'/'+encodeURIComponent(a)+'/'+b)
   }
   if(action==='lobby' && ['None','Lobby'].includes(phase) && a===-1)
-    return post(lobby,{isCustom:true,customGameLobby:{lobbyName:'DraftLink Practice',lobbyPassword:null,
+    return post(lobby,{queueId:3140,isCustom:true,customGameLobby:{lobbyName:'DraftLink Practice',lobbyPassword:null,
       configuration:{gameMode:'PRACTICETOOL',gameMutator:'',gameServerRegion:'',mapId:11,
         mutators:{id:1},spectatorPolicy:'AllAllowed',teamSize:5}}})
-  if(action==='lobby' && ['None','Lobby'].includes(phase) && [480,400,420,440,4310,2400,450,1750].includes(a))
+  if(action==='lobby' && ['None','Lobby'].includes(phase) && [480,400,420,440,4310,2400,450,1700,1750].includes(a))
     return post(lobby,{queueId:a})
   if(phase==='Lobby') {
+    if(['kick','promote'].includes(action) && typeof a==='string'){
+      const target=memberAction(await get(lobby),a)
+      if(target)return post(target+'/'+action)
+    }
     if(action==='leave')return api('DELETE',lobby)
     if(action==='practice' && (await get(lobby)).gameConfig?.gameMode==='PRACTICETOOL')
       return post('/lol-lobby/v1/lobby/custom/start-champ-select')
@@ -110,17 +167,44 @@ export async function execute(api,{action,a,b}) {
       return post(lobby+'/invitations',[{toSummonerId:a}])
     if(action==='search') return post(lobby+'/matchmaking/search')
   }
+  if(phase==='EndOfGame' && ['playAgain','leaveAfterGame'].includes(action))
+    return post('/lol-lobby/v2/'+(action==='playAgain'?'play-again':'play-again-decline'))
   if(phase==='Matchmaking' && action==='cancel') return api('DELETE',lobby+'/matchmaking/search')
-  if(phase==='ReadyCheck' && ['accept','decline'].includes(action))
+  if(phase==='ReadyCheck' && ['accept','decline'].includes(action)){
+    if(b==='notification'){
+      const check=await get('/lol-matchmaking/v1/ready-check')
+      if(check.state!=='InProgress'||(check.playerResponse && check.playerResponse!=='None'))
+        throw Error('Acción caducada')
+    }
     return post('/lol-matchmaking/v1/ready-check/'+action)
+  }
   if(session) {
+    if(action==='chat' || (action==='chatSend' && typeof a==='string' && a.trim() && a.length<=400)){
+      const path=await draftChat(get,session)
+      if(!path)throw Error('Acción no disponible: no hay chat de selección activo')
+      if(action==='chatSend')return post(path,{body:a.trim(),type:'chat'})
+      const messages=await get(path)
+      const list=Array.isArray(messages)?messages:messages?.messages || []
+      const players=[...(session.myTeam || []),...(session.theirTeam || [])]
+      return {messages:list.filter(m=>m && (!m.type || m.type==='chat') && typeof m.body==='string' && m.body.trim())
+        .sort((a,b)=>String(a.timestamp || '').localeCompare(String(b.timestamp || '')))
+        .slice(-30).map(m=>{
+          const player=players.find(p=>(m.fromSummonerId && p.summonerId===m.fromSummonerId) ||
+            (m.fromPuuid && p.puuid===m.fromPuuid))
+          return {name:m.fromSummonerName || m.fromName || player?.gameName || player?.summonerName ||
+            (player && player.nameVisibilityType!=='HIDDEN' ? 'Jugador '+(player.cellId+1) : 'Jugador'),body:m.body}
+        })}
+    }
     if(locked && action==='skins' && a===local.championId)return {skins:await wardrobe(get,a)}
     if(locked && action==='skin' && b===local.championId && (await wardrobe(get,b)).some(s=>s.id===a && s.available))
       return api('PATCH',draft+'/my-selection',{selectedSkinId:a})
     if(action==='pages') return loadPages(api)
     if(action==='savePage') return savePage(api,a,b)
-    if(intent && action==='hover' && b===-1 && Number.isInteger(a) && a>0)
-      return api('PATCH',draft+'/my-selection',{championPickIntent:a})
+    if(intent && action==='hover' && b===-1 && Number.isInteger(a) && a>0){
+      const pick=session.actions.flat().find(x=>x.actorCellId===session.localPlayerCellId &&
+        x.type==='pick' && !x.completed)
+      if(pick) return api('PATCH',draft+'/actions/'+pick.id,{championId:a,completed:false})
+    }
     if(!intent && ['ban','pick','hover'].includes(action) && current && current.id===b &&
       (action===current.type || (action==='hover' && ['pick','ban'].includes(current.type))) && Number.isInteger(a) && a>0)
       return api('PATCH',draft+'/actions/'+current.id,{championId:a,completed:action!=='hover'})

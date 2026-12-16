@@ -27,7 +27,7 @@ final class Demo {
                 if("accept".equals(b)){phase="Lobby";queue=450;}
                 invites.remove(0);break;
             case "catalog":return catalog;
-            case "friends":return new JSONObject("{friends:[{name:'Luna#EUW',id:'1'},{name:'Draco#MID',id:'2'}]}");
+            case "friends":return new JSONObject("{friends:[{name:'Luna#EUW',id:'1',online:true,folder:'General'},{name:'Draco#MID',id:'2',folder:'General'}]}");
             case "pages":return new JSONObject().put("pages",pages);
             case "runes":pageId=(Integer)a;break;
             case "savePage":
@@ -50,7 +50,7 @@ final class Demo {
             case "state":
                 if(phase.equals("Matchmaking") && System.nanoTime()/1000000L-started>3500)phase="ReadyCheck";
                 JSONObject state=new JSONObject().put("phase",phase).put("turn",turn).put("actionId",turn.equals("ban")?1:2);
-                state.put("invites",invites).put("queue",queue).put("members",new JSONArray("[{name:'Tú',leader:true,first:'"+first+"',second:'"+second+"',icon:29},{name:'Luna#EUW',first:'JUNGLE',second:'TOP',icon:7}]"));
+                state.put("invites",invites).put("queue",queue).put("first",first).put("second",second).put("members",new JSONArray("[{name:'Tú',leader:true,first:'"+first+"',second:'"+second+"',icon:29},{name:'Luna#EUW',first:'JUNGLE',second:'TOP',icon:7}]"));
                 state.put("enemy",new JSONArray("[{cellId:5,championId:103},{cellId:6,championId:22},{cellId:7,championId:0},{cellId:8,championId:0},{cellId:9,championId:0}]"));
                 if(ban>0)state.put("bans",new JSONArray().put(ban));
                 state.put("locked",champion).put("skin",skin).put("page",pages.getJSONObject(pageId-1))

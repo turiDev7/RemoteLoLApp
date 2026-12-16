@@ -15,6 +15,14 @@ public class MainActivity extends Activity {
     private final java.util.ArrayDeque<Runnable> waiting=new java.util.ArrayDeque<>();
     private TextView status, info;
     private Bridge bridge;
+    private boolean reconnectAttempted;
+    private final Runnable retryConnection=new Runnable(){
+        public void run(){
+            if(!visible || bridge!=null || demo!=null || new PairStore(MainActivity.this).load()==null)return;
+            reconnectSaved();
+            timer.postDelayed(this,15000);
+        }
+    };
     private Demo demo;
     private JSONObject catalog;
     private JSONObject latest,artwork;
@@ -22,12 +30,19 @@ public class MainActivity extends Activity {
     private String previous = "";
     private int generation,mode=1;
     private long queueStart;
-    private AlertDialog ready;
+    private AlertDialog ready, chatDialog;
+    private TextView chatHistory;
+    private EditText chatInput;
+    private ScrollView chatScroll;
+    private String chatPrevious="";
+    private boolean chatLoading;
+    private final Runnable chatPoll=()->refreshChat();
+    private UpdateUi updates;
     private String currentPhase="";
-    private final int[] queues={480,400,420,440,4310,2400,450,1750,-1};
-    private final String[] modes={"Swiftplay","Draft Pick","Ranked Solo/Duo","Ranked Flex","Classic 5v5","ARAM: Mayhem","ARAM","Arena 3x6","Practice Tool"};
+    private final int[] queues={480,400,420,440,4310,2400,450,1700,-1,1750};
+    private final String[] modes={"Swiftplay","Draft Pick","Ranked Solo/Duo","Ranked Flex","Classic 5v5","ARAM: Mayhem","ARAM","Arena clásica","Practice Tool","Arena 3x6"};
     private final String[] categories={"Summoner’s Rift · 5v5","Classic Rift","ARAM","Arena","Entrenamiento"};
-    private final int[] group={0,0,0,0,1,2,2,3,4};
+    private final int[] group={0,0,0,0,1,2,2,3,4,3};
     private final String[] roles={"TOP","JUNGLE","MIDDLE","BOTTOM","UTILITY","FILL"};
     private final String[] positions={"Superior","Jungla","Central","Inferior","Apoyo","Relleno"};
     private final Runnable poll = () -> request("state", null, null);
@@ -61,6 +76,12 @@ public class MainActivity extends Activity {
         status.setTypeface(android.graphics.Typeface.SERIF,1);
         info = label("", 15, 0xffffce89);
         pairing();
+        updates=new UpdateUi(this);
+        updates.start(getIntent());
+    }
+    protected void onNewIntent(android.content.Intent intent){
+        super.onNewIntent(intent);
+        if(updates!=null && Updates.UPDATE.equals(intent.getAction()))updates.start(intent);
     }
 
     private String skinData()throws java.io.IOException{
@@ -112,20 +133,18 @@ public class MainActivity extends Activity {
         add(b);
         return b;
     }
-    private Spinner options(String... names) {
-        Spinner s = new Spinner(this);
-        s.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));
-        s.setMinimumHeight(dp(48));
-        add(s);
-        return s;
-    }
     private void clear() { dock.removeAllViews();panel.removeViews(3,panel.getChildCount()-3); }
     private void pairing() {
+        if(bridge!=null)new PairStore(this).clear();
         generation++;
         panel.getChildAt(0).setVisibility(View.VISIBLE);status.setTextSize(34);
         currentPhase=""; queueStart=0; dismissReady();
         timer.removeCallbacks(poll);
         Bridge closing=bridge;
+        if(closing!=null){
+            QueueAlerts.connection=null;
+            stopService(new android.content.Intent(this,QueueAlerts.class));
+        }
         if(closing!=null)worker.execute(()->{
             try{closing.send("disconnect",null,null);}catch(Exception ignored){}
         });
@@ -156,6 +175,7 @@ public class MainActivity extends Activity {
             code.setText("");
             connect(pin);
         });
+        if(new PairStore(this).load()!=null)button("Reconectar PC guardado",()->reconnectSaved());
         button("Probar sin PC",()->{
             if(busy)return;
             try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("demo.json"),"UTF-8"))){
@@ -164,11 +184,14 @@ public class MainActivity extends Activity {
                 poll.run();
             }catch(Exception e){info.setText("No se pudo cargar la demo.");}
         });
+        button("Buscar actualizaciones",()->{if(updates!=null)updates.check(true);});
     }
     private void scan(){startActivityForResult(new android.content.Intent(this,Scanner.class),8);}
     public void onRequestPermissionsResult(int n,String[] p,int[] grants){
         super.onRequestPermissionsResult(n,p,grants);
         if(n==7 && grants.length>0 && grants[0]==0) scan();
+        else if(n==9){if(grants.length>0 && grants[0]==0)startAlerts();}
+        else if(n==12){if(updates!=null)updates.permissionResult();}
         else info.setText("Puedes usar el PIN sin dar acceso a la cámara.");
     }
     protected void onActivityResult(int n,int result,android.content.Intent data){
@@ -190,17 +213,60 @@ public class MainActivity extends Activity {
                 busy=false;
                 if(result==null){info.setText("Comprueba la red y los códigos. Si el PIN falla, prueba el QR.");return;}
                 bridge=result;
+                new PairStore(this).save(result.savedCode());
+                connected(result);
+            });
+        });
+    }
+    private void reconnectSaved(){
+        String code=new PairStore(this).load();
+        if(code==null || busy || bridge!=null || demo!=null)return;
+        busy=true;
+        int session=generation;
+        worker.execute(()->{
+            Bridge candidate;
+            try{candidate=Bridge.reconnect(code);}catch(Exception e){candidate=null;}
+            Bridge result=candidate;
+            runOnUiThread(()->{
+                if(session!=generation)return;
+                busy=false;
+                if(result!=null){
+                    new PairStore(this).save(result.savedCode());
+                    connected(result);
+                }
+            });
+        });
+    }
+    private void connected(Bridge result){
+                timer.removeCallbacks(retryConnection);
+                bridge=result;
+                QueueAlerts.connection=result;
+                if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},9);
+                else startAlerts();
                 clear();
                 status.setText("PC conectado");
                 info.setText("");
                 button("Desconectar",this::pairing);
                 poll.run();
-            });
-        });
     }
-    public void onResume() { super.onResume(); visible=true; poll.run(); }
-    public void onPause() { visible=false; timer.removeCallbacks(poll); super.onPause(); }
-    public void onDestroy() { generation++; worker.shutdownNow(); super.onDestroy(); }
+    private void startAlerts(){
+        startForegroundService(new android.content.Intent(this,QueueAlerts.class));
+    }
+    public void onResume() {
+        super.onResume();visible=true;QueueAlerts.inApp=true;
+        if(updates!=null)updates.resume();
+        if(bridge==null && demo==null && QueueAlerts.connection!=null)bridge=QueueAlerts.connection;
+        if(!reconnectAttempted && bridge==null && demo==null){
+            reconnectAttempted=true;
+        }
+        timer.removeCallbacks(retryConnection);
+        if(bridge==null && demo==null)timer.post(retryConnection);
+        poll.run();
+        if(chatDialog!=null && chatDialog.isShowing())timer.post(chatPoll);
+    }
+    public void onPause() { visible=false; QueueAlerts.inApp=false; if(updates!=null)updates.pause(); timer.removeCallbacks(poll);timer.removeCallbacks(chatPoll);timer.removeCallbacks(retryConnection); super.onPause(); }
+    public void onDestroy() { timer.removeCallbacks(chatPoll); if(chatDialog!=null)chatDialog.dismiss(); generation++; if(updates!=null)updates.close(); worker.shutdownNow(); super.onDestroy(); }
 
     private void request(String action, Object a, Object b) {
         if (bridge == null && demo == null) return;
@@ -214,7 +280,7 @@ public class MainActivity extends Activity {
         Bridge client = bridge;
         Demo preview=demo;
         boolean read = action.equals("state");
-        boolean query=action.equals("skins") || action.equals("catalog") || action.equals("pages") || action.equals("friends");
+        boolean query=action.equals("skins") || action.equals("catalog") || action.equals("pages") || action.equals("friends") || action.equals("chat");
         if (!read) info.setText(query?"Cargando…":"Enviando…");
         worker.execute(() -> {
             JSONObject result;
@@ -225,6 +291,22 @@ public class MainActivity extends Activity {
                 if (session != generation) return;
                 busy = false;
                 if (data == null || data.has("error")) {
+                    if((action.equals("accept")||action.equals("decline")) && ready!=null){
+                        dismissReady();showReady();
+                    }
+                    if(action.equals("chatSend") && chatDialog!=null){
+                        if(chatInput.getText().length()==0)chatInput.setText(String.valueOf(a));
+                        Toast.makeText(this,"No se pudo enviar el mensaje. Inténtalo de nuevo.",Toast.LENGTH_LONG).show();
+                    }
+                    if(read && client!=null && (data==null || data.optString("error").contains("Código incorrecto"))){
+                        QueueAlerts.connection=null;
+                        stopService(new android.content.Intent(this,QueueAlerts.class));
+                        bridge=null;
+                        pairing();
+                        timer.removeCallbacks(retryConnection);
+                        if(visible)timer.postDelayed(retryConnection,15000);
+                        return;
+                    }
                     info.setText(data == null ? "Sin respuesta. Comprueba el PC y la red." : data.optString("error"));
                     if(!read)Toast.makeText(this,info.getText(),Toast.LENGTH_LONG).show();
                     if (read) {
@@ -248,6 +330,7 @@ public class MainActivity extends Activity {
                         else Picker.skins(this,list,artwork.optJSONArray(String.valueOf(a)),item->request("skin",item.optInt("id"),a));
                     } else pages(data.optJSONArray("pages"),Boolean.TRUE.equals(a));
                 } else if (read) {
+                    if(!data.optString("phase").equals("ChampSelect") && chatDialog!=null)chatDialog.dismiss();
                     if (!previous.equals(data.toString())) {
                         previous = data.toString();
                         info.setText("");
@@ -259,8 +342,19 @@ public class MainActivity extends Activity {
                         }
                     }
                 } else if(action.equals("accept")||action.equals("decline")){
-                    dismissReady();
+                    if(ready!=null){
+                        LinearLayout waitingBox=new LinearLayout(this);
+                        waitingBox.setPadding(dp(20),dp(28),dp(20),dp(28));
+                        TextView waitingText=Rift.text(this,action.equals("accept")?"Esperando al resto de jugadores…":"Esperando a que termine la confirmación…",18,Rift.IVORY);
+                        waitingText.setGravity(Gravity.CENTER);
+                        waitingBox.addView(waitingText);
+                        ready.dismiss();
+                        ready=new AlertDialog.Builder(this).setView(waitingBox).setCancelable(false).show();
+                        Rift.skin(ready);
+                    }
                     info.setText(action.equals("accept")?"Esperando al resto de jugadores…":"Partida rechazada");
+                } else if(action.equals("chatSend")){
+                    timer.removeCallbacks(chatPoll);timer.post(chatPoll);
                 } else if(action.equals("lobby")){
                     previous="";
                     info.setText("Sala creada");
@@ -294,9 +388,14 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(52));
             lp.topMargin=dp(10);
             box.addView(b,lp);
-            b.setOnClickListener(v->request(action,null,null));
+            b.setOnClickListener(v->{
+                if(busy)return;
+                for(int i=0;i<box.getChildCount();i++)if(box.getChildAt(i) instanceof Button)box.getChildAt(i).setEnabled(false);
+                request(action,null,null);
+            });
         }
         ready=new AlertDialog.Builder(this).setView(box).setCancelable(false).show();
+        MatchSound.play(this);
         Rift.skin(ready);
     }
     private void spacer(){
@@ -339,7 +438,7 @@ public class MainActivity extends Activity {
                 for(int k=0;k<group.length;k++)if(group[k]==category){mode=k;break;}
                 modes(back);
             });
-            GridLayout.LayoutParams lp=new GridLayout.LayoutParams(GridLayout.spec(i/2),GridLayout.spec(i%2,i==4?2:1,1f));
+            GridLayout.LayoutParams lp=new GridLayout.LayoutParams(GridLayout.spec(i/2,GridLayout.FILL),GridLayout.spec(i%2,i==4?2:1,1f));
             lp.width=0;lp.height=dp(i==4?48:78);lp.setMargins(dp(3),dp(3),dp(3),dp(3));
             grid.addView(tile,lp);
         }
@@ -358,8 +457,12 @@ public class MainActivity extends Activity {
         button("Confirmar",()->request("lobby",queues[mode],null));
         if(back)button("Volver a la sala",()->render(latest));
         else button(demo==null?"Desconectar":"Salir de la demo",this::pairing);
+        if(!back)button(MatchSound.enabled(this)?"Sonido de partida: activado":"Sonido de partida: silenciado",()->{
+            MatchSound.setEnabled(this,!MatchSound.enabled(this));
+            modes(false);
+        });
     }
-    private void member(JSONObject p){
+    private void member(JSONObject p,boolean showRoles){
         LinearLayout row=new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setBackgroundColor(0xcc072131);
@@ -375,27 +478,160 @@ public class MainActivity extends Activity {
         row.addView(avatar,dp(46),dp(46));
         LinearLayout names=new LinearLayout(this);names.setOrientation(LinearLayout.VERTICAL);
         names.setPadding(dp(12),0,0,0);
-        names.addView(Rift.text(this,(p.optBoolean("leader")?"♛  ":"")+p.optString("name"),17,Rift.IVORY));
+        TextView name=Rift.text(this,(p.optBoolean("leader")?"♛  ":"")+p.optString("name"),17,Rift.IVORY);
+        name.setSingleLine(true);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        names.addView(name);
+        row.addView(names,new LinearLayout.LayoutParams(0,-2,1));
+        String target=p.optString("manage");
+        if(!target.isEmpty()){
+            TextView actions=Rift.text(this,"⋮",22,Rift.GOLD);
+            actions.setGravity(Gravity.CENTER);
+            actions.setContentDescription("Gestionar a "+p.optString("name"));
+            actions.setOnClickListener(v->manageMember(p.optString("name"),target));
+            row.addView(actions,dp(48),dp(48));
+        }
+        if(!showRoles){add(row);return;}
         names.addView(Rift.text(this,position(p.optString("first"))+"  ·  "+position(p.optString("second")),13,Rift.GOLD));
-        row.addView(names);add(row);
+        LinearLayout preferences=new LinearLayout(this);
+        preferences.setGravity(Gravity.CENTER_VERTICAL);
+        preferences.setPadding(dp(4),0,0,0);
+        for(String key:new String[]{"first","second"}){
+            int role=roleIndex(p.optString(key));
+            RoleIcon icon=new RoleIcon(this,role,false);
+            icon.setContentDescription(position(p.optString(key)));
+            preferences.addView(icon,dp(28),dp(28));
+        }
+        row.addView(preferences);add(row);
     }
-    private void positions(){
-        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(20),dp(16),dp(20),dp(16));
-        Spinner first=options(positions),second=options(positions);
-        panel.removeView(first);panel.removeView(second);
-        second.setSelection(1);
-        box.addView(Rift.text(this,"Principal",15,Rift.GOLD));box.addView(first);
-        box.addView(Rift.text(this,"Secundaria",15,Rift.GOLD));box.addView(second);
-        AlertDialog d=new AlertDialog.Builder(this).setTitle("Posiciones").setView(box)
-            .setNegativeButton("Volver",null).setPositiveButton("Confirmar",null).show();
-        Rift.skin(d);
-        d.getButton(-1).setOnClickListener(v->{
-            if(first.getSelectedItemPosition()==second.getSelectedItemPosition()){
-                Toast.makeText(this,"Elige dos posiciones distintas",Toast.LENGTH_SHORT).show();return;
-            }
-            d.dismiss();request("roles",roles[first.getSelectedItemPosition()],roles[second.getSelectedItemPosition()]);
+    private void manageMember(String name,String target){
+        String[] labels={"Expulsar","Dar liderazgo"};
+        Rift.skin(new AlertDialog.Builder(this).setTitle(name).setItems(labels,(d,i)->
+            Rift.skin(new AlertDialog.Builder(this).setTitle(labels[i])
+                .setMessage(i==0?"¿Expulsar a "+name+" de la sala?":"¿Dar el liderazgo a "+name+"?")
+                .setNegativeButton("Cancelar",null)
+                .setPositiveButton("Confirmar",(confirm,w)->request(i==0?"kick":"promote",target,null)).show())
+        ).show());
+    }
+    private void refreshChat(){
+        AlertDialog dialog=chatDialog;
+        if(!visible || dialog==null || !dialog.isShowing() || bridge==null)return;
+        if(busy || chatLoading){
+            timer.postDelayed(chatPoll,500);
+            return;
+        }
+        chatLoading=true;
+        Bridge client=bridge;
+        worker.execute(()->{
+            JSONArray messages=null;
+            try{
+                JSONObject result=client.send("chat",null,null);
+                if(result!=null)messages=result.optJSONArray("messages");
+            }catch(Exception ignored){}
+            JSONArray result=messages;
+            runOnUiThread(()->{
+                chatLoading=false;
+                if(chatDialog!=dialog || !dialog.isShowing())return;
+                if(result!=null){
+                    String value=result.toString();
+                    if(!value.equals(chatPrevious)){
+                        boolean bottom=chatScroll.getScrollY()+chatScroll.getHeight()>=chatHistory.getHeight()-dp(32);
+                        chatPrevious=value;
+                        StringBuilder lines=new StringBuilder();
+                        for(int i=0;i<result.length();i++){
+                            JSONObject message=result.optJSONObject(i);
+                            if(message!=null)lines.append(message.optString("name")).append(": ").append(message.optString("body")).append("\n");
+                        }
+                        chatHistory.setText(lines.length()==0?"Todavía no hay mensajes.":lines.toString());
+                        if(bottom || result.length()==0)chatScroll.post(()->{if(chatDialog==dialog)chatScroll.fullScroll(View.FOCUS_DOWN);});
+                    }
+                }else if(chatPrevious.isEmpty())chatHistory.setText("Esperando al chat de League…");
+                timer.removeCallbacks(chatPoll);
+                if(visible)timer.postDelayed(chatPoll,1500);
+            });
         });
+    }
+    private void showChat(){
+        if(chatDialog!=null && chatDialog.isShowing())return;
+        LinearLayout box=new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16),dp(8),dp(16),0);
+        chatScroll=new ScrollView(this);
+        chatHistory=Rift.text(this,"Cargando…",14,Rift.IVORY);
+        chatPrevious="";
+        chatScroll.addView(chatHistory);
+        box.addView(chatScroll,-1,dp(220));
+        EditText input=new EditText(this);
+        chatInput=input;
+        input.setHint("Escribe un mensaje");
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(400)});
+        box.addView(input);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Chat de selección").setView(box)
+            .setNegativeButton("Cerrar",null)
+            .setPositiveButton("Enviar",null).show();
+        chatDialog=dialog;
+        dialog.setOnDismissListener(d->{
+            if(chatDialog==dialog){chatDialog=null;timer.removeCallbacks(chatPoll);}
+        });
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String message=input.getText().toString().trim();
+            if(message.isEmpty())return;
+            input.setText("");request("chatSend",message,null);
+        });
+        Rift.skin(dialog);
+        timer.post(chatPoll);
+    }
+    private int roleIndex(String role){
+        for(int i=0;i<roles.length;i++)if(roles[i].equals(role))return i;
+        return -1;
+    }
+    private void lobbyPositions(JSONObject state){
+        int first=roleIndex(state.optString("first")),second=roleIndex(state.optString("second"));
+        LinearLayout row=new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(Rift.text(this,"Tus posiciones",15,Rift.GOLD),
+            new LinearLayout.LayoutParams(0,-2,1));
+        for(int slot=0;slot<2;slot++){
+            final int selectedSlot=slot,role=slot==0?first:second;
+            RoleIcon icon=new RoleIcon(this,role,true);
+            icon.setBackground(Rift.frame(0xdd09202d,0xff397680,dp(1)));
+            icon.setContentDescription((slot==0?"Principal":"Secundaria")+": "+(role<0?"Sin elegir":positions[role]));
+            icon.setOnClickListener(v->positions(state,selectedSlot));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(48),dp(48));
+            lp.leftMargin=dp(6);row.addView(icon,lp);
+        }
+        add(row);
+    }
+    private void positions(JSONObject state,int slot){
+        int first=roleIndex(state.optString("first")),second=roleIndex(state.optString("second"));
+        LinearLayout box=new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(12),dp(14),dp(12),dp(16));
+        TextView title=Rift.text(this,slot==0?"Posición principal":"Posición secundaria",17,Rift.GOLD);
+        title.setGravity(Gravity.CENTER);box.addView(title,-1,-2);
+        LinearLayout row=new LinearLayout(this);
+        box.addView(row,-1,-2);
+        AlertDialog dialog=new AlertDialog.Builder(this).setView(box).create();
+        for(int i=0;i<roles.length;i++){
+            final int choice=i;
+            LinearLayout item=new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);item.setGravity(Gravity.CENTER);
+            item.addView(new RoleIcon(this,i,i==first||i==second),-1,dp(48));
+            TextView label=Rift.text(this,positions[i],11,Rift.IVORY);
+            label.setGravity(Gravity.CENTER);item.addView(label,-1,-2);
+            item.setOnClickListener(v->{
+                int a=first,b=second;
+                if(slot==0){if(choice==b)b=a;a=choice;}
+                else {if(choice==a)a=b;b=choice;}
+                if(a<0)a=choice==5?0:5;
+                if(b<0||b==a)b=a==5?0:5;
+                dialog.dismiss();
+                request("roles",roles[a],roles[b]);
+            });
+            row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
+        }
+        dialog.show();Rift.skin(dialog);
+        dialog.getWindow().setLayout(-1,-2);
+        dialog.getWindow().setGravity(Gravity.BOTTOM);
     }
     private void render(JSONObject state) {
         clear();
@@ -414,11 +650,11 @@ public class MainActivity extends Activity {
                 queueStart=0;
                 for(int i=0;i<queues.length;i++)if(queues[i]==state.optInt("queue"))mode=i;
                 section(categories[group[mode]]+"   /   "+modes[mode]);
+                if(group[mode]==0)lobbyPositions(state);
                 invitations(state);
                 JSONArray members=state.optJSONArray("members");
-                for(int i=0;members!=null && i<members.length();i++)member(members.optJSONObject(i));
+                for(int i=0;members!=null && i<members.length();i++)member(members.optJSONObject(i),state.optInt("queue")!=-1);
                 button("＋   Invitar a la sala",()->request("friends",null,null));
-                if(group[mode]==0)button("Elegir posiciones",this::positions);
                 button("Cambiar modo",()->modes(true));
                 button("Salir de la sala",()->Rift.skin(new AlertDialog.Builder(this).setTitle("¿Salir de la sala?")
                     .setPositiveButton("Salir",(d,i)->request("leave",null,null)).setNegativeButton("Volver",null).show()));
@@ -437,7 +673,15 @@ public class MainActivity extends Activity {
                 if(phase.equals("ReadyCheck"))showReady();
                 else button("Cancelar búsqueda",()->request("cancel",null,null));
                 break;
-            case "ChampSelect":status.setText("Selección");draft(state);break;
+            case "EndOfGame":
+                status.setText("Partida terminada");
+                button("Play again · Volver a la sala",()->request("playAgain",null,null));
+                button("Salir",()->request("leaveAfterGame",null,null));
+                break;
+            case "ChampSelect":
+                status.setText("Selección");
+                if(demo==null)button("Chat de selección",this::showChat);
+                draft(state);break;
             default:section("Esperando al cliente de League…");
         }
         button(demo==null?"Desconectar":"Salir de la demo",this::pairing).setTextSize(12);
@@ -478,17 +722,35 @@ public class MainActivity extends Activity {
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                     new int[]{ally?0xff10425a:0xff512837,0xee020c15}));
-                row.addView(Rift.image(this,"champion",cid%60000),dp(50),dp(50));
+                ImageView portrait=Rift.image(this,"champion",cid%60000);
+                row.addView(portrait,dp(50),dp(50));
                 if(ally && p.optInt("spell1Id")>0){
                     LinearLayout stack=new LinearLayout(this);stack.setOrientation(LinearLayout.VERTICAL);
                     for(String key:new String[]{"spell1Id","spell2Id"})stack.addView(Rift.image(this,"summoner",p.optInt(key)),dp(27),dp(27));
                     row.addView(stack);
                 }
-                String title=cid>0?Picker.name(champs,cid):"Invocador "+(i+1);
+                String title=ally?p.optString("name"):"";
+                if(title.isEmpty()){
+                    String assigned=p.optString("assignedPosition");
+                    title=ally && !assigned.isEmpty() && queues[mode]!=-1?position(assigned.toUpperCase(java.util.Locale.ROOT)):
+                        (ally?"Sin asignar":(cid>0?Picker.name(champs,cid):"Invocador "+(i+1)));
+                }
                 TextView text=Rift.text(this,title,17,Rift.IVORY);
                 text.setPadding(dp(12),0,0,0);
                 row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
-                if(ally)row.addView(Rift.text(this,position(p.optString("assignedPosition"))+"   ",13,Rift.GOLD));
+                if(ally && queues[mode]!=-1 && !p.optString("name").isEmpty())
+                    row.addView(Rift.text(this,position(p.optString("assignedPosition").toUpperCase(java.util.Locale.ROOT))+"   ",13,Rift.GOLD));
+                int cell=p.optInt("cellId");
+                if(ally && cell!=state.optInt("localCell",-1) && queues[mode]!=-1){
+                    TextView arrow=Rift.text(this,"↔",20,Rift.BLUE);
+                    arrow.setGravity(Gravity.CENTER);
+                    row.addView(arrow,dp(36),dp(50));
+                    final String playerTitle=title;
+                    View.OnClickListener open=v->swapMenu(state,cell,playerTitle);
+                    portrait.setOnClickListener(open);
+                    arrow.setOnClickListener(open);
+                    portrait.setContentDescription("Intercambios con "+title);
+                }
                 FrameLayout banner=new FrameLayout(this);
                 ImageView art=new ImageView(this);art.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 banner.addView(art,-1,dp(60));
@@ -504,8 +766,31 @@ public class MainActivity extends Activity {
                 banner.addView(row,-1,dp(60));add(banner);
             }
         }
-        swaps(state,"positionSwaps","position","Intercambiar posición");
-        swaps(state,"pickOrderSwaps","order","Intercambiar orden");
+    }
+    private void swapMenu(JSONObject state,int cell,String name){
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
+        for(String key:new String[]{"positionSwaps","pickOrderSwaps"}){
+            JSONArray list=state.optJSONArray(key);
+            for(int i=0;list!=null && i<list.length();i++){
+                JSONObject swap=list.optJSONObject(i);
+                if(swap.optInt("cellId",-1)!=cell)continue;
+                String action=key.equals("positionSwaps")?"position":"order";
+                String label=action.equals("position")?"Cambiar de rol":"Cambiar pick order";
+                String status=swap.optString("state").toUpperCase(java.util.Locale.ROOT);
+                int id=swap.optInt("id");
+                if(status.contains("RECEIV") || status.contains("PENDING_RECEIVED")){
+                    labels.add(label+" · Aceptar");actions.add(()->request(action,id,"accept"));
+                    labels.add(label+" · Rechazar");actions.add(()->request(action,id,"decline"));
+                }else if(!status.contains("SENT") && !status.contains("ACCEPT") && !status.contains("DECLIN")){
+                    labels.add(label);actions.add(()->request(action,id,"request"));
+                }
+            }
+        }
+        if(labels.isEmpty()){notice("No hay intercambios disponibles con este jugador.");return;}
+        Rift.skin(new AlertDialog.Builder(this).setTitle(name)
+            .setItems(labels.toArray(new String[0]),(d,i)->actions.get(i).run())
+            .setNegativeButton("Cancelar",null).show());
     }
     private TextView control(String name,int color,Runnable onClick){
         TextView t=Rift.text(this,name,15,color);

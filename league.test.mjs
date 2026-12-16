@@ -29,6 +29,14 @@ test('only expose display fields for lobby members',async()=>{
   assert.equal(state.members[0].first,'TOP')
   assert.ok(!('puuid' in state.members[0]))
 })
+test('expose the local position preferences for lobby controls',async()=>{
+  const state=await execute(async(_,path)=>path.endsWith('phase')?'Lobby':{
+    gameConfig:{queueId:420},localMember:{firstPositionPreference:'MIDDLE',secondPositionPreference:'TOP'},
+    members:[{firstPositionPreference:'JUNGLE'}]
+  },{action:'state'})
+  assert.equal(state.first,'MIDDLE')
+  assert.equal(state.second,'TOP')
+})
 function draftTurn(type){
   return async(method,path,body)=>{
     if(method!=='GET')return {path,body}
@@ -38,6 +46,47 @@ function draftTurn(type){
       actions:[[{actorCellId:1,id:70,type,isInProgress:true,championId:22}]]}
   }
 }
+test('resolve lobby names and restrict management to the local leader',async()=>{
+  const localMember={puuid:'local',isLeader:true,gameName:'Local'}
+  const room={localMember,members:[localMember,{puuid:'guest'}]}
+  const api=async(method,path)=>{
+    if(method==='POST')return path
+    if(path.endsWith('phase'))return 'Lobby'
+    if(path.endsWith('/puuid/guest'))return {gameName:'Luna'}
+    return room
+  }
+  const {members}=await execute(api,{action:'state'})
+  assert.equal(members[1].name,'Luna')
+  assert.equal(await execute(api,{action:'promote',a:members[1].manage}),'/lol-lobby/v3/lobby/members/guest/promote')
+  await assert.rejects(execute(api,{action:'kick',a:'local'}))
+  localMember.isLeader=false
+  await assert.rejects(execute(api,{action:'kick',a:'guest'}))
+})
+test('send chat only to the active champion select conversation',async()=>{
+  const api=async(method,path,body)=>{
+    if(method==='POST')return {path,body}
+    if(path.endsWith('phase'))return 'ChampSelect'
+    if(path.endsWith('/session'))return {actions:[],chatDetails:{multiUserChatId:'active'}}
+    return [{type:'championSelect',id:'old'},{type:'championSelect',id:'active@chat'}]
+  }
+  assert.deepEqual(await execute(api,{action:'chatSend',a:' Hola '}),{
+    path:'/lol-chat/v1/conversations/active%40chat/messages',body:{type:'chat',body:'Hola'}
+  })
+})
+test('read team messages from the active conversation in chronological order',async()=>{
+  const api=async(method,path)=>{
+    if(path.endsWith('phase'))return 'ChampSelect'
+    if(path.endsWith('/session'))return {actions:[],chatDetails:{multiUserChatId:'active@chat'},
+      myTeam:[{cellId:1,summonerId:42,gameName:'Aliado'}]}
+    if(path.endsWith('/conversations'))return [{type:'championSelect',id:'active'}]
+    assert.equal(path,'/lol-chat/v1/conversations/active/messages')
+    return {messages:[{type:'chat',body:'Segundo',fromSummonerId:42,timestamp:'2026-02'},
+      {type:'chat',body:'Primero',fromName:'Yo',timestamp:'2026-01'},
+      {type:'system',body:'Aviso'}]}
+  }
+  assert.deepEqual(await execute(api,{action:'chat'}),{messages:[
+    {name:'Yo',body:'Primero'},{name:'Aliado',body:'Segundo'}]})
+})
 for(const type of ['pick','ban'])test('preview before confirming '+type,async()=>{
   const api=draftTurn(type)
   const hover={action:'hover',a:22,b:70}
@@ -55,7 +104,7 @@ test('set Exhaust immediately, preserving the other slot or swapping on duplicat
   await assert.rejects(execute(api,{action:'spell',a:2,b:4}))
 })
 test('open supported queues and isolate practice from matchmaking',async()=>{
-  for(const a of [480,400,420,440,4310,2400,450,1750])
+  for(const a of [480,400,420,440,4310,2400,450,1700,1750])
     assert.equal((await execute(fake('None'),{action:'lobby',a})).body.queueId,a)
   const room=await execute(fake('None'),{action:'lobby',a:-1})
   assert.equal(room.body.customGameLobby.configuration.gameMode,'PRACTICETOOL')
@@ -97,11 +146,11 @@ test('planning exposes pick intent and rejects premature bans',async()=>{
     if(method==='PATCH')return {path,body}
     if(path.endsWith('phase'))return 'ChampSelect'
     return {timer:{phase:'PLANNING'},localPlayerCellId:1,myTeam:[{cellId:1,championPickIntent:22}],
-      actions:[[{actorCellId:1,id:70,type:'ban',isInProgress:true}]]}
+      actions:[[{actorCellId:1,id:70,type:'ban',isInProgress:true}],[{actorCellId:1,id:71,type:'pick'}]]}
   }
   const state=await execute(api,{action:'state'})
   assert.equal(state.turn,'intent')
   assert.equal(state.hover,22)
-  assert.deepEqual((await execute(api,{action:'hover',a:103,b:-1})).body,{championPickIntent:103})
+  assert.deepEqual((await execute(api,{action:'hover',a:103,b:-1})).body,{championId:103,completed:false})
   await assert.rejects(execute(api,{action:'ban',a:103,b:70}))
 })

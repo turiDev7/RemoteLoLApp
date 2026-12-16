@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $build = Join-Path $root 'build'
-$dist = Join-Path $build 'DraftLink'
+$dist = Join-Path $build 'Windows'
 New-Item -ItemType Directory -Force $dist | Out-Null
 $version = (& node.exe -p 'process.versions.node')
 if ($version -notmatch '^24\.\d+\.\d+$') { throw 'Se necesita Node.js 24 para empaquetar el programa.' }
@@ -15,6 +15,6 @@ Copy-Item "$build\qr\lib\net40\QRCoder.dll" $dist -Force
 foreach ($file in 'bridge.mjs','league.mjs','loadout.mjs','pairing.mjs') {
     Copy-Item (Join-Path $root $file) $dist -Force
 }
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /codepage:65001 /optimize+ "/out:$dist\DraftLink.exe" "/r:$dist\QRCoder.dll" /r:System.Web.Extensions.dll "$PSScriptRoot\Tray.cs"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /codepage:65001 /optimize+ "/out:$dist\DraftLink.exe" "/r:$dist\QRCoder.dll" /r:System.Security.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "$PSScriptRoot\Tray.cs" "$PSScriptRoot\Updates.cs"
 if ($LASTEXITCODE) { throw 'Windows build failed' }
 Compress-Archive -Path $dist -DestinationPath "$build\DraftLink-Windows.zip" -Force

@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {execute} from './league.mjs'
-import {validBuild,savePage} from './loadout.mjs'
+import {validBuild,savePage,friends} from './loadout.mjs'
 import {pairing} from './pairing.mjs'
 
 const styles=[1,2].map(id=>({id,slots:[[10],[11],[12],[13],[14],[15],[16]].map(perks=>({perks}))}))
@@ -37,6 +37,15 @@ test('invite the selected friend using their summoner ID',async()=>{
   assert.equal(friends[0].name,'Mago#EUW')
   assert.deepEqual(await execute(api,{action:'invite',a:friends[0].id}),[{toSummonerId:77}])
   await assert.rejects(execute(api,{action:'invite',a:'78'}))
+})
+test('show General for default folders and preserve custom folders',async()=>{
+  const api=async(_,path)=>path.endsWith('friend-groups')
+    ? [{id:'0',name:'**Default'},{id:'1',name:'Equipo'}]
+    : [{summonerId:1,gameName:'Uno',groupId:'0'},{summonerId:2,gameName:'Dos',groupId:'1'},
+       {summonerId:3,gameName:'Tres'}]
+  const result=await friends(api)
+  assert.deepEqual(Object.fromEntries(result.friends.map(f=>[f.name,f.folder])),
+    {Uno:'General',Dos:'Equipo',Tres:'General'})
 })
 test('bound pairing attempts and consume each challenge once',()=>{
   const start=pairing('12345678','test')

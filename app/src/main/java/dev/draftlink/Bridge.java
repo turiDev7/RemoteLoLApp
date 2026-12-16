@@ -10,16 +10,18 @@ import org.json.JSONObject;
 final class Bridge {
     private final URL endpoint;
     private String token;
+    private final String fingerprint;
     private final SSLSocketFactory sockets;
 
     Bridge(String code) throws Exception {
         String[] parts = code.trim().split("\\s+");
         if (parts.length != 3 || !parts[0].matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")
                 || !InetAddress.getByName(parts[0]).isSiteLocalAddress()
-                || !parts[1].matches("[A-F0-9]{64}") || !parts[2].matches("[a-f0-9]{48}"))
+                || !parts[1].matches("[A-F0-9]{64}") || !parts[2].matches("[a-f0-9]{48}|[a-f0-9]{64}"))
             throw new IllegalArgumentException();
         endpoint = new URL("https://" + parts[0] + ":8787/");
         token = parts[2];
+        fingerprint=parts[1];
         final String pin = parts[1];
         SSLContext tls = SSLContext.getInstance("TLS");
         tls.init(null, new TrustManager[]{new X509TrustManager() {
@@ -38,6 +40,30 @@ final class Bridge {
             }
         }}, null);
         sockets = tls.getSocketFactory();
+    }
+
+    String savedCode(){return endpoint.getHost()+" "+fingerprint+" "+token;}
+
+    static Bridge reconnect(String code)throws Exception{
+        String[] parts=code.split(" ");
+        try(DatagramSocket socket=new DatagramSocket()){
+            socket.setBroadcast(true);socket.setSoTimeout(700);
+            byte[] hello="DRAFTLINK/3".getBytes("UTF-8");
+            for(int i=0;i<3;i++){
+                socket.send(new DatagramPacket(hello,hello.length,InetAddress.getByName("255.255.255.255"),8788));
+                try {
+                    DatagramPacket packet=new DatagramPacket(new byte[180],180);socket.receive(packet);
+                    String[] reply=new String(packet.getData(),0,packet.getLength(),"UTF-8").split(" ");
+                    if(reply.length==3 && reply[0].equals("DL3") && reply[2].equals(parts[1])){
+                        Bridge candidate=new Bridge(reply[1]+" "+parts[1]+" "+parts[2]);
+                        if(candidate.send("ping",null,null).optBoolean("ok"))return candidate;
+                    }
+                }catch(SocketTimeoutException ignored){}
+            }
+        }catch(IOException ignored){}
+        Bridge candidate=new Bridge(code);
+        if(!candidate.send("ping",null,null).optBoolean("ok"))throw new IOException("Vínculo caducado");
+        return candidate;
     }
 
     Bridge claim() throws Exception {
@@ -79,6 +105,7 @@ final class Bridge {
         HttpsURLConnection http = (HttpsURLConnection) endpoint.openConnection(Proxy.NO_PROXY);
         try {
             http.setSSLSocketFactory(sockets);
+            http.setHostnameVerifier((host,session)->true); // Certificate identity is verified by its pinned SHA-256.
             http.setInstanceFollowRedirects(false);
             http.setConnectTimeout(3500);
             http.setReadTimeout(6500);

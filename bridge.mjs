@@ -8,30 +8,27 @@ import {pairing} from './pairing.mjs'
 const input=createInterface({input:process.stdin})
 input.on('close',()=>process.exit())
 input.once('line',line=>{
-  const {ip,pfx,passphrase,fingerprint}=JSON.parse(line)
+  const {ip,pfx,passphrase,fingerprint,token}=JSON.parse(line)
   const secret=()=>randomBytes(24).toString('hex')
   const pin=String(randomInt(100000000)).padStart(8,'0')
-  const qr=secret(), token=secret()
-  let paired=false, busy=false, idle
-  function heartbeat(){
-    clearTimeout(idle)
-    idle=setTimeout(()=>process.exit(),15*60*1000)
-    idle.unref()
-  }
+  const qr=secret()
+  let paired=false, busy=false
   const expires=Date.now()+180000
   const pair=pairing(pin,fingerprint)
   const discovery=createSocket('udp4')
   const active=()=>!paired && Date.now()<expires
   discovery.on('message',(msg,peer)=>{
+    if(msg.toString()==='DRAFTLINK/3' && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(peer.address)){
+      discovery.send('DL3 '+ip+' '+fingerprint,peer.port,peer.address)
+      return
+    }
     if(active() && msg.toString()==='DRAFTLINK/2' &&
        /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(peer.address))
       discovery.send('DL2 '+ip+' '+fingerprint,peer.port,peer.address)
   })
   discovery.bind(8788,'0.0.0.0')
   function claim(){
-    heartbeat()
     paired=true
-    discovery.close()
     console.log('paired')
     return {token}
   }
@@ -43,7 +40,7 @@ input.once('line',line=>{
     const denied=()=>send(403,{error:'Código incorrecto, agotado o caducado'})
     if(req.method!=='POST'||req.url!=='/') return denied()
     const auth=req.headers.authorization
-    if(!active() && (!paired || auth!=='Bearer '+token)) return denied()
+    if(!active() && auth!=='Bearer '+token) return denied()
     let locked=false
     try {
       let raw=''
@@ -58,16 +55,16 @@ input.once('line',line=>{
         const result=pair(command.a)
         return result ? send(200,result===true?claim():result) : denied()
       }
-      if(!paired || auth!=='Bearer '+token) return denied()
-      heartbeat()
+      if(auth!=='Bearer '+token) return denied()
+      if(!paired){paired=true;console.log('paired')}
       if(command.action==='disconnect'){
-        res.on('finish',()=>setTimeout(()=>process.exit(),100))
         return send(200,{ok:true})
       }
+      if(command.action==='ping')return send(200,{ok:true})
       if(busy) return send(409,{error:'Ocupado'})
       busy=locked=true
       const result=await execute(league,command)
-      send(200,['state','catalog','friends','pages','skins'].includes(command.action)?result:{ok:true})
+      send(200,['state','readyStatus','catalog','friends','pages','skins','chat'].includes(command.action)?result:{ok:true})
     } catch(e) {
       send(400,{error:/^(Acción|League HTTP|Página)/.test(e.message)?e.message:'Abre League y comprueba la sesión del PC'})
     } finally {if(locked) busy=false}
@@ -77,6 +74,5 @@ input.once('line',line=>{
   server.setTimeout(8000,s=>s.destroy())
   server.listen(8787,ip,()=>{
     console.log([ip,fingerprint,qr,pin].join(' '))
-    setTimeout(()=>{if(!paired) process.exit()},180000).unref()
   })
 })

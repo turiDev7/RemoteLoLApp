@@ -42,10 +42,11 @@ export async function friends(api){
   const [list,groups]=await Promise.all([api('GET','/lol-chat/v1/friends'),
     Promise.resolve().then(()=>api('GET','/lol-chat/v1/friend-groups')).catch(()=>[])])
   const folders=new Map((Array.isArray(groups)?groups:[]).map(g=>[String(g.id),g.name]))
+  const folderName=name=>!name || /^\**\s*default\s*$/i.test(name.trim()) ? 'General' : name
   const online=p=>Boolean(p.availability && !['offline','offline_mobile'].includes(p.availability))
   return {friends:list.filter(p=>p.summonerId>0 || p.puuid).map(p=>{
     const name=p.gameName||p.game_name||p.name||'Invocador'
     const tag=p.gameTag||p.game_tag
-    return {icon:p.icon||p.profileIconId,online:online(p),folder:folders.get(String(p.groupId??p.group)) || p.displayGroup || "",id:String(p.summonerId>0?p.summonerId:p.puuid),name:tag?name+'#'+tag:name}
+    return {icon:p.icon||p.profileIconId,online:online(p),folder:folderName(folders.get(String(p.groupId??p.group)) || p.displayGroup),id:String(p.summonerId>0?p.summonerId:p.puuid),name:tag?name+'#'+tag:name}
   }).sort((a,b)=>Number(b.online)-Number(a.online) || a.folder.localeCompare(b.folder) || a.name.localeCompare(b.name))}
 }
