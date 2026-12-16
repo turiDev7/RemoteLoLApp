@@ -22,6 +22,7 @@ public final class ValorantActivity extends Activity {
     private LinearLayout panel;
     private TextView status,info;
     private Bridge bridge;
+    private ValorantDemo demo;
     private boolean active,busy;
     private boolean played;
     private final java.util.ArrayDeque<Runnable> pending=new java.util.ArrayDeque<>();
@@ -31,7 +32,16 @@ public final class ValorantActivity extends Activity {
     private int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        bridge=QueueAlerts.connection;
+        if(getIntent().getBooleanExtra("demo",false)){
+            try(BufferedReader in=new BufferedReader(new InputStreamReader(getAssets().open("valorant/catalog.json"),"UTF-8"))){
+                StringBuilder json=new StringBuilder();String line;
+                while((line=in.readLine())!=null)json.append(line);
+                demo=new ValorantDemo(json.toString());
+            }catch(Exception e){
+                Toast.makeText(this,Language.t("No se pudo cargar la demo."),Toast.LENGTH_LONG).show();
+                finish();return;
+            }
+        }else bridge=QueueAlerts.connection;
         ScrollView scroll=new ScrollView(this);
         scroll.setBackground(new Rift());
         panel=new LinearLayout(this);
@@ -59,7 +69,7 @@ public final class ValorantActivity extends Activity {
     }
     private void poll(){
         if(!active)return;
-        if(bridge==null){finish();return;}
+        if(bridge==null && demo==null){finish();return;}
         if(!busy)send("valState",null,null,data->{
             if(data.has("error")){if(info!=null)info.setText(data.optString("error"));else{
                 panel.removeAllViews();label("VALORANT",30,Rift.GOLD);
@@ -70,7 +80,7 @@ public final class ValorantActivity extends Activity {
         timer.removeCallbacks(tick);timer.postDelayed(tick,1800);
     }
     private void send(String action,Object a,Object b,Consumer<JSONObject> callback){
-        if(bridge==null)return;
+        if(bridge==null && demo==null)return;
         if(busy){
             if(!action.equals("valState") && pending.size()<4)pending.add(()->send(action,a,b,callback));
             return;
@@ -78,7 +88,7 @@ public final class ValorantActivity extends Activity {
         busy=true;
         worker.execute(()->{
             JSONObject reply;
-            try{reply=bridge.send(action,a,b);}catch(Exception e){
+            try{reply=demo!=null?demo.send(action,a,b):bridge.send(action,a,b);}catch(Exception e){
                 reply=new JSONObject();
                 try{reply.put("error","Sin respuesta del PC");}catch(JSONException ignored){}
             }
@@ -96,7 +106,7 @@ public final class ValorantActivity extends Activity {
     private void render(JSONObject data){
         last=data;
         panel.removeAllViews();
-        label("RIFTBEACON  /  VALORANT",14,Rift.GOLD);
+        label(demo!=null?"REMOTEQUEUE  /  VALORANT  /  DEMO":"REMOTEQUEUE  /  VALORANT",14,Rift.GOLD);
         String phase=data.optString("phase");
         status=label(phase.equals("game")?"En partida":phase.equals("select")?"Selección de agente":phase.equals("queue")?"En cola":"Sala",28,Rift.IVORY);
         status.setText(Language.t(status.getText().toString()));
@@ -104,14 +114,17 @@ public final class ValorantActivity extends Activity {
         if(phase.equals("game")){
             played=true;
             label(Language.t("Partida en curso"),18,Rift.GOLD);
-            button("Desconectar",this::disconnect);
+            if(demo!=null){
+                button("Finalizar partida de prueba",()->send("valDemoFinish",null,null,null));
+                button("Salir de la demo",this::finish);
+            }else button("Desconectar",this::disconnect);
             return;
         }else if(phase.equals("select")){
             JSONArray team=data.optJSONArray("team"),agents=data.optJSONArray("agents");
             for(int i=0;team!=null && i<team.length();i++){
                 JSONObject p=team.optJSONObject(i),agent=find(agents,p.optString("agent"));
                 label((p.optString("id").equals(data.optString("self"))?"Tú":"Aliado "+(i+1))+
-                    " · "+(agent==null?"Sin elegir":agent.optString("name"))+" · "+p.optString("state"),16,Rift.IVORY);
+                    " · "+(agent==null?Language.t("Sin elegir"):agent.optString("name"))+" · "+selectionState(p.optString("state")),16,Rift.IVORY);
                 if(agent!=null){ImageView icon=new ImageView(this);panel.addView(icon,dp(48),dp(48));load(icon,agent.optString("image"));}
             }
             button("Elegir agente",()->picker("Agentes",agents,false,item->send("valSelect",item.optString("id"),null,null)));
@@ -123,6 +136,8 @@ public final class ValorantActivity extends Activity {
             }
         }else{
             label(Language.t("Cola: ")+modeName(data.optString("queue")),16,Rift.IVORY);
+            if(demo!=null && data.has("invited"))
+                label(Language.t("Invitación de ")+data.optString("invited"),14,Rift.GOLD);
             if(phase.equals("queue")){
                 played=false;
                 button("Cancelar búsqueda",()->send("valCancel",null,null,null));
@@ -147,11 +162,19 @@ public final class ValorantActivity extends Activity {
                 skinCollection(r.optJSONArray("skins"));
             }));
         }
-        button("Volver a juegos",this::finish);
-        button("Desconectar",this::disconnect);
+        button(demo!=null?"Salir de la demo":"Volver a juegos",this::finish);
+        if(demo==null)button("Desconectar",this::disconnect);
     }
     private void disconnect(){
         setResult(RESULT_FIRST_USER);finish();
+    }
+    private String selectionState(String state){
+        switch(state){
+            case "selected":return Language.t("Preseleccionado");
+            case "locked":return Language.t("Fijado");
+            case "empty":return Language.t("Sin elegir");
+            default:return state;
+        }
     }
     private String modeName(String queue){
         switch(queue.toLowerCase(java.util.Locale.ROOT)){
@@ -295,6 +318,16 @@ public final class ValorantActivity extends Activity {
         Rift.skin(dialog);
     }
     private void load(ImageView image,String url){
+        if(demo!=null && url!=null && url.matches("valorant/[a-z0-9-]+\\.png")){
+            Bitmap cached=cache.get(url);if(cached!=null){image.setImageBitmap(cached);return;}
+            images.execute(()->{
+                try(InputStream in=getAssets().open(url)){
+                    Bitmap bmp=BitmapFactory.decodeStream(in);
+                    if(bmp!=null){cache.put(url,bmp);image.post(()->image.setImageBitmap(bmp));}
+                }catch(IOException ignored){}
+            });
+            return;
+        }
         if(url==null || !url.startsWith("https://media.valorant-api.com/"))return;
         Bitmap cached=cache.get(url);if(cached!=null){image.setImageBitmap(cached);return;}
         images.execute(()->{

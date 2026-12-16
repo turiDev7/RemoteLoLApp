@@ -1,0 +1,112 @@
+package dev.draftlink;
+
+import org.json.*;
+import java.util.function.LongSupplier;
+
+/** Local, offline responses in the same shape as the Valorant bridge. */
+final class ValorantDemo {
+    private final JSONArray agents,skins;
+    private final JSONArray queues=new JSONArray();
+    private String phase="lobby",queue="unrated",selected="",invited="";
+    private long transition;
+    private boolean locked;
+    private final LongSupplier clock;
+
+    ValorantDemo(String json)throws JSONException{this(json,System::currentTimeMillis);}
+    ValorantDemo(String json,LongSupplier clock)throws JSONException{
+        this.clock=clock;
+        JSONObject catalog=new JSONObject(json);
+        agents=catalog.getJSONArray("agents");skins=catalog.getJSONArray("skins");
+        for(String q:new String[]{"unrated","competitive","swiftplay","premier","deathmatch","training",
+            "skirmish2v2","hurm","spikerush","ggteam","custom"})queues.put(q);
+    }
+
+    private String agent(String name){
+        for(int i=0;i<agents.length();i++){
+            JSONObject item=agents.optJSONObject(i);
+            if(name.equals(item.optString("name")))return item.optString("id");
+        }
+        return "";
+    }
+    private JSONObject find(JSONArray list,String key,String value){
+        for(int i=0;i<list.length();i++){
+            JSONObject item=list.optJSONObject(i);
+            if(value.equals(item.optString(key)))return item;
+        }
+        return null;
+    }
+    private JSONObject error(String message)throws JSONException{return new JSONObject().put("error",message);}
+    private JSONObject ok()throws JSONException{return new JSONObject().put("ok",true);}
+    private void update(){
+        if(transition==0 || clock.getAsLong()<transition)return;
+        transition=0;
+        if(phase.equals("queue")){phase="select";selected="";locked=false;}
+        else if(phase.equals("select") && locked)phase="game";
+    }
+    synchronized JSONObject send(String action,Object a,Object b)throws JSONException{
+        update();
+        String value=a==null?"":a.toString();
+        switch(action){
+            case "valState":{
+                JSONObject state=new JSONObject().put("phase",phase).put("self","self").put("queue",queue)
+                    .put("queues",queues).put("owner",true);
+                if(phase.equals("select")){
+                    JSONArray team=new JSONArray();
+                    team.put(new JSONObject().put("id","self").put("agent",selected)
+                        .put("state",locked?"locked":selected.isEmpty()?"empty":"selected"));
+                    String[] names={"Sage","Sova","Phoenix","Omen"};
+                    for(int i=0;i<names.length;i++)team.put(new JSONObject().put("id","ally"+i)
+                        .put("agent",agent(names[i])).put("state","locked"));
+                    state.put("team",team).put("agents",agents);
+                }
+                if(!invited.isEmpty())state.put("invited",invited);
+                return state;
+            }
+            case "valQueue":
+                if(!phase.equals("lobby"))return error("Ya estás en cola");
+                phase="queue";transition=clock.getAsLong()+4000;return ok();
+            case "valCancel":
+                if(!phase.equals("queue"))return error("No estás en cola");
+                phase="lobby";transition=0;return ok();
+            case "valQueueType":
+                for(int i=0;i<queues.length();i++)if(value.equals(queues.optString(i))){queue=value;return ok();}
+                return error("Cola no disponible");
+            case "valSelect":{
+                JSONObject item=find(agents,"id",value);
+                if(!phase.equals("select") || locked || item==null || !item.optBoolean("available"))
+                    return error("Agente no disponible");
+                for(String name:new String[]{"Sage","Sova","Phoenix","Omen"})
+                    if(value.equals(agent(name)))return error("Agente no disponible");
+                selected=value;return ok();
+            }
+            case "valLock":
+                if(!phase.equals("select") || selected.isEmpty() || !selected.equals(value))
+                    return error("Preselecciona primero el agente");
+                locked=true;transition=clock.getAsLong()+2000;return ok();
+            case "valDemoFinish":
+                phase="lobby";transition=0;return ok();
+            case "valFriends":
+                return new JSONObject().put("friends",new JSONArray()
+                    .put(new JSONObject().put("id","friend1").put("name","Luna#EUW").put("online",true))
+                    .put(new JSONObject().put("id","friend2").put("name","Nova#EUW").put("online",true)));
+            case "valInvite":
+                if(!value.equals("friend1") && !value.equals("friend2"))return error("Amigo no disponible");
+                invited=value.equals("friend1")?"Luna#EUW":"Nova#EUW";return ok();
+            case "valSkins":return new JSONObject().put("skins",skins);
+            case "valEquip":{
+                JSONObject chosen=null;
+                for(int i=0;i<skins.length();i++){
+                    JSONObject skin=skins.optJSONObject(i);
+                    if(value.equals(skin.optString("weapon")) && b!=null && b.toString().equals(skin.optString("chroma")))chosen=skin;
+                }
+                if(chosen==null || !chosen.optBoolean("available"))return error("Aspecto no disponible");
+                for(int i=0;i<skins.length();i++){
+                    JSONObject skin=skins.optJSONObject(i);
+                    if(value.equals(skin.optString("weapon")))skin.put("equipped",skin==chosen);
+                }
+                return ok();
+            }
+            default:return error("Acción desconocida");
+        }
+    }
+}

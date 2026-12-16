@@ -26,12 +26,13 @@ public class MainActivity extends Activity {
     private boolean reconnecting, manualReconnect;
     private final Runnable retryConnection=new Runnable(){
         public void run(){
-            if(!visible || bridge!=null || demo!=null || new PairStore(MainActivity.this).load()==null)return;
+            if(!visible || demoMenu || bridge!=null || demo!=null || new PairStore(MainActivity.this).load()==null)return;
             reconnectSaved(false);
             timer.postDelayed(this,15000);
         }
     };
     private Demo demo;
+    private boolean demoMenu, valorantPreview;
     private JSONObject catalog;
     private JSONObject latest,artwork;
     private boolean busy, visible;
@@ -170,6 +171,7 @@ public class MainActivity extends Activity {
         chooseGame();
     }
     private void pairing() {
+        demoMenu=false;
         autoAccept.setVisibility(View.GONE);
         if(bridge!=null)new PairStore(this).clear();
         generation++;
@@ -214,15 +216,34 @@ public class MainActivity extends Activity {
             connect(pin);
         });
         if(new PairStore(this).load()!=null)button("Reconectar PC guardado",()->reconnectSaved(true));
-        button("Probar sin PC",()->{
-            if(busy)return;
-            try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("demo.json"),"UTF-8"))){
-                demo=new Demo(reader.readLine(),artwork.toString());
-                header.setText(Language.t("◆   R E M O T E Q U E U E     /     DEMO"));
-                poll.run();
-            }catch(Exception e){info.setText(Language.t("No se pudo cargar la demo."));}
-        });
+        button("Probar sin PC",()->{if(!busy)showDemoGames();});
         button("Buscar actualizaciones",()->{if(updates!=null)updates.check(true);});
+    }
+    private void showDemoGames(){
+        demoMenu=true;
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(Language.t("Elige un juego"))
+            .setItems(new String[]{"League of Legends","VALORANT"},(d,i)->{
+                if(i==1){
+                    valorantPreview=true;
+                    android.content.Intent intent=new android.content.Intent(this,ValorantActivity.class);
+                    intent.putExtra("demo",true);
+                    startActivityForResult(intent,15);
+                    return;
+                }
+                demoMenu=false;
+                try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("demo.json"),"UTF-8"))){
+                    demo=new Demo(reader.readLine(),artwork.toString());
+                    header.setText(Language.t("◆   R E M O T E Q U E U E     /     DEMO"));
+                    poll.run();
+                }catch(Exception e){info.setText(Language.t("No se pudo cargar la demo."));}
+            }).setNegativeButton(Language.t("Cancelar"),null).create();
+        dialog.setOnDismissListener(d->{
+            if(!valorantPreview){
+                demoMenu=false;
+                if(demo==null && bridge==null && visible)timer.post(retryConnection);
+            }
+        });
+        dialog.show();Rift.skin(dialog);
     }
     private void scan(){startActivityForResult(new android.content.Intent(this,Scanner.class),8);}
     public void onRequestPermissionsResult(int n,String[] p,int[] grants){
@@ -236,6 +257,10 @@ public class MainActivity extends Activity {
         super.onActivityResult(n,result,data);
         if(n==8 && result==RESULT_OK && data!=null) connect(data.getStringExtra("code"));
         if(n==14 && result==RESULT_FIRST_USER)pairing();
+        if(n==15){
+            valorantPreview=false;
+            showDemoGames();
+        }
     }
     private void connect(String code){
         if(busy || code==null) return;
@@ -259,7 +284,7 @@ public class MainActivity extends Activity {
     }
     private void reconnectSaved(boolean manual){
         String code=new PairStore(this).load();
-        if(code==null || bridge!=null || demo!=null)return;
+        if(code==null || demoMenu || bridge!=null || demo!=null)return;
         if(manual && (!busy || reconnecting)){
             manualReconnect=true;
             info.setText(Language.t("Buscando el PC guardado…"));
@@ -322,6 +347,7 @@ public class MainActivity extends Activity {
     public void onResume() {
         super.onResume();visible=true;QueueAlerts.inApp=true;
         if(updates!=null)updates.resume();
+        if(demoMenu)return;
         if(bridge==null && demo==null && QueueAlerts.connection!=null)bridge=QueueAlerts.connection;
         if(!reconnectAttempted && bridge==null && demo==null){
             reconnectAttempted=true;
