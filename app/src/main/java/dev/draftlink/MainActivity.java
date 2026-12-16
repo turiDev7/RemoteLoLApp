@@ -848,11 +848,11 @@ public class MainActivity extends Activity {
                     row.addView(stack);
                 }
                 String title=ally?p.optString("name"):"";
+                String assigned=ally && queues[mode]!=-1?p.optString("assignedPosition").toUpperCase(java.util.Locale.ROOT):"";
                 if(title.isEmpty()){
-                    String assigned=p.optString("assignedPosition");
-                    title=ally && !assigned.isEmpty() && queues[mode]!=-1?position(assigned.toUpperCase(java.util.Locale.ROOT)):
+                    title=ally && !assigned.isEmpty()?position(assigned):
                         (ally?"Sin asignar":(cid>0?Picker.name(champs,cid):"Invocador "+(i+1)));
-                }
+                }else if(!assigned.isEmpty())title+=" - "+position(assigned);
                 TextView text=Rift.text(this,title,17,Rift.IVORY);
                 text.setPadding(dp(12),0,0,0);
                 if(hovering){
@@ -864,8 +864,6 @@ public class MainActivity extends Activity {
                     caption.addView(pick);
                     row.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
                 }else row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
-                if(ally && queues[mode]!=-1 && !p.optString("name").isEmpty())
-                    row.addView(Rift.text(this,position(p.optString("assignedPosition").toUpperCase(java.util.Locale.ROOT))+"   ",13,Rift.GOLD));
                 int cell=p.optInt("cellId");
                 if(ally && cell!=state.optInt("localCell",-1) && queues[mode]!=-1){
                     TextView arrow=Rift.text(this,"↔",20,Rift.BLUE);

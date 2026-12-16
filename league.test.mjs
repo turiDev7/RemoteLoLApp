@@ -77,6 +77,39 @@ test('exposes allied pick hovers before lock without exposing ban intents or ene
   assert.deepEqual(state.team.map(p=>p.pickHover),[22,103,0])
   assert.deepEqual(state.enemy,[{cellId:5,championId:0}])
 })
+
+test('shows public draft names and client aliases for hidden allies',async()=>{
+  const calls=[]
+  const api=async(_,path)=>{
+    calls.push(path)
+    if(path.endsWith('phase'))return 'ChampSelect'
+    if(path.endsWith('currentpage'))return null
+    if(path.endsWith('/session'))return {localPlayerCellId:0,actions:[],myTeam:[
+      {cellId:0,nameVisibilityType:'UNHIDDEN',gameName:'Me',assignedPosition:'MIDDLE'},
+      {cellId:1,nameVisibilityType:'UNHIDDEN',gameName:'angeldust',assignedPosition:'UTILITY'},
+      {cellId:2,nameVisibilityType:'HIDDEN',gameName:'Private',puuid:'secret',assignedPosition:'TOP'},
+      {cellId:3,nameVisibilityType:'HIDDEN',summonerName:'Private2',assignedPosition:'JUNGLE'},
+      {cellId:4,nameVisibilityType:'HIDDEN',assignedPosition:'BOTTOM'}]}
+    throw Error('Unexpected request')
+  }
+  const {team}=await execute(api,{action:'state'})
+  assert.deepEqual(team.map(p=>p.name),['Me','angeldust','Raptor','Krug','Scuttle Crab'])
+  assert.deepEqual(team.map(p=>p.assignedPosition),['MIDDLE','UTILITY','TOP','JUNGLE','BOTTOM'])
+  assert.ok(!calls.some(path=>path.includes('/lol-summoner/')))
+})
+
+test('never resolve an explicitly hidden lobby member',async()=>{
+  const calls=[]
+  const api=async(_,path)=>{
+    calls.push(path)
+    if(path.endsWith('phase'))return 'Lobby'
+    if(path.endsWith('/lobby'))return {members:[{nameVisibilityType:'HIDDEN',puuid:'secret',gameName:'Private'}]}
+    return []
+  }
+  const {members}=await execute(api,{action:'state'})
+  assert.equal(members[0].name,'Invocador')
+  assert.ok(!calls.some(path=>path.includes('/lol-summoner/')))
+})
 test('resolve lobby names and restrict management to the local leader',async()=>{
   const localMember={puuid:'local',isLeader:true,gameName:'Local'}
   const room={localMember,members:[localMember,{puuid:'guest'}]}

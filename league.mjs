@@ -49,6 +49,8 @@ async function wardrobe(get,id){
       available:!c.disabled && (Array.isArray(ids)?ids.includes(c.id) || !!c.ownership?.owned : !!(c.unlocked||c.ownership?.owned))}))}))
 }
 const roles=['TOP','JUNGLE','MIDDLE','BOTTOM','UTILITY','FILL']
+// Champion select uses these aliases in team slot order.
+const draftAliases=['Gromp','Murk Wolf','Raptor','Krug','Scuttle Crab']
 const draftNames=new Map()
 let pendingPick=null
 let chatCache={path:'',sent:[]}
@@ -58,9 +60,9 @@ async function draftMember(get,player,actions){
   const pickHover=pick?.championId || player.championPickIntent || 0
   const visibility=String(player.nameVisibilityType || '').toUpperCase()
   let name=''
-  if(!visibility || visibility==='VISIBLE'){
+  if(!visibility || visibility==='VISIBLE' || visibility==='UNHIDDEN'){
     name=player.gameName || player.summonerName || ''
-    if(!name && visibility==='VISIBLE' && player.puuid){
+    if(!name && (visibility==='VISIBLE' || visibility==='UNHIDDEN') && player.puuid){
       name=draftNames.get(player.puuid) || await memberName(get,player) || ''
       if(name){
         if(draftNames.size>=100)draftNames.clear()
@@ -68,6 +70,7 @@ async function draftMember(get,player,actions){
       }
     }
   }
+  if(!name)name=draftAliases[((cellId%5)+5)%5] || 'Jugador'
   return {cellId,assignedPosition,championId,pickHover,spell1Id,spell2Id,name}
 }
 function memberAction(room,id){
@@ -156,7 +159,8 @@ export async function execute(api,{action,a,b}) {
       state.first=localMember?.firstPositionPreference || ''
       state.second=localMember?.secondPositionPreference || ''
       state.members=await Promise.all((room.members||[]).map(async p=>({
-        name:await memberName(get,p) || (p.isLocalPlayer?'Tú':'Invocador'),
+        name:((p.nameVisibilityType && !['VISIBLE','UNHIDDEN'].includes(String(p.nameVisibilityType).toUpperCase()))
+          ? 'Invocador' : await memberName(get,p)) || (p.isLocalPlayer?'Tú':'Invocador'),
         manage:memberAction(room,String(p.puuid || p.summonerId))?String(p.puuid || p.summonerId):undefined,
         icon:p.summonerIconId,leader:!!p.isLeader,
         first:p.firstPositionPreference,second:p.secondPositionPreference
