@@ -1,5 +1,5 @@
 import https from 'node:https'
-import {readFile} from 'node:fs/promises'
+import {readFile,open} from 'node:fs/promises'
 import {join} from 'node:path'
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -7,6 +7,31 @@ const platform=Buffer.from(JSON.stringify({platformType:'PC',platformOS:'Windows
   platformOSVersion:'10.0.19042.1.256.64bit',platformChipset:'Unknown'})).toString('base64')
 const fail=message=>{throw Error('Acción Valorant: '+message)}
 let cachedSession, sessionTime=0
+async function responseText(response,limit=8000000){
+  if(Number(response.headers.get('content-length'))>limit)throw Error('Respuesta demasiado larga')
+  const reader=response.body?.getReader()
+  if(!reader)return ''
+  const chunks=[];let total=0
+  try{
+    for(;;){
+      const {done,value}=await reader.read()
+      if(done)break
+      total+=value.byteLength
+      if(total>limit)throw Error('Respuesta demasiado larga')
+      chunks.push(Buffer.from(value))
+    }
+    return Buffer.concat(chunks,total).toString('utf8')
+  }finally{await reader.cancel().catch(()=>{})}
+}
+async function logTail(path){
+  const file=await open(path,'r')
+  try{
+    const {size}=await file.stat()
+    const buffer=Buffer.alloc(Math.min(size,2000000))
+    const {bytesRead}=await file.read(buffer,0,buffer.length,Math.max(0,size-buffer.length))
+    return buffer.subarray(0,bytesRead).toString('utf8')
+  }finally{await file.close()}
+}
 
 // Only the Riot Client's loopback certificate is self-signed. Remote TLS is verified normally.
 export function localRiotRequest(port,password,method,path){
@@ -34,7 +59,7 @@ export async function riotSession(){
   let lock,log
   try{
     lock=(await readFile(join(root,'Riot Games','Riot Client','Config','lockfile'),'utf8')).trim().split(':')
-    log=await readFile(join(root,'VALORANT','Saved','Logs','ShooterGame.log'),'utf8')
+    log=await logTail(join(root,'VALORANT','Saved','Logs','ShooterGame.log'))
   }catch{fail('Abre VALORANT para detectar la región')}
   if(!lock[3] || !/^\d+$/.test(lock[2]))fail('Riot Client no está disponible')
   const local=(path)=>localRiotRequest(lock[2],lock[3],'GET',path)
@@ -46,8 +71,9 @@ export async function riotSession(){
   const versions=[...log.matchAll(/CI server version: (\S+)/g)]
   let version=versions.at(-1)?.[1]
   if(!version){
-    const response=await fetch('https://valorant-api.com/v1/version',{signal:AbortSignal.timeout(4000)})
-    version=(await response.json()).data.riotClientVersion
+    const response=await fetch('https://valorant-api.com/v1/version',{signal:AbortSignal.timeout(4000),redirect:'error'})
+    if(!response.ok)fail('Versión no disponible')
+    version=JSON.parse(await responseText(response,1000000)).data.riotClientVersion
   }
   const [,region,shard]=deployment
   const headers={Authorization:'Bearer '+token.accessToken,'X-Riot-Entitlements-JWT':token.token,
@@ -57,7 +83,7 @@ export async function riotSession(){
     const response=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),
       signal:AbortSignal.timeout(5000),redirect:'error'})
     if(!response.ok)throw Error('Valorant HTTP '+response.status)
-    const text=await response.text()
+    const text=await responseText(response)
     return text?JSON.parse(text):null
   }
   cachedSession={id:token.subject,local,remote}
@@ -72,7 +98,7 @@ async function catalog(kind){
   const response=await fetch('https://valorant-api.com/v1/'+kind+'?language=es-ES',
     {signal:AbortSignal.timeout(5000),redirect:'error'})
   if(!response.ok)fail('Catálogo no disponible')
-  const data=(await response.json()).data
+  const data=JSON.parse(await responseText(response)).data
   catalogCache.set(kind,{time:Date.now(),data})
   return data
 }

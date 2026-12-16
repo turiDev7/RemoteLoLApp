@@ -1,12 +1,19 @@
 import {createServer} from 'node:https'
 import {createSocket} from 'node:dgram'
-import {randomBytes,randomInt} from 'node:crypto'
+import {randomBytes,randomInt,timingSafeEqual} from 'node:crypto'
 import {createInterface} from 'node:readline'
 import {league,execute} from './league.mjs'
-import {pairing} from './pairing.mjs'
+import {pairing,pairingLimiter} from './pairing.mjs'
 import {executeValorant} from './valorant.mjs'
 
 const input=createInterface({input:process.stdin})
+const privateAddress=address=>typeof address==='string' &&
+  /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(address)
+const allowPair=pairingLimiter()
+const matches=(actual,expected)=>{
+  const a=Buffer.from(actual || ''),b=Buffer.from('Bearer '+expected)
+  return a.length===b.length && timingSafeEqual(a,b)
+}
 input.on('close',()=>process.exit())
 input.once('line',line=>{
   const {ip,pfx,passphrase,fingerprint,token}=JSON.parse(line)
@@ -39,9 +46,9 @@ input.once('line',line=>{
       res.end(JSON.stringify(value))
     }
     const denied=()=>send(403,{error:'Código incorrecto, agotado o caducado'})
-    if(req.method!=='POST'||req.url!=='/') return denied()
+    if(!privateAddress(req.socket.remoteAddress) || req.method!=='POST'||req.url!=='/') return denied()
     const auth=req.headers.authorization
-    if(!active() && auth!=='Bearer '+token) return denied()
+    if(!active() && !matches(auth,token)) return denied()
     let locked=false
     try {
       let raw=''
@@ -51,12 +58,15 @@ input.once('line',line=>{
         if(raw.length>4096) return send(413,{error:'Solicitud demasiado larga'})
       }
       const command=JSON.parse(raw)
-      if(active() && auth==='Bearer '+qr && command.action==='claim') return send(200,claim())
+      if(!command || typeof command!=='object' || Array.isArray(command)) return denied()
+      if(active() && matches(auth,qr) && command.action==='claim') return send(200,claim())
       if(active() && command.action==='pair'){
+        if(!command.a || typeof command.a!=='object')return denied()
+        if(!command.a.id && !allowPair(req.socket.remoteAddress))return send(429,{error:'Demasiados intentos'})
         const result=pair(command.a)
         return result ? send(200,result===true?claim():result) : denied()
       }
-      if(auth!=='Bearer '+token) return denied()
+      if(!matches(auth,token)) return denied()
       if(!paired){paired=true;console.log('paired')}
       if(command.action==='disconnect'){
         return send(200,{ok:true})
@@ -72,6 +82,8 @@ input.once('line',line=>{
     } finally {if(locked) busy=false}
   })
   server.requestTimeout=20000
+  server.headersTimeout=10000
+  server.keepAliveTimeout=5000
   server.maxConnections=12
   server.setTimeout(25000,s=>s.destroy())
   server.listen(8787,ip,()=>{

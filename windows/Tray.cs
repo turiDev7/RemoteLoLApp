@@ -301,6 +301,8 @@ class Tray : Form {
                 RedirectStandardInput=true,RedirectStandardOutput=true
             };
             start.EnvironmentVariables.Remove("NODE_OPTIONS");
+            start.EnvironmentVariables.Remove("NODE_TLS_REJECT_UNAUTHORIZED");
+            start.EnvironmentVariables.Remove("NODE_EXTRA_CA_CERTS");
             if(!File.Exists(@"C:\Riot Games\League of Legends\lockfile") && !start.EnvironmentVariables.ContainsKey("LEAGUE_LOCKFILE")){
                 foreach(var proc in Process.GetProcessesByName("LeagueClientUx")){
                     try {start.EnvironmentVariables["LEAGUE_LOCKFILE"]=Path.Combine(Path.GetDirectoryName(proc.MainModule.FileName),"lockfile");} catch {}

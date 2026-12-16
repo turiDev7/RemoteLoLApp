@@ -4,20 +4,22 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography.X509Certificates;
 using System.Security.Cryptography;
 using System.Text;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("0.8.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.8.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.8.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.8.2.0")]
 
 static class Updates {
-    public const string Version = "0.8.1";
+    public const string Version = "0.8.2";
     const string Api = "https://api.github.com/repos/turiDev7/RemoteLoLApp/releases/latest";
     const string Prefix = "https://github.com/turiDev7/RemoteLoLApp/releases/download/";
     static readonly string[] Files = {"DraftLink.exe","node.exe","QRCoder.dll","bridge.mjs",
-        "league.mjs","loadout.mjs","pairing.mjs","LICENSE-node.txt","LICENSE-QR.txt"};
+        "league.mjs","loadout.mjs","pairing.mjs","valorant.mjs","LICENSE-node.txt","LICENSE-QR.txt"};
     public class Release {
         public string Tag, Url, Hash;
         public long Size;
@@ -88,6 +90,46 @@ static class Updates {
     static string UpdatesRoot(){
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DraftLink","updates");
     }
+    [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
+    struct TrustFile {
+        public uint Size;
+        [MarshalAs(UnmanagedType.LPWStr)] public string Path;
+        public IntPtr File, Subject;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct TrustData {
+        public uint Size;
+        public IntPtr Policy, Sip;
+        public uint Ui, Revocation, Choice;
+        public IntPtr File;
+        public uint StateAction;
+        public IntPtr StateData, Url;
+        public uint Flags, UiContext;
+        public IntPtr SignatureSettings;
+    }
+    [DllImport("wintrust.dll",ExactSpelling=true,CharSet=CharSet.Unicode)]
+    static extern int WinVerifyTrust(IntPtr hwnd,ref Guid action,ref TrustData data);
+    static string Signer(string path){
+        using(var cert=new X509Certificate2(X509Certificate.CreateFromSignedFile(path)))return cert.Thumbprint;
+    }
+    static void VerifyPublisher(string candidate){
+        string current;
+        try{current=Signer(Application.ExecutablePath);}
+        catch(CryptographicException){return;} // Legacy unsigned installations.
+        var file=new TrustFile{Size=(uint)Marshal.SizeOf(typeof(TrustFile)),Path=candidate};
+        IntPtr ptr=Marshal.AllocHGlobal(Marshal.SizeOf(typeof(TrustFile)));
+        try{
+            Marshal.StructureToPtr(file,ptr,false);
+            var data=new TrustData{Size=(uint)Marshal.SizeOf(typeof(TrustData)),Ui=2,Choice=1,File=ptr};
+            var action=new Guid("00AAC56B-CD44-11D0-8CC2-00C04FC295EE");
+            if(WinVerifyTrust(new IntPtr(-1),ref action,ref data)!=0 ||
+                !String.Equals(current,Signer(candidate),StringComparison.OrdinalIgnoreCase))
+                throw new IOException("La firma del editor no coincide o no es válida");
+        }finally{
+            Marshal.DestroyStructure(ptr,typeof(TrustFile));
+            Marshal.FreeHGlobal(ptr);
+        }
+    }
     public static void Prepare(Release release){
         string stage=Path.Combine(UpdatesRoot(),Guid.NewGuid().ToString("N"));
         string payload=Path.Combine(stage,"payload");
@@ -132,6 +174,7 @@ static class Updates {
             if(seen.Count!=Files.Length)throw new IOException("ZIP incompleto");
         }
         string exe=Path.Combine(payload,"DraftLink.exe");
+        VerifyPublisher(exe);
         string version=FileVersionInfo.GetVersionInfo(exe).FileVersion;
         if(Parse(String.Join(".",version.Split('.'),0,3)).CompareTo(Parse(release.Tag))!=0)
             throw new IOException("La versión del ejecutable no coincide");
@@ -152,7 +195,14 @@ static class Updates {
             catch(ArgumentException){}
             string backup=Path.Combine(stage,"backup"),payload=Path.Combine(stage,"payload");
             Directory.CreateDirectory(backup);
-            foreach(string file in Files)File.Copy(Path.Combine(root,file),Path.Combine(backup,file));
+            var existing=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach(string file in Files){
+                string original=Path.Combine(root,file);
+                if(File.Exists(original)){
+                    File.Copy(original,Path.Combine(backup,file));
+                    existing.Add(file);
+                }
+            }
             var changed=new List<string>();
             try{
                 foreach(string file in Files){
@@ -160,7 +210,11 @@ static class Updates {
                     File.Copy(Path.Combine(payload,file),Path.Combine(root,file),true);
                 }
             }catch{
-                foreach(string file in changed)File.Copy(Path.Combine(backup,file),Path.Combine(root,file),true);
+                foreach(string file in changed){
+                    string destination=Path.Combine(root,file);
+                    if(existing.Contains(file))File.Copy(Path.Combine(backup,file),destination,true);
+                    else if(File.Exists(destination))File.Delete(destination);
+                }
                 throw;
             }
             Process.Start(Path.Combine(root,"DraftLink.exe"));

@@ -4,9 +4,11 @@ Controla la sala y la selección de campeones o agentes de **League of Legends**
 
 [Read in English](README.md)
 
+Consulta [Seguridad](SECURITY.md) para conocer las medidas de vinculación, actualización y revisión antivirus.
+
 La aplicación está diseñada para la fase previa a la partida. El cliente de League sigue ejecutándose en el PC y determina qué acciones están disponibles.
 
-**Versión 0.8.1** · Android 8 o posterior · Windows x64
+**Versión 0.8.2** · Android 8 o posterior · Windows x64
 
 ## Interfaz
 

@@ -118,8 +118,15 @@ final class Bridge {
                 out.write(body.toString().getBytes("UTF-8"));
             }
             InputStream stream = http.getResponseCode() == 200 ? http.getInputStream() : http.getErrorStream();
-            try (BufferedReader in = new BufferedReader(new InputStreamReader(stream, "UTF-8"))) {
-                return new JSONObject(in.readLine());
+            if(stream==null)throw new IOException("Respuesta vacía");
+            try (Reader in = new InputStreamReader(stream, "UTF-8")) {
+                StringBuilder data=new StringBuilder();
+                char[] buffer=new char[8192];int count;
+                while((count=in.read(buffer))!=-1){
+                    if(data.length()+count>8000000)throw new IOException("Respuesta demasiado larga");
+                    data.append(buffer,0,count);
+                }
+                return new JSONObject(data.toString());
             }
         } finally { http.disconnect(); }
     }

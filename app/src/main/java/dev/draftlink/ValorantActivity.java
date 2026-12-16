@@ -171,10 +171,8 @@ public final class ValorantActivity extends Activity {
         Bitmap cached=cache.get(url);if(cached!=null){image.setImageBitmap(cached);return;}
         images.execute(()->{
             try{
-                URLConnection c=new URL(url).openConnection();c.setConnectTimeout(3500);c.setReadTimeout(3500);
-                try(InputStream in=c.getInputStream()){
-                    BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=2;
-                    Bitmap bmp=BitmapFactory.decodeStream(in,null,opts);
+                {
+                    Bitmap bmp=SecureImages.load(url,2);
                     if(bmp!=null){cache.put(url,bmp);image.post(()->image.setImageBitmap(bmp));}
                 }
             }catch(IOException ignored){}

@@ -1,11 +1,18 @@
+param([string]$SigningThumbprint)
+
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $build = Join-Path $root 'build'
 $dist = Join-Path $build 'Windows'
 New-Item -ItemType Directory -Force $dist | Out-Null
-$version = (& node.exe -p 'process.versions.node')
+$node = (Get-Command node.exe).Source
+$nodeSignature = Get-AuthenticodeSignature $node
+if ($nodeSignature.Status -ne 'Valid' -or $nodeSignature.SignerCertificate.Subject -notmatch 'O=OpenJS Foundation(?:,|$)') {
+    throw 'La firma de Node.js no es válida o no pertenece a OpenJS Foundation.'
+}
+$version = (& $node -p 'process.versions.node')
 if ($version -notmatch '^24\.\d+\.\d+$') { throw 'Se necesita Node.js 24 para empaquetar el programa.' }
-Copy-Item (Get-Command node.exe).Source $dist -Force
+Copy-Item $node $dist -Force
 Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/nodejs/node/v$version/LICENSE" -OutFile "$dist\LICENSE-node.txt"
 Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/codebude/QRCoder/v1.6.0/LICENSE.txt' -OutFile "$dist\LICENSE-QR.txt"
 Invoke-WebRequest -UseBasicParsing 'https://api.nuget.org/v3-flatcontainer/qrcoder/1.6.0/qrcoder.1.6.0.nupkg' -OutFile "$build\qr.zip"
@@ -17,4 +24,10 @@ foreach ($file in 'bridge.mjs','league.mjs','loadout.mjs','pairing.mjs','valoran
 }
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /codepage:65001 /optimize+ "/out:$dist\DraftLink.exe" "/r:$dist\QRCoder.dll" /r:System.Security.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "$PSScriptRoot\Tray.cs" "$PSScriptRoot\Updates.cs"
 if ($LASTEXITCODE) { throw 'Windows build failed' }
+if ($SigningThumbprint) {
+    if ($SigningThumbprint -notmatch '^[0-9a-fA-F]{40}$') { throw 'Huella de certificado no válida.' }
+    $certificate = Get-Item "Cert:\CurrentUser\My\$SigningThumbprint"
+    $signature = Set-AuthenticodeSignature -FilePath "$dist\DraftLink.exe" -Certificate $certificate -HashAlgorithm SHA256 -TimestampServer 'http://timestamp.digicert.com'
+    if ($signature.Status -ne 'Valid') { throw 'No se pudo verificar la firma de DraftLink.' }
+}
 Compress-Archive -Path $dist -DestinationPath "$build\DraftLink-Windows.zip" -Force

@@ -13,7 +13,10 @@ export function league(method, path, body) {
       headers:{'Content-Type':'application/json'}},res=>{
       let data=''
       res.setEncoding('utf8')
-      res.on('data',chunk=>data+=chunk)
+      res.on('data',chunk=>{
+        data+=chunk
+        if(data.length>8000000)req.destroy(Error('Respuesta demasiado larga'))
+      })
       res.on('end',()=>{
         if(res.statusCode>=300) return reject(Error('League HTTP '+res.statusCode))
         try { resolve(data ? JSON.parse(data) : null) } catch { reject(Error('Respuesta inesperada')) }

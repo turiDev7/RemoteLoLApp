@@ -17,7 +17,7 @@ final class UpdateUi {
     UpdateUi(MainActivity a){activity=a;Updates.schedule(a);}
     void start(Intent intent){
         boolean update=Updates.UPDATE.equals(intent.getAction());
-        check(update,update);
+        check(update,false);
     }
     void resume(){
         resumed=true;

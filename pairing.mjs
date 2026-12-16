@@ -6,6 +6,22 @@ const pad=n=>Buffer.from(n.toString(16).padStart(512,'0'),'hex')
 const hash=(...parts)=>parts.reduce((h,p)=>h.update(p),createHash('sha256')).digest()
 const int=b=>BigInt('0x'+b.toString('hex'))
 const k=int(hash(pad(N),pad(2n)))
+// Bound unauthenticated work and memory even when peers change addresses.
+export function pairingLimiter(now=Date.now){
+  const peers=new Map()
+  return address=>{
+    const time=now()
+    for(const [key,value] of peers)if(value.until<=time)peers.delete(key)
+    if(!peers.has(address)){
+      if(peers.size>=256)return false
+      peers.set(address,{count:0,until:time+60000})
+    }
+    const peer=peers.get(address)
+    if(peer.count>=6)return false
+    peer.count++
+    return true
+  }
+}
 function pow(x,y){
   let r=1n
   for(;y;y>>=1n,x=x*x%N) if(y&1n) r=r*x%N
@@ -25,7 +41,9 @@ export function pairing(pin,fingerprint){
           !timingSafeEqual(entry.expected,Buffer.from(proof,'hex'))) return null
       return true
     }
-    if(!/^[a-f0-9]{512}$/.test(A) || attempts>=6) return null
+    if(typeof A!=='string' || !/^[a-f0-9]{512}$/.test(A) || attempts>=6) return null
+    for(const [key,value] of pending)if(value.expires<=Date.now())pending.delete(key)
+    if(pending.size>=24)return null
     const a=BigInt('0x'+A)
     if(a<=1n || a>=N-1n) return null
     attempts++

@@ -26,8 +26,7 @@ public final class UpdateReceiver extends BroadcastReceiver {
             c.getSystemService(NotificationManager.class).cancel(52);
             Intent open=new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|
                 Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            try{c.startActivity(open);}catch(RuntimeException ignored){}
-            // Android may restrict background activity launches. Keep an explicit open action available.
+            // Let the user reopen the app from the notification.
             if(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)return;
             NotificationManager nm=c.getSystemService(NotificationManager.class);
             nm.createNotificationChannel(new NotificationChannel("draftlink-updated","DraftLink actualizado",NotificationManager.IMPORTANCE_DEFAULT));

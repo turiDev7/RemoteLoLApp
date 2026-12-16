@@ -6,7 +6,9 @@ The app focuses on the pre-match phase. The game client runs on the PC and deter
 
 [Leer en español](README.es.md)
 
-**Version 0.8.1** · Android 8 or later · Windows x64
+See [Security](SECURITY.md) for pairing, update verification and antivirus guidance.
+
+**Version 0.8.2** · Android 8 or later · Windows x64
 
 ## Interface
 

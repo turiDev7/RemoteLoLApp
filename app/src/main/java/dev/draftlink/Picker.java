@@ -38,11 +38,8 @@ final class Picker {
         images.execute(()->{
             try{
                 URL url=new URL("https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/"+id+".png");
-                URLConnection connection=url.openConnection();
-                connection.setConnectTimeout(3500);
-                connection.setReadTimeout(3500);
-                try(InputStream in=connection.getInputStream()){
-                    Bitmap bitmap=BitmapFactory.decodeStream(in);
+                {
+                    Bitmap bitmap=SecureImages.load(url.toString(),1);
                     if(bitmap==null)return;
                     cache.put(id,bitmap);
                     image.post(()->{if(Integer.valueOf(id).equals(image.getTag()))image.setImageBitmap(bitmap);});
@@ -56,10 +53,8 @@ final class Picker {
         if(id<=0)return;
         images.execute(()->{
             try{
-                URLConnection connection=new URL("https://ddragon.leagueoflegends.com/cdn/16.24.1/img/profileicon/"+id+".png").openConnection();
-                connection.setConnectTimeout(2500);connection.setReadTimeout(3000);
-                try(InputStream in=connection.getInputStream()){
-                    Bitmap bitmap=BitmapFactory.decodeStream(in);
+                {
+                    Bitmap bitmap=SecureImages.load("https://ddragon.leagueoflegends.com/cdn/16.24.1/img/profileicon/"+id+".png",1);
                     if(bitmap!=null)image.post(()->{if(Integer.valueOf(id).equals(image.getTag()))image.setImageBitmap(bitmap);});
                 }
             }catch(IOException ignored){}
@@ -74,11 +69,8 @@ final class Picker {
         images.execute(()->{
             if(artCache.get(name)==null){
                 try{
-                    URLConnection c=new URL("https://ddragon.leagueoflegends.com/cdn/img/champion/splash/"+name+".jpg").openConnection();
-                    c.setConnectTimeout(2500);c.setReadTimeout(4000);
-                    try(InputStream in=c.getInputStream()){
-                        BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=2;
-                        Bitmap bmp=BitmapFactory.decodeStream(in,null,opts);
+                    {
+                        Bitmap bmp=SecureImages.load("https://ddragon.leagueoflegends.com/cdn/img/champion/splash/"+name+".jpg",2);
                         if(bmp!=null)artCache.put(name,bmp);
                     }
                 }catch(IOException ignored){}
