@@ -87,6 +87,37 @@ final class Picker {
             if(bmp!=null)image.post(()->image.setImageBitmap(bmp));
         });
     }
+    static void skins(Activity host,JSONArray list,JSONArray art,Consumer<JSONObject> equip){
+        ScrollView scroll=new ScrollView(host);
+        LinearLayout rows=new LinearLayout(host);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(rows);
+        AlertDialog dialog=new AlertDialog.Builder(host).setTitle("Aspectos").setView(scroll)
+            .setNegativeButton("Cerrar",null).create();
+        for(int i=0;i<list.length();i++){
+            JSONObject skin=list.optJSONObject(i);
+            FrameLayout card=new FrameLayout(host);
+            int height=(int)(120*host.getResources().getDisplayMetrics().density);
+            ImageView image=new ImageView(host);
+            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            boolean available=skin.optBoolean("available",true);
+            if(!available)image.setAlpha(.38f);
+            card.addView(image,-1,height);
+            for(int k=0;art!=null && k<art.length();k++){
+                JSONObject entry=art.optJSONObject(k);
+                if(entry.optInt("id")==skin.optInt("id")){
+                    banner(image,entry.optString("art"),skin.optInt("id")/1000);break;
+                }
+            }
+            TextView title=Rift.text(host,(available?"":"🔒  ")+skin.optString("name"),16,Rift.IVORY);
+            title.setPadding(16,12,16,12);title.setBackgroundColor(0xcc04111c);
+            card.addView(title,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+            rows.addView(card,-1,height);
+            if(available)card.setOnClickListener(v->{dialog.dismiss();equip.accept(skin);});
+        }
+        dialog.show();Rift.skin(dialog);
+        dialog.getWindow().setLayout(-1,(int)(host.getResources().getDisplayMetrics().heightPixels*.72));
+    }
     static void show(Activity a,String title,JSONArray items,boolean portraits,Consumer<JSONObject> choose){
         int unit=(int)(a.getResources().getDisplayMetrics().density*8);
         LinearLayout root=new LinearLayout(a);
@@ -126,7 +157,7 @@ final class Picker {
                     if(!portraits && !friends && !spells)icon.setVisibility(View.GONE);
                     TextView text=new TextView(a);
                     text.setPadding(tiles?0:unit,unit,0,0);
-                    text.setTextColor(Rift.IVORY);text.setSingleLine();text.setEllipsize(TextUtils.TruncateAt.END);
+                    text.setTextColor(Rift.IVORY);text.setSingleLine(!friends);text.setEllipsize(TextUtils.TruncateAt.END);
                     text.setTextSize(tiles?13:16);
                     row.addView(text);
                 }
@@ -134,7 +165,7 @@ final class Picker {
                 if(portraits)portrait((ImageView)row.getChildAt(0),item.optInt("id")%60000);
                 if(friends)profile((ImageView)row.getChildAt(0),item.optInt("icon"));
                 if(spells)((ImageView)row.getChildAt(0)).setImageBitmap(Rift.icon(a,"summoner",item.optInt("id")));
-                ((TextView)row.getChildAt(1)).setText(item.optString("name")+(friends?"   ＋":""));
+                ((TextView)row.getChildAt(1)).setText(item.optString("name")+(friends?"  ·  "+(item.optBoolean("online")?"En línea":"Desconectado")+(item.optString("folder").isEmpty()?"":" / "+item.optString("folder")):""));
                 return row;
             }
         };

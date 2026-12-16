@@ -37,8 +37,8 @@ async function pending(get){
 async function wardrobe(get,id){
   const [all,ids]=await Promise.all([get('/lol-champ-select/v1/skin-carousel-skins'),
      get('/lol-champ-select/v1/pickable-skin-ids').catch(()=>null)])
-  return all.filter(x=>x.championId===id && !x.disabled && (Array.isArray(ids)?
-    ids.includes(x.id):x.isBase||x.unlocked||x.ownership?.owned)).map(x=>({id:x.id,name:x.name}))
+  return all.filter(x=>x.championId===id).map(x=>({id:x.id,name:x.name,
+    available:!x.disabled && (x.isBase || (Array.isArray(ids)?ids.includes(x.id):!!(x.unlocked||x.ownership?.owned)))}))
 }
 const roles=['TOP','JUNGLE','MIDDLE','BOTTOM','UTILITY','FILL']
 export async function execute(api,{action,a,b}) {
@@ -53,11 +53,12 @@ export async function execute(api,{action,a,b}) {
   }
   const local=session?.myTeam?.find(p=>p.cellId===session.localPlayerCellId)
   const current=session?.actions.flat().find(x=>x.actorCellId===session.localPlayerCellId && x.isInProgress && !x.completed)
+  const intent=session?.timer?.phase==='PLANNING'
   const locked=local?.championId>0 && (session.actions.flat().some(x=>x.type==='pick' &&
     x.actorCellId===local.cellId && x.completed) || session.timer?.phase==='FINALIZATION' ||
     !session.actions.flat().some(x=>x.type==='pick' && x.actorCellId===local.cellId))
   if(action==='state') {
-    const state={phase,turn:current?.type || '',actionId:current?.id ?? -1}
+    const state={phase,turn:intent?'intent':current?.type || '',actionId:intent?-1:current?.id ?? -1}
     if(['None','Lobby'].includes(phase))state.invites=await pending(get).catch(()=>[])
     if(phase==='Lobby'){
       const room=await get(lobby)
@@ -72,9 +73,10 @@ export async function execute(api,{action,a,b}) {
       const page=await get('/lol-perks/v1/currentpage').catch(()=>null)
       if(page?.id) state.page={id:page.id,name:page.name}
       state.spells=[local?.spell1Id||0,local?.spell2Id||0]
+      state.localCell=session.localPlayerCellId
       state.locked=locked?local.championId:0
       state.skin=local?.selectedSkinId||0
-      state.hover=current?.championId || 0
+      state.hover=intent?(local?.championPickIntent||0):current?.championId || 0
       state.enemy=(session.theirTeam||[]).map(({cellId,championId})=>({cellId,championId}))
       state.bans=session.actions.flat().filter(x=>x.type==='ban' && x.completed && x.championId>0).map(x=>x.championId)
       state.team=session.myTeam.map(({cellId,assignedPosition,championId,spell1Id,spell2Id})=>({cellId,assignedPosition,championId,spell1Id,spell2Id}))
@@ -88,7 +90,7 @@ export async function execute(api,{action,a,b}) {
     if(invite && (b==='decline'||invite.allowed))return post(inbox+'/'+encodeURIComponent(a)+'/'+b)
   }
   if(action==='lobby' && ['None','Lobby'].includes(phase) && a===-1)
-    return post(lobby,{isCustom:true,customGameLobby:{lobbyName:'DraftLink Practice',lobbyPassword:'',
+    return post(lobby,{isCustom:true,customGameLobby:{lobbyName:'DraftLink Practice',lobbyPassword:null,
       configuration:{gameMode:'PRACTICETOOL',gameMutator:'',gameServerRegion:'',mapId:11,
         mutators:{id:1},spectatorPolicy:'AllAllowed',teamSize:5}}})
   if(action==='lobby' && ['None','Lobby'].includes(phase) && [480,400,420,440,4310,2400,450,1750].includes(a))
@@ -113,11 +115,13 @@ export async function execute(api,{action,a,b}) {
     return post('/lol-matchmaking/v1/ready-check/'+action)
   if(session) {
     if(locked && action==='skins' && a===local.championId)return {skins:await wardrobe(get,a)}
-    if(locked && action==='skin' && b===local.championId && (await wardrobe(get,b)).some(s=>s.id===a))
+    if(locked && action==='skin' && b===local.championId && (await wardrobe(get,b)).some(s=>s.id===a && s.available))
       return api('PATCH',draft+'/my-selection',{selectedSkinId:a})
     if(action==='pages') return loadPages(api)
     if(action==='savePage') return savePage(api,a,b)
-    if(['ban','pick','hover'].includes(action) && current && current.id===b &&
+    if(intent && action==='hover' && b===-1 && Number.isInteger(a) && a>0)
+      return api('PATCH',draft+'/my-selection',{championPickIntent:a})
+    if(!intent && ['ban','pick','hover'].includes(action) && current && current.id===b &&
       (action===current.type || (action==='hover' && ['pick','ban'].includes(current.type))) && Number.isInteger(a) && a>0)
       return api('PATCH',draft+'/actions/'+current.id,{championId:a,completed:action!=='hover'})
     if(action==='spell' && local && [0,1].includes(a) && Number.isInteger(b) && b>0){

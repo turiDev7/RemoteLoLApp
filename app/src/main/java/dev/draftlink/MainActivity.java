@@ -245,7 +245,7 @@ public class MainActivity extends Activity {
                     } else if(action.equals("skins")){
                         JSONArray list=data.optJSONArray("skins");
                         if(list==null || list.length()==0)notice("No hay aspectos disponibles");
-                        else Picker.show(this,"Aspectos disponibles",list,false,item->request("skin",item.optInt("id"),a));
+                        else Picker.skins(this,list,artwork.optJSONArray(String.valueOf(a)),item->request("skin",item.optInt("id"),a));
                     } else pages(data.optJSONArray("pages"),Boolean.TRUE.equals(a));
                 } else if (read) {
                     if (!previous.equals(data.toString())) {
@@ -472,10 +472,13 @@ public class MainActivity extends Activity {
             for(int i=0;i<team.length();i++){
                 JSONObject p=team.optJSONObject(i);
                 int cid=p.optInt("championId");
+                if(cid==0 && ally && p.optInt("cellId")==state.optInt("localCell",-1) && !turn.equals("ban"))
+                    cid=state.optInt("hover");
                 LinearLayout row=new LinearLayout(this);
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                     new int[]{ally?0xff10425a:0xff512837,0xee020c15}));
+                row.addView(Rift.image(this,"champion",cid%60000),dp(50),dp(50));
                 if(ally && p.optInt("spell1Id")>0){
                     LinearLayout stack=new LinearLayout(this);stack.setOrientation(LinearLayout.VERTICAL);
                     for(String key:new String[]{"spell1Id","spell2Id"})stack.addView(Rift.image(this,"summoner",p.optInt(key)),dp(27),dp(27));
@@ -512,7 +515,7 @@ public class MainActivity extends Activity {
     }
     private void draftDock(JSONObject state,JSONArray champs,String turn,int id){
         boolean ban=turn.equals("ban");
-        if(ban||turn.equals("pick")){
+        if(ban||turn.equals("pick")||turn.equals("intent")){
             int hover=state.optInt("hover");
             LinearLayout buttons=new LinearLayout(this);
             TextView open=control(hover>0?"⌄  Cambiar":ban?"⌄   Elegir campeón para banear":"⌄   Elegir campeón",Rift.GOLD,()->
@@ -521,8 +524,13 @@ public class MainActivity extends Activity {
                         request("hover",c.optInt("id"),id);
                     else notice("Tu turno ha terminado");
                 }));
-            buttons.addView(open,new LinearLayout.LayoutParams(0,dp(46),1));
             if(hover>0){
+                ImageView portrait=Rift.image(this,"champion",hover%60000);
+                portrait.setContentDescription(Picker.name(champs,hover));
+                buttons.addView(portrait,dp(46),dp(46));
+            }
+            buttons.addView(open,new LinearLayout.LayoutParams(0,dp(46),1));
+            if(hover>0 && !turn.equals("intent")){
                 TextView lock=control((ban?"Banear ":"Fijar ")+Picker.name(champs,hover),Rift.BLUE,()->request(turn,hover,id));
                 buttons.addView(lock,new LinearLayout.LayoutParams(0,dp(46),1.6f));
             }

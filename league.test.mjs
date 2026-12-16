@@ -87,8 +87,21 @@ test('only equip an available skin for the currently locked champion',async()=>{
   const cmd={action:'skin',a:22001,b:22}
   await assert.rejects(execute(api,cmd))
   completed=true
-  assert.equal((await execute(api,{action:'skins',a:22})).skins.length,2)
+  assert.equal((await execute(api,{action:'skins',a:22})).skins.filter(s=>s.available).length,2)
   assert.deepEqual(await execute(api,cmd),{selectedSkinId:22001})
   await assert.rejects(execute(api,{...cmd,a:22002}))
   await assert.rejects(execute(api,{...cmd,b:23}))
+})
+test('planning exposes pick intent and rejects premature bans',async()=>{
+  const api=async(method,path,body)=>{
+    if(method==='PATCH')return {path,body}
+    if(path.endsWith('phase'))return 'ChampSelect'
+    return {timer:{phase:'PLANNING'},localPlayerCellId:1,myTeam:[{cellId:1,championPickIntent:22}],
+      actions:[[{actorCellId:1,id:70,type:'ban',isInProgress:true}]]}
+  }
+  const state=await execute(api,{action:'state'})
+  assert.equal(state.turn,'intent')
+  assert.equal(state.hover,22)
+  assert.deepEqual((await execute(api,{action:'hover',a:103,b:-1})).body,{championPickIntent:103})
+  await assert.rejects(execute(api,{action:'ban',a:103,b:70}))
 })
