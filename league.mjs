@@ -64,6 +64,28 @@ const roles=['TOP','JUNGLE','MIDDLE','BOTTOM','UTILITY','FILL']
 // Champion select uses these aliases in team slot order.
 const draftAliases=['Gromp','Murk Wolf','Raptor','Krug','Scuttle Crab']
 const draftNames=new Map()
+function draftProgress(session,actions){
+  const timer=session.timer || {}
+  const active=actions.filter(a=>a.isInProgress && !a.completed && ['ban','pick'].includes(a.type))
+  const stage=timer.phase==='PLANNING'?'planning':
+    active.some(a=>a.type==='ban')?'ban':active.some(a=>a.type==='pick')?'pick':
+    timer.phase==='FINALIZATION'?'finalization':'waiting'
+  const remaining=timer.adjustedTimeLeftInPhase ?? timer.timeLeftInPhase
+  const activeActions=[]
+  for(const type of ['ban','pick']){
+    const groups=session.actions || []
+    let order=0
+    for(const group of groups){
+      const matching=(Array.isArray(group)?group:[group]).filter(a=>a?.type===type)
+      if(!matching.length)continue
+      order++
+      for(const a of matching)if(a.isInProgress && !a.completed)
+        activeActions.push({cellId:a.actorCellId,type,order})
+    }
+  }
+  return {draftStage:stage,activeActions,
+    ...(timer.isInfinite || !Number.isFinite(remaining)?{}:{remainingMs:Math.max(0,remaining)})}
+}
 let pendingPick=null
 let chatCache={path:'',sent:[]}
 async function draftMember(get,player,actions){
@@ -192,6 +214,7 @@ export async function execute(api,{action,a,b}) {
       })))
     }
     if(session) {
+      Object.assign(state,draftProgress(session,actions))
       const page=await get('/lol-perks/v1/currentpage').catch(()=>null)
       if(page?.id) state.page={id:page.id,name:page.name}
       state.spells=[local?.spell1Id||0,local?.spell2Id||0]

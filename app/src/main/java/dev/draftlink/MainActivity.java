@@ -39,6 +39,16 @@ public class MainActivity extends Activity {
     private String previous = "";
     private int generation,mode=1,stateFailures;
     private long queueStart;
+    private long draftDeadline;
+    private TextView draftClock;
+    private final Runnable tickDraftClock=new Runnable(){
+        public void run(){
+            if(!visible || draftClock==null || draftDeadline==0)return;
+            long seconds=Math.max(0,(draftDeadline-SystemClock.elapsedRealtime()+999)/1000);
+            draftClock.setText(String.format(java.util.Locale.ROOT,"%d:%02d",seconds/60,seconds%60));
+            timer.postDelayed(this,250);
+        }
+    };
     private AlertDialog ready, chatDialog;
     private TextView chatHistory;
     private EditText chatInput;
@@ -367,7 +377,7 @@ public class MainActivity extends Activity {
         else if(bridge!=null && game.equals("valorant"))chooseGame();
         if(chatDialog!=null && chatDialog.isShowing())timer.post(chatPoll);
     }
-    public void onPause() { visible=false; QueueAlerts.inApp=false; if(updates!=null)updates.pause(); timer.removeCallbacks(poll);timer.removeCallbacks(chatPoll);timer.removeCallbacks(retryConnection); super.onPause(); }
+    public void onPause() { visible=false; QueueAlerts.inApp=false; if(updates!=null)updates.pause(); timer.removeCallbacks(poll);timer.removeCallbacks(chatPoll);timer.removeCallbacks(retryConnection);timer.removeCallbacks(tickDraftClock); super.onPause(); }
     public void onDestroy() { stopAlerts(); timer.removeCallbacks(chatPoll); if(chatDialog!=null)chatDialog.dismiss(); generation++; if(updates!=null)updates.close(); worker.shutdownNow(); super.onDestroy(); }
 
     private void request(String action, Object a, Object b) {
@@ -456,6 +466,14 @@ public class MainActivity extends Activity {
                             item->request("skin",item.optInt("id"),a));
                     } else pages(data.optJSONArray("pages"),Boolean.TRUE.equals(a));
                 } else if (read) {
+                    if(data.optString("phase").equals("ChampSelect")){
+                        draftDeadline=data.has("remainingMs")?SystemClock.elapsedRealtime()+data.optLong("remainingMs"):0;
+                        data.remove("remainingMs");
+                        timer.removeCallbacks(tickDraftClock);
+                        timer.post(tickDraftClock);
+                    }else{
+                        draftDeadline=0;draftClock=null;timer.removeCallbacks(tickDraftClock);
+                    }
                     if(!data.optString("phase").equals("ChampSelect") && chatDialog!=null)chatDialog.dismiss();
                     if (!previous.equals(data.toString())) {
                         previous = data.toString();
@@ -748,7 +766,7 @@ public class MainActivity extends Activity {
             new LinearLayout.LayoutParams(0,-2,1));
         for(int slot=0;slot<2;slot++){
             final int selectedSlot=slot,role=slot==0?first:second;
-            RoleIcon icon=new RoleIcon(this,role,true);
+            RoleIcon icon=new RoleIcon(this,role,true,priorityRole(state,role));
             icon.setBackground(Rift.frame(0xdd09202d,0xff397680,dp(1)));
             icon.setContentDescription((slot==0?"Principal":"Secundaria")+": "+(role<0?"Sin elegir":positions[role]));
             icon.setOnClickListener(v->positions(state,selectedSlot));
@@ -756,12 +774,12 @@ public class MainActivity extends Activity {
             lp.leftMargin=dp(6);row.addView(icon,lp);
         }
         add(row);
-        CheckBox highlight=new CheckBox(this);
-        highlight.setText(Language.t("Resaltar roles prioritarios"));
-        highlight.setChecked(getPreferences(MODE_PRIVATE).getBoolean("highlightPriority",true));
-        highlight.setOnCheckedChangeListener((button,checked)->
-            getPreferences(MODE_PRIVATE).edit().putBoolean("highlightPriority",checked).apply());
-        add(highlight);
+    }
+    private boolean priorityRole(JSONObject state,int role){
+        JSONArray priority=state.optJSONArray("priorityRoles");
+        for(int i=0;role>=0 && role<5 && priority!=null && i<priority.length();i++)
+            if(roles[role].equals(priority.optString(i)))return true;
+        return false;
     }
     private void positions(JSONObject state,int slot){
         int first=roleIndex(state.optString("first")),second=roleIndex(state.optString("second"));
@@ -773,16 +791,12 @@ public class MainActivity extends Activity {
         LinearLayout row=new LinearLayout(this);
         box.addView(row,-1,-2);
         AlertDialog dialog=new AlertDialog.Builder(this).setView(box).create();
-        JSONArray priority=state.optJSONArray("priorityRoles");
-        boolean highlight=getPreferences(MODE_PRIVATE).getBoolean("highlightPriority",true);
         for(int i=0;i<roles.length;i++){
             final int choice=i;
             LinearLayout item=new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);item.setGravity(Gravity.CENTER);
-            item.addView(new RoleIcon(this,i,i==first||i==second),-1,dp(48));
-            boolean scarce=false;
-            for(int j=0;highlight && priority!=null && j<priority.length();j++)
-                if(roles[i].equals(priority.optString(j)))scarce=true;
+            boolean scarce=priorityRole(state,i);
+            item.addView(new RoleIcon(this,i,i==first||i==second,scarce),-1,dp(48));
             TextView label=Rift.text(this,Language.t(positions[i]),11,scarce?Rift.BLUE:Rift.IVORY);
             label.setGravity(Gravity.CENTER);item.addView(label,-1,-2);
             if(scarce){
@@ -805,6 +819,7 @@ public class MainActivity extends Activity {
         dialog.getWindow().setGravity(Gravity.BOTTOM);
     }
     private void render(JSONObject state) {
+        draftClock=null;
         clear();
         String phase=state.optString("phase");
         if(!phase.equals(currentPhase))((ScrollView)panel.getParent()).scrollTo(0,0);
@@ -867,6 +882,7 @@ public class MainActivity extends Activity {
                 break;
             case "ChampSelect":
                 status.setText(Language.t("Selección"));
+                draftHeader(state);
                 incomingSwaps(state);
                 if(demo==null)button("Chat de selección",this::showChat);
                 if(demo==null)button("Dodge · Salir de la selección",()->Rift.skin(
@@ -880,6 +896,36 @@ public class MainActivity extends Activity {
         button(demo==null?"Desconectar":"Salir de la demo",this::pairing).setTextSize(12);
     }
 
+    private void draftHeader(JSONObject state){
+        String stage=state.optString("draftStage");
+        String label;
+        switch(stage){
+            case "planning":label="Prepick";break;
+            case "ban":label="Vetos";break;
+            case "pick":label="Elección";break;
+            case "finalization":label="Preparación final";break;
+            default:label="Esperando turno";
+        }
+        LinearLayout row=new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(Rift.frame(Rift.INK,0xff397680,dp(1)));
+        row.setPadding(dp(12),dp(8),dp(12),dp(8));
+        row.addView(Rift.text(this,label,18,Rift.GOLD),new LinearLayout.LayoutParams(0,-2,1));
+        if(draftDeadline>0){
+            draftClock=Rift.text(this,"",24,Rift.BLUE);
+            row.addView(draftClock,-2,-2);
+            timer.removeCallbacks(tickDraftClock);timer.post(tickDraftClock);
+        }
+        add(row);
+    }
+    private JSONObject activeDraftAction(JSONObject state,int cell){
+        JSONArray active=state.optJSONArray("activeActions");
+        for(int i=0;active!=null && i<active.length();i++){
+            JSONObject action=active.optJSONObject(i);
+            if(action!=null && action.optInt("cellId",-1)==cell)return action;
+        }
+        return null;
+    }
     private void draft(JSONObject state) {
         String turn=state.optString("turn");
         int id=state.optInt("actionId");
@@ -942,6 +988,16 @@ public class MainActivity extends Activity {
                     row.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
                 }else row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
                 int cell=p.optInt("cellId");
+                boolean self=ally && cell==state.optInt("localCell",-1);
+                JSONObject active=activeDraftAction(state,cell);
+                if(self || active!=null){
+                    LinearLayout marks=new LinearLayout(this);
+                    marks.setOrientation(LinearLayout.VERTICAL);
+                    if(self)marks.addView(Rift.text(this,"Tú",12,Rift.BLUE));
+                    if(active!=null)marks.addView(Rift.text(this,
+                        Language.t(active.optString("type").equals("ban")?"Vetos":"Elección")+" #"+active.optInt("order"),12,Rift.GOLD));
+                    row.addView(marks);
+                }
                 if(ally && cell!=state.optInt("localCell",-1) && queues[mode]!=-1){
                     TextView arrow=Rift.text(this,"↔",20,Rift.BLUE);
                     arrow.setGravity(Gravity.CENTER);
@@ -964,7 +1020,10 @@ public class MainActivity extends Activity {
                     row.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                         new int[]{0xee010914,0x9905111a,0x5505111a}));
                 }
-                banner.addView(row,-1,dp(60));add(banner);
+                banner.addView(row,-1,dp(60));
+                if(self || active!=null)
+                    banner.setForeground(Rift.frame(0x00000000,self?Rift.BLUE:Rift.GOLD,dp(2)));
+                add(banner);
             }
         }
     }
@@ -1007,11 +1066,16 @@ public class MainActivity extends Activity {
                 int id=swap.optInt("id",-1), cell=swap.optInt("cellId",-1);
                 if(id<0)continue;
                 String action=key.equals("positionSwaps")?"position":"order";
-                String name="Jugador "+(cell+1);
+                String name=Language.t("Invocador");
                 JSONArray team=state.optJSONArray("team");
                 for(int j=0;team!=null && j<team.length();j++){
                     JSONObject player=team.optJSONObject(j);
-                    if(player!=null && player.optInt("cellId",-2)==cell && !player.optString("name").isEmpty())name=player.optString("name");
+                    if(player!=null && player.optInt("cellId",-2)==cell){
+                        String role=player.optString("assignedPosition");
+                        String display=player.optString("name");
+                        if(!display.isEmpty())name=display;
+                        if(!role.isEmpty())name=display.isEmpty()?position(role):name+" · "+position(role);
+                    }
                 }
                 section(Language.t(action.equals("position")?"Solicitud de intercambio de rol":"Solicitud de intercambio de pick order")+" · "+name);
                 LinearLayout row=new LinearLayout(this);
@@ -1123,7 +1187,7 @@ public class MainActivity extends Activity {
             JSONObject swap=list.optJSONObject(i);
             int id=swap.optInt("id");
             String[] options={Language.t("Solicitar"),Language.t("Aceptar"),Language.t("Rechazar")};
-            button("Jugador "+(swap.optInt("cellId")+1)+" · "+swap.optString("state"),()->
+            button(Language.t("Invocador")+" · "+swap.optString("state"),()->
                 new AlertDialog.Builder(this).setTitle(title).setItems(options,(d,index)->
                     request(action,id,new String[]{"request","accept","decline"}[index])).show());
         }

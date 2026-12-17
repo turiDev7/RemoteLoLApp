@@ -94,6 +94,27 @@ test('expose priority positions and local autofill protection for role queues',a
   room.localMember={}
   assert.equal((await execute(api,{action:'state'})).autofill,undefined)
 })
+test('expose draft countdown and active action order without inventing infinite timers',async()=>{
+  const session={timer:{phase:'PLANNING',adjustedTimeLeftInPhase:12500},localPlayerCellId:0,
+    myTeam:[{cellId:0}],actions:[[{type:'ban',actorCellId:0}],
+      [{type:'pick',actorCellId:1,completed:true}],
+      [{type:'pick',actorCellId:0,isInProgress:true},{type:'pick',actorCellId:2,isInProgress:true}]]}
+  const api=async(_,path)=>path.endsWith('phase')?'ChampSelect':
+    path.endsWith('session')?session:null
+  let state=await execute(api,{action:'state'})
+  assert.equal(state.draftStage,'planning')
+  assert.equal(state.remainingMs,12500)
+  assert.deepEqual(state.activeActions,[{cellId:0,type:'pick',order:2},{cellId:2,type:'pick',order:2}])
+  session.timer={phase:'BAN_PICK',timeLeftInPhase:-10}
+  state=await execute(api,{action:'state'})
+  assert.equal(state.draftStage,'pick')
+  assert.equal(state.remainingMs,0)
+  session.timer={phase:'FINALIZATION',isInfinite:true,timeLeftInPhase:5000}
+  session.actions=[]
+  state=await execute(api,{action:'state'})
+  assert.equal(state.draftStage,'finalization')
+  assert.equal(state.remainingMs,undefined)
+})
 function draftTurn(type){
   return async(method,path,body)=>{
     if(method!=='GET')return {path,body}

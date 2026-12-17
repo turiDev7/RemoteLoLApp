@@ -10,14 +10,19 @@ final class RoleIcon extends View {
     private final int role;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final boolean selected;
+    private final boolean priority;
     private static final String[] files={"Top","Jungle","Mid","Bot","Support"};
     private static final Bitmap[] icons=new Bitmap[files.length];
     private Bitmap icon;
 
     RoleIcon(Context context,int role,boolean selected){
+        this(context,role,selected,false);
+    }
+    RoleIcon(Context context,int role,boolean selected,boolean priority){
         super(context);
         this.role=role;
         this.selected=selected;
+        this.priority=priority;
         if(role>=0 && role<files.length){
             if(icons[role]==null){
                 try(InputStream in=context.getAssets().open("roles/"+files[role]+".png")){
@@ -41,11 +46,15 @@ final class RoleIcon extends View {
             paint.setColor(Rift.GOLD);paint.setTextSize(25);paint.setTextAlign(Paint.Align.CENTER);
             c.drawText("?",24,33,paint);c.restore();return;
         }
-        if(selected){
+        if(priority){
             paint.setColor(Rift.BLUE);
-            shape(c,24,1,29,6,24,11,19,6);
+            shape(c,36,1,42,7,36,13,30,7);
             paint.setColor(Rift.INK);
-            shape(c,24,4,26,6,24,8,22,6);
+            shape(c,36,4,39,7,36,10,33,7);
+        }
+        if(selected){
+            paint.setColor(Rift.GOLD);
+            c.drawRect(15,46,33,48,paint);
         }
         if(icon!=null){
             paint.setColor(Color.WHITE);

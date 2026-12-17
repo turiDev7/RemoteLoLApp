@@ -41,9 +41,9 @@ final class Demo {
                 spells[index]=(Integer)b;break;
             case "search":phase="Matchmaking";started=System.nanoTime()/1000000L;break;
             case "cancel":case "decline":phase="Lobby";break;
-            case "practice":case "accept":phase="ChampSelect";break;
+            case "practice":case "accept":phase="ChampSelect";started=System.nanoTime()/1000000L;break;
             case "hover":hover=(Integer)a;break;
-            case "ban":ban=(Integer)a;turn="pick";hover=0;break;
+            case "ban":ban=(Integer)a;turn="pick";hover=0;started=System.nanoTime()/1000000L;break;
             case "pick":turn="";champion=(Integer)a;skin=champion*1000;hover=0;break;
             case "skins":
                 JSONArray source=skins.optJSONArray(String.valueOf(champion));
@@ -69,10 +69,14 @@ final class Demo {
                 if(ban>0)state.put("bans",new JSONArray().put(ban));
                 state.put("locked",champion).put("skin",skin).put("page",pages.getJSONObject(pageId-1))
                     .put("spells",new JSONArray().put(spells[0]).put(spells[1])).put("hover",hover);
+                state.put("localCell",0).put("draftStage",turn.equals("ban")?"ban":turn.equals("pick")?"pick":"finalization")
+                    .put("remainingMs",Math.max(0,30000-(System.nanoTime()/1000000L-started)))
+                    .put("activeActions",turn.isEmpty()?new JSONArray():new JSONArray().put(
+                        new JSONObject().put("cellId",0).put("type",turn).put("order",1)));
                 JSONArray team=new JSONArray();
-                team.put(new JSONObject().put("cellId",0).put("assignedPosition","MIDDLE")
+                team.put(new JSONObject().put("cellId",0).put("name","Tú").put("assignedPosition","MIDDLE")
                     .put("spell1Id",spells[0]).put("spell2Id",spells[1]).put("championId",turn.equals("pick")?hover:champion));
-                for(int i=1;i<5;i++)team.put(new JSONObject().put("cellId",i).put("assignedPosition",new String[]{"","JUNGLE","TOP","BOTTOM","UTILITY"}[i])
+                for(int i=1;i<5;i++)team.put(new JSONObject().put("cellId",i).put("name",new String[]{"","Luna#EUW","Draco#MID","Raptor","Scuttle Crab"}[i]).put("assignedPosition",new String[]{"","JUNGLE","TOP","BOTTOM","UTILITY"}[i])
                     .put("championId",new int[]{0,64,86,51,40}[i]).put("spell1Id",i==1?11:7).put("spell2Id",4));
                 state.put("team",team);
                 state.put("positionSwaps",new JSONArray("[{id:2,cellId:1,state:'Disponible'}]"));
