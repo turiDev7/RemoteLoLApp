@@ -70,7 +70,11 @@ function draftProgress(session,actions){
   const stage=timer.phase==='PLANNING'?'planning':
     active.some(a=>a.type==='ban')?'ban':active.some(a=>a.type==='pick')?'pick':
     timer.phase==='FINALIZATION'?'finalization':'waiting'
-  const remaining=timer.adjustedTimeLeftInPhase ?? timer.timeLeftInPhase
+  const milliseconds=[timer.adjustedTimeLeftInPhase,timer.timeLeftInPhase].find(Number.isFinite)
+  const seconds=[timer.adjustedTimeLeftInPhaseInSec,timer.timeLeftInPhaseInSec].find(Number.isFinite)
+  const remaining=milliseconds ?? (seconds===undefined?undefined:seconds*1000)
+  const total=Number.isFinite(timer.totalTimeInPhase)?timer.totalTimeInPhase:
+    Number.isFinite(timer.totalTimeInPhaseInSec)?timer.totalTimeInPhaseInSec*1000:0
   const activeActions=[]
   for(const type of ['ban','pick']){
     const groups=session.actions || []
@@ -84,7 +88,7 @@ function draftProgress(session,actions){
     }
   }
   return {draftStage:stage,activeActions,
-    ...(Number.isFinite(timer.totalTimeInPhase) && timer.totalTimeInPhase>0?{totalMs:timer.totalTimeInPhase}:{}),
+    ...(total>0?{totalMs:total}:{}),
     ...(timer.isInfinite || !Number.isFinite(remaining)?{}:{remainingMs:Math.max(0,remaining)})}
 }
 let pendingPick=null
@@ -181,8 +185,9 @@ export async function execute(api,{action,a,b}) {
   const actions=session?.actions?.flat() || []
   const nextPick=actions.find(x=>x.actorCellId===session?.localPlayerCellId && x.type==='pick' && !x.completed)
   const banDone=actions.some(x=>x.actorCellId===session?.localPlayerCellId && x.type==='ban' && x.completed)
-  const intent=session?.timer?.phase==='PLANNING' || (!current && banDone && !!nextPick)
-  const pickKey=nextPick ? String(session.gameId ?? '')+':'+session.localPlayerCellId+':'+nextPick.id : ''
+  const pickDone=actions.some(x=>x.actorCellId===session?.localPlayerCellId && x.type==='pick' && x.completed)
+  const intent=!pickDone && (session?.timer?.phase==='PLANNING' || (!current && banDone))
+  const pickKey=session ? String(session.gameId ?? '')+':'+session.localPlayerCellId : ''
   if(pendingPick && pendingPick.key!==pickKey)pendingPick=null
   if(action==='state' && current?.type==='pick' && pendingPick){
     if(current.championId===pendingPick.champion)pendingPick=null
@@ -333,7 +338,8 @@ export async function execute(api,{action,a,b}) {
       return api('PATCH',draft+'/my-selection',{selectedSkinId:a})
     if(action==='pages') return loadPages(api)
     if(action==='savePage') return savePage(api,a,b)
-    if(intent && action==='hover' && b===-1 && Number.isInteger(a) && a>0 && nextPick){
+    if(intent && action==='hover' && b===-1 && Number.isInteger(a) && a>0){
+      if(!nextPick){pendingPick={key:pickKey,champion:a};return {ok:true}}
       try{
         const result=await api('PATCH',draft+'/actions/'+nextPick.id,{championId:a,completed:false})
         pendingPick={key:pickKey,champion:a}

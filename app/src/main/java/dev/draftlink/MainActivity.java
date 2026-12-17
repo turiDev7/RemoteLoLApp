@@ -484,8 +484,9 @@ public class MainActivity extends Activity {
                         draftDeadline=0;draftDuration=0;draftClock=null;draftProgressBar=null;timer.removeCallbacks(tickDraftClock);
                     }
                     if(!data.optString("phase").equals("ChampSelect") && chatDialog!=null)chatDialog.dismiss();
-                    if (!previous.equals(data.toString())) {
-                        previous = data.toString();
+                    String signature=data.toString()+(draftDeadline>0?":timed":"");
+                    if (!previous.equals(signature)) {
+                        previous = signature;
                         info.setText(Language.t(""));
                         latest=data;
                         render(data);

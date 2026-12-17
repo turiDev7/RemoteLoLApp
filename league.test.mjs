@@ -378,6 +378,32 @@ test('planning exposes pick intent and rejects premature bans',async()=>{
   assert.deepEqual((await execute(api,{action:'hover',a:103,b:-1})).body,{championId:103,completed:false})
   await assert.rejects(execute(api,{action:'ban',a:103,b:70}))
 })
+test('uses second-based timers when millisecond fields are absent',async()=>{
+  const session={timer:{phase:'BAN_PICK',adjustedTimeLeftInPhaseInSec:7,totalTimeInPhaseInSec:30},
+    localPlayerCellId:0,myTeam:[{cellId:0}],actions:[[{type:'pick',actorCellId:0,isInProgress:true}]]}
+  const api=async(_,path)=>path.endsWith('phase')?'ChampSelect':path.endsWith('session')?session:null
+  const state=await execute(api,{action:'state'})
+  assert.equal(state.remainingMs,7000)
+  assert.equal(state.totalMs,30000)
+})
+
+test('stores a prepick after banning even before the pick action exists',async()=>{
+  let hasPick=false
+  const api=async(method,path)=>{
+    if(method==='PATCH')return {}
+    if(path.endsWith('phase'))return 'ChampSelect'
+    if(path.endsWith('currentpage'))return null
+    return {gameId:555,localPlayerCellId:0,myTeam:[{cellId:0}],timer:{phase:'BAN_PICK'},
+      actions:[[{actorCellId:0,id:1,type:'ban',completed:true}],
+        ...(hasPick?[[{actorCellId:0,id:2,type:'pick',isInProgress:true}]]:[])]}
+  }
+  assert.equal((await execute(api,{action:'state'})).turn,'intent')
+  await execute(api,{action:'hover',a:103,b:-1})
+  assert.equal((await execute(api,{action:'state'})).hover,103)
+  hasPick=true
+  assert.equal((await execute(api,{action:'state'})).hover,103)
+})
+
 test('preselects after a completed ban and hovers when the pick turn starts',async()=>{
   let turn=false
   const patches=[]
