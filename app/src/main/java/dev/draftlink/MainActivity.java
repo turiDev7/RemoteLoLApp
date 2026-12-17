@@ -452,7 +452,8 @@ public class MainActivity extends Activity {
                         JSONArray list=data.optJSONArray("skins");
                         if(list==null || list.length()==0)notice("No hay aspectos disponibles");
                         else Picker.skins(this,list,artwork.optJSONArray(String.valueOf(a)),
-                            latest==null?0:latest.optInt("skin"),item->request("skin",item.optInt("id"),a));
+                            latest==null?0:latest.optInt("skin"),demo==null?bridge:null,
+                            item->request("skin",item.optInt("id"),a));
                     } else pages(data.optJSONArray("pages"),Boolean.TRUE.equals(a));
                 } else if (read) {
                     if(!data.optString("phase").equals("ChampSelect") && chatDialog!=null)chatDialog.dismiss();

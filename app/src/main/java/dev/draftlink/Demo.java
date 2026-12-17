@@ -45,7 +45,17 @@ final class Demo {
             case "hover":hover=(Integer)a;break;
             case "ban":ban=(Integer)a;turn="pick";hover=0;break;
             case "pick":turn="";champion=(Integer)a;skin=champion*1000;hover=0;break;
-            case "skins":return new JSONObject().put("skins",skins.optJSONArray(String.valueOf(champion)));
+            case "skins":
+                JSONArray source=skins.optJSONArray(String.valueOf(champion));
+                JSONArray wardrobe=source==null?new JSONArray():new JSONArray(source.toString());
+                if(champion==164)for(int i=0;i<wardrobe.length();i++){
+                    JSONObject entry=wardrobe.getJSONObject(i);
+                    if(entry.optInt("id")==164002)entry.put("chromas",new JSONArray()
+                        .put(new JSONObject().put("id",164003).put("name","Tanzanita").put("available",true))
+                        .put(new JSONObject().put("id",164004).put("name","Aguamarina").put("available",false))
+                        .put(new JSONObject().put("id",164005).put("name","Obsidiana").put("available",true)));
+                }
+                return new JSONObject().put("skins",wardrobe);
             case "skin":skin=(Integer)a;break;
             case "state":
                 if(phase.equals("Matchmaking") && System.nanoTime()/1000000L-started>3500)phase="ReadyCheck";

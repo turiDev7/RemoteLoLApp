@@ -257,6 +257,18 @@ test('expose chroma ownership and equip only owned chromas of the locked champio
   assert.deepEqual(await execute(api,{action:'skin',a:22001,b:22}),{selectedSkinId:22001})
   await assert.rejects(execute(api,{action:'skin',a:22002,b:22}))
 })
+
+test('load chroma images only for the locked champion',async()=>{
+  const api=async(method,path,body,binary)=>{
+    if(path.endsWith('phase'))return 'ChampSelect'
+    if(path.includes('champion-chroma-images'))return {image:'aW1hZ2U=',path,binary}
+    return {localPlayerCellId:1,myTeam:[{cellId:1,championId:164}],actions:[[{type:'pick',actorCellId:1,completed:true}]]}
+  }
+  assert.deepEqual(await execute(api,{action:'chromaImage',a:164003}),{
+    image:'aW1hZ2U=',path:'/lol-game-data/assets/v1/champion-chroma-images/164/164003.png',binary:true})
+  await assert.rejects(execute(api,{action:'chromaImage',a:103003}))
+  await assert.rejects(execute(api,{action:'chromaImage',a:'../../secret'}))
+})
 test('planning exposes pick intent and rejects premature bans',async()=>{
   const api=async(method,path,body)=>{
     if(method==='PATCH')return {path,body}

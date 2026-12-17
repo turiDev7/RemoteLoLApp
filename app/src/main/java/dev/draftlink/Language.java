@@ -13,6 +13,8 @@ final class Language {
     private static final Map<String,String> words=new HashMap<>();
     static {
         String entries=
+            "Imagen no disponible|Image unavailable\n"+
+            "Aspecto base|Base skin\n"+
             "Autofill protegido|Autofill protected\nAutofill posible|Autofill possible\n"+
             "Resaltar roles prioritarios|Highlight priority roles\nPrioritario|Priority\n"+
             "Buscando el PC guardado…|Looking for the saved PC…\n"+

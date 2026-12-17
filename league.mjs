@@ -2,7 +2,7 @@ import {catalog,loadPages,savePage,friends} from './loadout.mjs'
 import https from 'node:https'
 import {readFileSync} from 'node:fs'
 
-export function league(method, path, body) {
+export function league(method, path, body, binary=false) {
   const file = process.env.LEAGUE_LOCKFILE || 'C:/Riot Games/League of Legends/lockfile'
   const [,,port,password] = readFileSync(file,'utf8').trim().split(':')
   if (!password || !/^\d+$/.test(port)) throw Error('Cliente no disponible')
@@ -11,6 +11,18 @@ export function league(method, path, body) {
     const req=https.request({hostname:'127.0.0.1', port, path, method,
       auth:'riot:'+password, rejectUnauthorized:false,
       headers:{'Content-Type':'application/json'}},res=>{
+      if(binary){
+        const chunks=[]
+        let size=0
+        res.on('data',chunk=>{
+          size+=chunk.length
+          if(size>1500000)req.destroy(Error('Imagen demasiado grande'))
+          else chunks.push(chunk)
+        })
+        res.on('end',()=>res.statusCode>=300?reject(Error('League HTTP '+res.statusCode)):
+          resolve({image:Buffer.concat(chunks).toString('base64')}))
+        return
+      }
       let data=''
       res.setEncoding('utf8')
       res.on('data',chunk=>{
@@ -46,7 +58,7 @@ async function wardrobe(get,id){
   return all.filter(x=>x.championId===id).map(x=>({id:x.id,name:x.name,
     available:owned(x),chromas:(x.chromas||[]).filter(c=>c.id).map(c=>({id:c.id,
       name:c.name || c.description || 'Chroma '+c.id,colors:c.colors||[],
-      available:!c.disabled && (Array.isArray(ids)?ids.includes(c.id) || !!c.ownership?.owned : !!(c.unlocked||c.ownership?.owned))}))}))
+      available:!c.disabled && !!(ids?.includes?.(c.id) || c.unlocked || c.ownership?.owned)}))}))
 }
 const roles=['TOP','JUNGLE','MIDDLE','BOTTOM','UTILITY','FILL']
 // Champion select uses these aliases in team slot order.
@@ -262,6 +274,9 @@ export async function execute(api,{action,a,b}) {
         })}
     }
     if(locked && action==='skins' && a===local.championId)return {skins:await wardrobe(get,a)}
+    if(locked && action==='chromaImage' && Number.isSafeInteger(a) &&
+      a>=0 && Math.floor(a/1000)===local.championId)
+      return api('GET','/lol-game-data/assets/v1/champion-chroma-images/'+local.championId+'/'+a+'.png',undefined,true)
     if(locked && action==='skin' && b===local.championId && (await wardrobe(get,b)).some(s=>
       (s.id===a && s.available) || (s.available && s.chromas.some(c=>c.id===a && c.available))))
       return api('PATCH',draft+'/my-selection',{selectedSkinId:a})

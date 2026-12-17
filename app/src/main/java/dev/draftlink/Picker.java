@@ -79,15 +79,20 @@ final class Picker {
             if(bmp!=null)image.post(()->image.setImageBitmap(bmp));
         });
     }
-    static void skins(Activity host,JSONArray list,JSONArray art,int selected,Consumer<JSONObject> equip){
+    private static ArrayList<JSONObject> availableFirst(JSONArray list){
+        ArrayList<JSONObject> items=new ArrayList<>();
+        for(int i=0;i<list.length();i++)if(list.optJSONObject(i)!=null)items.add(list.optJSONObject(i));
+        Collections.sort(items,(a,b)->Boolean.compare(b.optBoolean("available"),a.optBoolean("available")));
+        return items;
+    }
+    static void skins(Activity host,JSONArray list,JSONArray art,int selected,Bridge client,Consumer<JSONObject> equip){
         ScrollView scroll=new ScrollView(host);
         LinearLayout rows=new LinearLayout(host);
         rows.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(rows);
         AlertDialog dialog=new AlertDialog.Builder(host).setTitle(Language.t("Aspectos")).setView(scroll)
             .setNegativeButton(Language.t("Cerrar"),null).create();
-        for(int i=0;i<list.length();i++){
-            JSONObject skin=list.optJSONObject(i);
+        for(JSONObject skin:availableFirst(list)){
             FrameLayout card=new FrameLayout(host);
             int height=(int)(120*host.getResources().getDisplayMetrics().density);
             ImageView image=new ImageView(host);
@@ -109,43 +114,96 @@ final class Picker {
                 (active?"  ✓":""),16,Rift.IVORY);
             title.setPadding(16,12,16,12);title.setBackgroundColor(0xcc04111c);
             card.addView(title,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
-              JSONArray chromas=skin.optJSONArray("chromas");
-              if(chromas!=null && chromas.length()>0){
-                  Button more=new Button(host);
-                  more.setText(Language.t("Chromas"));
-                  card.addView(more,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.RIGHT));
-                  more.setOnClickListener(v->chromas(host,chromas,available,dialog,equip));
-              }
+            JSONArray variantsList=skin.optJSONArray("chromas");
             rows.addView(card,-1,height);
-            if(available)card.setOnClickListener(v->{dialog.dismiss();equip.accept(skin);});
+            if(available || (variantsList!=null && variantsList.length()>0))card.setOnClickListener(v->{
+                dialog.dismiss();
+                if(available && !isSelected(skin,selected))equip.accept(skin);
+                if(variantsList!=null && variantsList.length()>0)
+                    chromas(host,variantsList,skin,available,isSelected(skin,selected)?selected:skin.optInt("id"),
+                        skin.optInt("id")/1000,client,equip);
+            });
         }
         dialog.show();Rift.skin(dialog);
         dialog.getWindow().setLayout(-1,(int)(host.getResources().getDisplayMetrics().heightPixels*.72));
     }
-      private static void chromas(Activity host,JSONArray list,boolean skinAvailable,AlertDialog parent,Consumer<JSONObject> equip){
-          LinearLayout rows=new LinearLayout(host);
-          rows.setOrientation(LinearLayout.VERTICAL);
-          ScrollView scroll=new ScrollView(host);scroll.addView(rows);
-          AlertDialog dialog=new AlertDialog.Builder(host).setTitle(Language.t("Chromas")).setView(scroll)
-              .setNegativeButton(Language.t("Cerrar"),null).create();
-          for(int i=0;i<list.length();i++){
-              JSONObject chroma=list.optJSONObject(i);
-              boolean available=skinAvailable && chroma.optBoolean("available");
-              LinearLayout row=new LinearLayout(host);
-              row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(20,16,20,16);
-              JSONArray colors=chroma.optJSONArray("colors");
-              for(int j=0;colors!=null && j<colors.length();j++){
-                  View swatch=new View(host);
-                  try{swatch.setBackgroundColor(android.graphics.Color.parseColor(colors.optString(j)));}
-                  catch(IllegalArgumentException ignored){continue;}
-                  row.addView(swatch,36,36);
-              }
-              row.addView(Rift.text(host,(available?"  ":"  🔒  ")+chroma.optString("name"),16,Rift.IVORY));
-              rows.addView(row);
-              if(available)row.setOnClickListener(v->{dialog.dismiss();parent.dismiss();equip.accept(chroma);});
-          }
-          dialog.show();Rift.skin(dialog);
-      }
+    private static boolean isSelected(JSONObject skin,int selected){
+        if(skin.optInt("id")==selected)return true;
+        JSONArray variants=skin.optJSONArray("chromas");
+        for(int i=0;variants!=null && i<variants.length();i++)
+            if(variants.optJSONObject(i).optInt("id")==selected)return true;
+        return false;
+    }
+    private static final LruCache<Integer,Bitmap> chromaCache=new LruCache<>(32);
+    private static void chromaImage(ImageView image,TextView placeholder,int champion,int id,Bridge client){
+        image.setTag(id);
+        Bitmap cached=chromaCache.get(id);
+        if(cached!=null){image.setImageBitmap(cached);placeholder.setVisibility(View.GONE);return;}
+        images.execute(()->{
+            try{
+                Bitmap bitmap=null;
+                try{
+                    bitmap=SecureImages.load("https://raw.communitydragon.org/16.22/plugins/rcp-be-lol-game-data/global/default/v1/champion-chroma-images/"+champion+"/"+id+".png",1);
+                }catch(IOException ignored){}
+                if(bitmap==null && client!=null){
+                    String encoded=client.send("chromaImage",id,null).optString("image");
+                    byte[] data=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);
+                    bitmap=BitmapFactory.decodeByteArray(data,0,data.length);
+                }
+                if(bitmap!=null){
+                    chromaCache.put(id,bitmap);
+                    Bitmap loaded=bitmap;
+                    image.post(()->{
+                        if(Integer.valueOf(id).equals(image.getTag())){
+                            image.setImageBitmap(loaded);placeholder.setVisibility(View.GONE);
+                        }
+                    });
+                }
+            }catch(Exception ignored){}
+        });
+    }
+    private static void chromas(Activity host,JSONArray list,JSONObject skin,boolean skinAvailable,int selected,int champion,
+                                Bridge client,Consumer<JSONObject> equip){
+        int height=(int)(135*host.getResources().getDisplayMetrics().density);
+        LinearLayout rows=new LinearLayout(host);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroll=new ScrollView(host);scroll.addView(rows);
+        AlertDialog dialog=new AlertDialog.Builder(host).setTitle(Language.t("Chromas")).setView(scroll)
+            .setNegativeButton(Language.t("Cerrar"),null).create();
+        if(skinAvailable){
+            Button base=new Button(host);
+            base.setText(Language.t("Aspecto base")+(selected==skin.optInt("id")?" ✓":""));
+            rows.addView(base,-1,-2);
+            base.setOnClickListener(v->{dialog.dismiss();if(selected!=skin.optInt("id"))equip.accept(skin);});
+        }
+        LinearLayout row=null;
+        int index=0;
+        for(JSONObject chroma:availableFirst(list)){
+            if(index++%2==0){
+                row=new LinearLayout(host);rows.addView(row,-1,-2);
+            }
+            boolean available=skinAvailable && chroma.optBoolean("available");
+            FrameLayout card=new FrameLayout(host);
+            LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(0,height,1);
+            cell.setMargins(4,4,4,4);row.addView(card,cell);
+            ImageView image=new ImageView(host);
+            image.setBackgroundColor(Rift.INK);
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            if(!available)image.setAlpha(.45f);
+            TextView placeholder=Rift.text(host,Language.t("Imagen no disponible"),12,Rift.IVORY);
+            placeholder.setGravity(Gravity.CENTER);
+            card.addView(image,-1,-1);
+            card.addView(placeholder,new FrameLayout.LayoutParams(-1,-1));
+            int id=chroma.optInt("id");
+            chromaImage(image,placeholder,champion,id,client);
+            TextView label=Rift.text(host,(available?"":"🔒  ")+chroma.optString("name")+(id==selected?"  ✓":""),13,Rift.IVORY);
+            label.setPadding(8,6,8,6);label.setBackgroundColor(0xdd04111c);
+            card.addView(label,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+            if(available)card.setOnClickListener(v->{dialog.dismiss();if(id!=selected)equip.accept(chroma);});
+        }
+        if(index%2!=0 && row!=null)row.addView(new View(host),new LinearLayout.LayoutParams(0,1,1));
+        dialog.show();Rift.skin(dialog);
+    }
     static void show(Activity a,String title,JSONArray items,boolean portraits,Consumer<JSONObject> choose){
         show(a,title,items,portraits,false,choose);
     }
