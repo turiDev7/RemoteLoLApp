@@ -10,26 +10,54 @@ La aplicación está diseñada para la fase previa a la partida. El cliente de L
 
 **Versión 0.8.2** · Android 8 o posterior · Windows x64
 
-## Interfaz
+## Capturas
 
-| Windows · Vinculación | Android · Sala de demostración |
+| Conector de Windows | Vinculación Android |
 | --- | --- |
-| ![Ventana de vinculación de Windows](docs/screenshots/windows.png) | <img src="docs/screenshots/android-lobby.png" width="270" alt="Sala de Android en modo demo"> |
+| ![QR y PIN de Windows](docs/screenshots/windows.png) | <img src="docs/screenshots/android-start.png" width="250" alt="Vinculación Android"> |
 
-| Android · Confirmación | Android · Selección |
+### League of Legends
+
+| Sala | Modos | Posiciones prioritarias |
+| --- | --- | --- |
+| <img src="docs/screenshots/android-lobby.png" width="230" alt="Sala de League"> | <img src="docs/screenshots/android-modes.png" width="230" alt="Modos de League"> | <img src="docs/screenshots/android-roles.png" width="230" alt="Posiciones prioritarias"> |
+
+| Amigos | Confirmación | Selector de campeones |
+| --- | --- | --- |
+| <img src="docs/screenshots/android-friends.png" width="230" alt="Selector de amigos"> | <img src="docs/screenshots/android-ready.png" width="230" alt="Confirmación de partida"> | <img src="docs/screenshots/android-champions.png" width="230" alt="Selector de campeones"> |
+
+| Selección | Picks rivales simultáneos | Aspectos |
+| --- | --- | --- |
+| <img src="docs/screenshots/android-draft.png" width="230" alt="Selección de campeón"> | <img src="docs/screenshots/android-enemy-turns.png" width="230" alt="Dos contadores rivales"> | <img src="docs/screenshots/android-skins.png" width="230" alt="Aspectos de campeón"> |
+
+| Páginas de runas | Editor de runas |
 | --- | --- |
-| <img src="docs/screenshots/android-ready.png" width="270" alt="Confirmación de partida en Android"> | <img src="docs/screenshots/android-draft.png" width="270" alt="Selección de campeones en Android"> |
+| <img src="docs/screenshots/android-runes.png" width="230" alt="Páginas de runas"> | <img src="docs/screenshots/android-rune-editor.png" width="230" alt="Editor de runas"> |
 
-Las capturas de Android proceden de la demo instalada en un emulador. La ventana de Windows se renderizó con un QR y un PIN ficticios. No se muestran credenciales de una sesión real.
+### VALORANT
+
+| Sala | Modos de juego | Búsqueda |
+| --- | --- | --- |
+| <img src="docs/screenshots/valorant-lobby.png" width="230" alt="Sala de VALORANT"> | <img src="docs/screenshots/valorant-modes.png" width="230" alt="Modos de VALORANT"> | <img src="docs/screenshots/valorant-queue.png" width="230" alt="Búsqueda de VALORANT"> |
+
+| Selección | Agentes | Colección |
+| --- | --- | --- |
+| <img src="docs/screenshots/valorant-select.png" width="230" alt="Selección de agente"> | <img src="docs/screenshots/valorant-agents.png" width="230" alt="Selector de agentes"> | <img src="docs/screenshots/valorant-collection.png" width="230" alt="Colección de armas"> |
+
+| Aspectos de un arma |
+| --- |
+| <img src="docs/screenshots/valorant-skins.png" width="230" alt="Aspectos y variantes"> |
+
+Las capturas de Android proceden de las demos sin conexión en el emulador. El conector de Windows muestra un QR y un PIN ficticios. No se muestran credenciales reales.
 
 ## Qué puedes hacer
 
 - **Salas y colas** — Crear o abandonar salas, elegir modo y posiciones, buscar o cancelar partidas y aceptar o rechazar la confirmación.
 - **Amigos** — Invitar desde carpetas expandibles que reflejan la organización del cliente. Los desconectados aparecen en un grupo separado. También puedes responder a invitaciones recibidas.
-- **Selección** — Buscar campeones por nombre, preseleccionar, vetar y fijar cuando corresponda a tu turno. Consultar aliados e intercambiar posiciones u orden si League lo permite.
+- **Selección** — Buscar campeones por nombre o posición, preseleccionar, vetar y fijar. Consultar nombres públicos, contadores de turno e intercambios disponibles. Las posiciones prioritarias se marcan cuando el cliente las comunica.
 - **Configuración** — Cambiar hechizos, editar páginas de runas y elegir aspectos disponibles del campeón fijado.
 - **Chat** — Leer y enviar mensajes de selección. El historial se actualiza automáticamente mientras el chat está abierto.
-- **Avisos** — Recibir notificaciones de partida encontrada en segundo plano, responder desde la notificación y silenciar el sonido desde la pantalla de modos. El sonido incluido es una señal original inspirada en League.
+- **Avisos** — Activa **Autoaceptar partidas** en League para aceptar confirmaciones pendientes. También puedes responder manualmente desde la app o la notificación. Concede el permiso de notificaciones para los avisos en segundo plano. El sonido original inspirado en League se puede silenciar desde la pantalla de modos.
 - **Idioma** — Pulsa la bandera en Android para cambiar entre español e inglés. La preferencia se guarda.
 - **Actualizaciones** — Consultar las releases de GitHub desde Android o Windows. La instalación requiere confirmación cuando corresponde.
 
@@ -37,19 +65,32 @@ Los modos y acciones disponibles dependen del cliente, la región y la fase de l
 
 ## Cómo conectar
 
-1. Descarga los paquetes de la sección [Releases](https://github.com/turiDev7/RemoteLoLApp/releases) si hay una versión publicada. También puedes compilar el proyecto siguiendo las instrucciones de desarrollo.
+1. Descarga `DraftLink.apk` y `DraftLink-Windows.zip` desde [Releases](https://github.com/turiDev7/RemoteLoLApp/releases) cuando haya una versión publicada. Si todavía no hay releases, compila ambos paquetes siguiendo las instrucciones de desarrollo.
 2. Extrae **todo** `DraftLink-Windows.zip` y ejecuta `DraftLink.exe` desde la carpeta portable. Abre League en el PC.
 3. Haz doble clic en el icono de la bandeja de Windows para ver el QR y el PIN.
-4. Abre la app Android y escanea el QR o introduce el PIN de ocho cifras. Ambos dispositivos deben estar en la misma red privada.
+4. Instala el APK en Android y permite la instalación desde esa fuente si se solicita. Escanea el QR o introduce el PIN de ocho cifras. Ambos dispositivos deben estar en la misma red privada.
 5. Cierra la ventana de Windows para dejar el puente en la bandeja. Android mostrará la fase del cliente y reconectará cuando sea posible.
 
 Si falla el PIN, prueba el QR y comprueba la red privada y el firewall. Los códigos caducan. Generar códigos nuevos invalida la vinculación anterior. No abras puertos en el router ni compartas códigos activos.
 
 Para una instalación de League personalizada, configura `LEAGUE_LOCKFILE` con la ruta del lockfile. No publiques ese archivo ni sus credenciales.
 
+## Jugar con League of Legends
+
+1. Abre League en el PC, vincula Android y elige **League of Legends**.
+2. Selecciona modo y posiciones. Invita amigos o responde a invitaciones. El rombo azul indica una posición prioritaria comunicada por el cliente.
+3. Activa la autoaceptación si quieres y pulsa **Buscar partida**. Puedes cancelar la búsqueda o responder manualmente.
+4. En selección, elige un campeón y confirma el veto o la elección. El reloj muestra la fase y los jugadores activos. Los picks rivales aparecen en rojo, incluso cuando eligen dos a la vez.
+5. Usa los controles para cambiar hechizos y runas. Tras fijar un campeón, elige un aspecto o chroma disponible. Abre el chat o solicita un intercambio cuando el cliente lo permita.
+
+La vigilancia en segundo plano requiere que Android siga conectado. Android puede cerrar la aplicación en segundo plano. La aceptación depende de que el cliente del PC y la red estén disponibles.
+
 ## VALORANT
 
-Con VALORANT abierto y la sesión iniciada en Riot Client, elige VALORANT en Android después de vincular el PC. Puedes invitar amigos, elegir una cola disponible, iniciar o cancelar la búsqueda y preseleccionar o fijar manualmente un agente. La selección de los aliados se actualiza mientras la pantalla está abierta.
+1. Abre VALORANT e inicia sesión en Riot Client en el PC. Tras vincular Android, elige **VALORANT**.
+2. Abre **Modos de juego** y selecciona una cola disponible. Invita amigos, inicia la búsqueda o cancélala.
+3. Preselecciona y fija manualmente un agente disponible. Las selecciones de aliados se actualizan mientras la pantalla está abierta.
+4. Abre **Colección de aspectos**, elige un arma y equipa una variante que poseas cuando el cliente lo permita.
 
 La colección muestra aspectos disponibles según los datos de propiedad del cliente, con imágenes del catálogo público. Puedes cambiar el aspecto equipado desde la sala o durante la búsqueda cuando Riot acepte la operación.
 
@@ -62,12 +103,12 @@ En Android pulsa **Probar sin PC** y elige League o VALORANT. La demo de League 
 ## Cómo funciona
 
 ```text
-Android ── HTTPS local :8787 ──► Puente Node.js ──► Cliente de League
+Android ── HTTPS local :8787 ──► Puente Node.js ──► Cliente del juego / servicios de Riot
    └──── descubrimiento UDP :8788 ────┘
                           Bandeja Windows (C#)
 ```
 
-Android verifica la huella del certificado del puente. El QR contiene un secreto de un solo uso y el PIN utiliza un intercambio SRP. La sesión se mantiene en la red local. El puente accede a la API local del cliente de League para consultar el estado y ejecutar las acciones solicitadas.
+Android verifica la huella del certificado del puente. El QR contiene un secreto de un solo uso y el PIN utiliza un intercambio SRP. La sesión entre dispositivos se mantiene en la red local. El puente consulta el cliente de League o los servicios de VALORANT para ejecutar las acciones solicitadas.
 
 Usa una red de confianza y permite el tráfico de Windows solo en redes privadas. Android puede solicitar permisos de cámara, notificaciones e instalación de actualizaciones.
 
@@ -93,6 +134,8 @@ gradle :app:assembleDebug
 ```
 
 El script de recursos obtiene retratos de Data Dragon y CommunityDragon. El repositorio no incluye el wrapper de Gradle. Para actualizar una instalación existente, firma el APK con la misma clave que la versión instalada.
+
+El APK de depuración se guarda en `app/build/outputs/apk/debug/app-debug.apk` y el paquete de Windows en `build/DraftLink-Windows.zip`. Estas compilaciones locales sirven para probar la aplicación cuando no hay una release publicada.
 
 ### Actualización local durante el desarrollo
 
