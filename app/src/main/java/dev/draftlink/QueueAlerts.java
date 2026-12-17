@@ -14,7 +14,8 @@ public final class QueueAlerts extends Service {
     private volatile boolean accepted;
     private Bridge lastClient;
     private boolean found;
-    private volatile long lastAccept;
+    private static long lastAccept;
+    private static Bridge acceptedClient;
     private final Handler timer=new Handler(Looper.getMainLooper());
     private final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private NotificationManager notifications;
@@ -30,6 +31,23 @@ public final class QueueAlerts extends Service {
 
     static void setAutoAccept(Context context,boolean enabled){
         context.getSharedPreferences("league",0).edit().putBoolean("autoAccept",enabled).apply();
+    }
+
+    static synchronized boolean tryAutoAccept(Context context,Bridge client)throws Exception{
+        if(client==null || connection!=client || !autoAccept(context))return false;
+        long now=SystemClock.elapsedRealtime();
+        if(acceptedClient==client && now-lastAccept<=3000)return false;
+        if(!client.send("readyStatus",null,null).optBoolean("pending"))return false;
+        JSONObject result=client.send("accept",null,"notification");
+        if(result.optBoolean("ok")){
+            acceptedClient=client;lastAccept=SystemClock.elapsedRealtime();
+            return true;
+        }
+        return false;
+    }
+
+    static synchronized void resetAutoAccept(Bridge client){
+        if(acceptedClient==client){acceptedClient=null;lastAccept=0;}
     }
 
     @Override public void onCreate(){
@@ -74,17 +92,14 @@ public final class QueueAlerts extends Service {
         Bridge client=connection;
         if(!running)return;
         if(client==null){lastClient=null;accepted=false;found=false;clearOffer();timer.postDelayed(tick,1200);return;}
-        if(lastClient!=client){lastClient=client;accepted=false;found=false;lastAccept=0;clearOffer();}
+        if(lastClient!=client){lastClient=client;accepted=false;found=false;clearOffer();}
         worker.execute(()->{
             JSONObject state=null;
             boolean didAccept=false;
             try{
                 state=client.send("readyStatus",null,null);
-                if(state.optBoolean("pending") && autoAccept(this) && SystemClock.elapsedRealtime()-lastAccept>3000 && connection==client){
-                    JSONObject result=client.send("accept",null,"notification");
-                    didAccept=result.optBoolean("ok");
-                    if(didAccept)lastAccept=SystemClock.elapsedRealtime();
-                }
+                if(!"ReadyCheck".equals(state.optString("phase")))resetAutoAccept(client);
+                if(state.optBoolean("pending"))didAccept=tryAutoAccept(this,client);
             }catch(Exception ignored){}
             JSONObject result=state;
             boolean sent=didAccept;
@@ -93,7 +108,7 @@ public final class QueueAlerts extends Service {
                 if(connection!=client){timer.post(tick);return;}
                 if(result!=null && result.has("phase")){
                     String phase=result.optString("phase");
-                    if(!phase.equals("ReadyCheck")){accepted=false;found=false;lastAccept=0;}
+                    if(!phase.equals("ReadyCheck")){accepted=false;found=false;}
                     if(result.optBoolean("pending") && !found){found=true;showFound();}
                     if(sent || result.optBoolean("accepted"))notifyAccepted(this);
                     if(phase.equals("ChampSelect") && !previousPhase.equals(phase))showChampSelect();

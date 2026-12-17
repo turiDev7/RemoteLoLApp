@@ -315,6 +315,23 @@ public class MainActivity extends Activity {
                 QueueAlerts.connection=result;
                 game="";
                 chooseGame();
+                if(QueueAlerts.autoAccept(this) && getPreferences(MODE_PRIVATE).getBoolean("resumeLeague",false))
+                    openLeague();
+    }
+    private void leaveLeague(){
+        getPreferences(MODE_PRIVATE).edit().putBoolean("resumeLeague",false).apply();
+        chooseGame();
+    }
+    private void openLeague(){
+        getPreferences(MODE_PRIVATE).edit().putBoolean("resumeLeague",true).apply();
+        game="lol";
+        autoAccept.setText(Language.t("Autoaceptar partidas"));
+        autoAccept.setVisibility(View.VISIBLE);
+        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},9);
+        else startAlerts();
+        clear();status.setText(Language.t("PC conectado"));button("Cambiar juego",this::leaveLeague);
+        previous="";poll.run();
     }
     private void chooseGame(){
         game="";
@@ -322,16 +339,7 @@ public class MainActivity extends Activity {
         timer.removeCallbacks(poll);
         stopAlerts();
         clear();status.setText(Language.t("Elige un juego"));info.setText(Language.t(""));
-        button("League of Legends",()->{
-            game="lol";
-            autoAccept.setText(Language.t("Autoaceptar partidas"));
-            autoAccept.setVisibility(View.VISIBLE);
-            if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
-                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},9);
-            else startAlerts();
-            clear();status.setText(Language.t("PC conectado"));button("Cambiar juego",this::chooseGame);
-            previous="";poll.run();
-        });
+        button("League of Legends",this::openLeague);
         button("VALORANT",()->{
             game="valorant";
             startActivityForResult(new android.content.Intent(this,ValorantActivity.class),14);
@@ -349,6 +357,7 @@ public class MainActivity extends Activity {
         if(updates!=null)updates.resume();
         if(demoMenu)return;
         if(bridge==null && demo==null && QueueAlerts.connection!=null)bridge=QueueAlerts.connection;
+        if(game.equals("lol") && bridge!=null && demo==null)startAlerts();
         if(!reconnectAttempted && bridge==null && demo==null){
             reconnectAttempted=true;
         }
@@ -378,7 +387,17 @@ public class MainActivity extends Activity {
         if (!read) info.setText(Language.t(query?"Cargando…":"Enviando…"));
         worker.execute(() -> {
             JSONObject result;
-            try { result = preview==null?client.send(action,a,b):preview.send(action,a,b); }
+            try {
+                result = preview==null?client.send(action,a,b):preview.send(action,a,b);
+                if(preview==null && read && !"ReadyCheck".equals(result.optString("phase")))
+                    QueueAlerts.resetAutoAccept(client);
+                if(preview==null && read && "ReadyCheck".equals(result.optString("phase")) &&
+                    QueueAlerts.autoAccept(this)){
+                    try{
+                        if(QueueAlerts.tryAutoAccept(this,client))runOnUiThread(()->QueueAlerts.notifyAccepted(this));
+                    }catch(Exception ignored){} // The next poll retries while the check is active.
+                }
+            }
             catch (Exception e) { result = null; }
             JSONObject data = result;
             runOnUiThread(() -> {
