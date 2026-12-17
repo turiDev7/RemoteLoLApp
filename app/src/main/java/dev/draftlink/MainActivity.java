@@ -716,6 +716,12 @@ public class MainActivity extends Activity {
     }
     private void lobbyPositions(JSONObject state){
         int first=roleIndex(state.optString("first")),second=roleIndex(state.optString("second"));
+        String autofill=state.optString("autofill");
+        if(!autofill.isEmpty()){
+            TextView status=Rift.text(this,Language.t(autofill.equals("protected")?"Autofill protegido":"Autofill posible"),14,
+                autofill.equals("protected")?Rift.BLUE:Rift.GOLD);
+            add(status);
+        }
         LinearLayout row=new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.addView(Rift.text(this,"Tus posiciones",15,Rift.GOLD),
@@ -730,6 +736,12 @@ public class MainActivity extends Activity {
             lp.leftMargin=dp(6);row.addView(icon,lp);
         }
         add(row);
+        CheckBox highlight=new CheckBox(this);
+        highlight.setText(Language.t("Resaltar roles prioritarios"));
+        highlight.setChecked(getPreferences(MODE_PRIVATE).getBoolean("highlightPriority",true));
+        highlight.setOnCheckedChangeListener((button,checked)->
+            getPreferences(MODE_PRIVATE).edit().putBoolean("highlightPriority",checked).apply());
+        add(highlight);
     }
     private void positions(JSONObject state,int slot){
         int first=roleIndex(state.optString("first")),second=roleIndex(state.optString("second"));
@@ -741,13 +753,22 @@ public class MainActivity extends Activity {
         LinearLayout row=new LinearLayout(this);
         box.addView(row,-1,-2);
         AlertDialog dialog=new AlertDialog.Builder(this).setView(box).create();
+        JSONArray priority=state.optJSONArray("priorityRoles");
+        boolean highlight=getPreferences(MODE_PRIVATE).getBoolean("highlightPriority",true);
         for(int i=0;i<roles.length;i++){
             final int choice=i;
             LinearLayout item=new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);item.setGravity(Gravity.CENTER);
             item.addView(new RoleIcon(this,i,i==first||i==second),-1,dp(48));
-            TextView label=Rift.text(this,positions[i],11,Rift.IVORY);
+            boolean scarce=false;
+            for(int j=0;highlight && priority!=null && j<priority.length();j++)
+                if(roles[i].equals(priority.optString(j)))scarce=true;
+            TextView label=Rift.text(this,Language.t(positions[i]),11,scarce?Rift.BLUE:Rift.IVORY);
             label.setGravity(Gravity.CENTER);item.addView(label,-1,-2);
+            if(scarce){
+                TextView badge=Rift.text(this,Language.t("Prioritario"),10,Rift.BLUE);
+                badge.setGravity(Gravity.CENTER);item.addView(badge,-1,-2);
+            }
             item.setOnClickListener(v->{
                 int a=first,b=second;
                 if(slot==0){if(choice==b)b=a;a=choice;}

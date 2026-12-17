@@ -158,6 +158,13 @@ export async function execute(api,{action,a,b}) {
       const localMember=room.localMember || (room.members||[]).find(p=>p.isLocalPlayer)
       state.first=localMember?.firstPositionPreference || ''
       state.second=localMember?.secondPositionPreference || ''
+      state.priorityRoles=Array.isArray(room.scarcePositions)?room.scarcePositions.filter(p=>roles.slice(0,5).includes(p)):[]
+      if([400,420,440].includes(state.queue) && localMember){
+        const protectedFill=localMember.autoFillProtectedForPromos || localMember.autoFillProtectedForRemedy ||
+          localMember.autoFillProtectedForSoloing || localMember.autoFillProtectedForStreaking
+        if(protectedFill || localMember.autoFillEligible===false)state.autofill='protected'
+        else if(localMember.autoFillEligible===true)state.autofill='possible'
+      }
       state.members=await Promise.all((room.members||[]).map(async p=>({
         name:((p.nameVisibilityType && !['VISIBLE','UNHIDDEN'].includes(String(p.nameVisibilityType).toUpperCase()))
           ? 'Invocador' : await memberName(get,p)) || (p.isLocalPlayer?'Tú':'Invocador'),

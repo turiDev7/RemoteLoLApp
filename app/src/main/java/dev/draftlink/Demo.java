@@ -51,6 +51,10 @@ final class Demo {
                 if(phase.equals("Matchmaking") && System.nanoTime()/1000000L-started>3500)phase="ReadyCheck";
                 JSONObject state=new JSONObject().put("phase",phase).put("turn",turn).put("actionId",turn.equals("ban")?1:2);
                 state.put("invites",invites).put("queue",queue).put("first",first).put("second",second).put("members",new JSONArray("[{name:'Tú',leader:true,first:'"+first+"',second:'"+second+"',icon:29},{name:'Luna#EUW',first:'JUNGLE',second:'TOP',icon:7}]"));
+                if(queue==400 || queue==420 || queue==440){
+                    state.put("priorityRoles",new JSONArray().put("JUNGLE").put("UTILITY"));
+                    state.put("autofill","possible");
+                }
                 state.put("enemy",new JSONArray("[{cellId:5,championId:103},{cellId:6,championId:22},{cellId:7,championId:0},{cellId:8,championId:0},{cellId:9,championId:0}]"));
                 if(ban>0)state.put("bans",new JSONArray().put(ban));
                 state.put("locked",champion).put("skin",skin).put("page",pages.getJSONObject(pageId-1))

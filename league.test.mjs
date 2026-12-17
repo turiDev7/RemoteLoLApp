@@ -51,6 +51,25 @@ test('expose the local position preferences for lobby controls',async()=>{
   assert.equal(state.first,'MIDDLE')
   assert.equal(state.second,'TOP')
 })
+
+test('expose priority positions and local autofill protection for role queues',async()=>{
+  const room={gameConfig:{queueId:420},scarcePositions:['JUNGLE','UTILITY','INVALID'],
+    localMember:{autoFillEligible:true},members:[]}
+  const api=async(_,path)=>path.endsWith('phase')?'Lobby':path.endsWith('received-invitations')?[]:room
+  let state=await execute(api,{action:'state'})
+  assert.deepEqual(state.priorityRoles,['JUNGLE','UTILITY'])
+  assert.equal(state.autofill,'possible')
+  room.localMember.autoFillProtectedForStreaking=true
+  state=await execute(api,{action:'state'})
+  assert.equal(state.autofill,'protected')
+  room.localMember={autoFillEligible:false}
+  assert.equal((await execute(api,{action:'state'})).autofill,'protected')
+  room.gameConfig.queueId=450
+  assert.equal((await execute(api,{action:'state'})).autofill,undefined)
+  room.gameConfig.queueId=420
+  room.localMember={}
+  assert.equal((await execute(api,{action:'state'})).autofill,undefined)
+})
 function draftTurn(type){
   return async(method,path,body)=>{
     if(method!=='GET')return {path,body}

@@ -13,6 +13,8 @@ final class Language {
     private static final Map<String,String> words=new HashMap<>();
     static {
         String entries=
+            "Autofill protegido|Autofill protected\nAutofill posible|Autofill possible\n"+
+            "Resaltar roles prioritarios|Highlight priority roles\nPrioritario|Priority\n"+
             "Buscando el PC guardado…|Looking for the saved PC…\n"+
             "No se pudo conectar al PC guardado. Comprueba que RemoteQueue esté abierto y ambos dispositivos estén en la misma red.|Could not connect to the saved PC. Check that RemoteQueue is open and both devices are on the same network.\n"+
             "Conecta tu PC|Connect your PC\n"+
