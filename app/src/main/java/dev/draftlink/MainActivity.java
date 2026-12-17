@@ -41,11 +41,15 @@ public class MainActivity extends Activity {
     private long queueStart;
     private long draftDeadline;
     private TextView draftClock;
+    private final java.util.ArrayList<TextView> pickClocks=new java.util.ArrayList<>();
+    private static final int ENEMY_TURN=0xffff626b;
     private final Runnable tickDraftClock=new Runnable(){
         public void run(){
             if(!visible || draftClock==null || draftDeadline==0)return;
             long seconds=Math.max(0,(draftDeadline-SystemClock.elapsedRealtime()+999)/1000);
-            draftClock.setText(String.format(java.util.Locale.ROOT,"%d:%02d",seconds/60,seconds%60));
+            String time=String.format(java.util.Locale.ROOT,"%d:%02d",seconds/60,seconds%60);
+            draftClock.setText(time);
+            for(TextView clock:pickClocks)clock.setText(time);
             timer.postDelayed(this,250);
         }
     };
@@ -820,6 +824,7 @@ public class MainActivity extends Activity {
     }
     private void render(JSONObject state) {
         draftClock=null;
+        pickClocks.clear();
         clear();
         String phase=state.optString("phase");
         if(!phase.equals(currentPhase))((ScrollView)panel.getParent()).scrollTo(0,0);
@@ -994,8 +999,16 @@ public class MainActivity extends Activity {
                     LinearLayout marks=new LinearLayout(this);
                     marks.setOrientation(LinearLayout.VERTICAL);
                     if(self)marks.addView(Rift.text(this,"Tú",12,Rift.BLUE));
-                    if(active!=null)marks.addView(Rift.text(this,
-                        Language.t(active.optString("type").equals("ban")?"Vetos":"Elección")+" #"+active.optInt("order"),12,Rift.GOLD));
+                    if(active!=null){
+                        int color=ally?Rift.GOLD:ENEMY_TURN;
+                        marks.addView(Rift.text(this,
+                            Language.t(active.optString("type").equals("ban")?"Vetos":"Elección")+" #"+active.optInt("order"),12,color));
+                        if(active.optString("type").equals("pick") && draftDeadline>0){
+                            TextView clock=Rift.text(this,"",18,color);
+                            pickClocks.add(clock);
+                            marks.addView(clock);
+                        }
+                    }
                     row.addView(marks);
                 }
                 if(ally && cell!=state.optInt("localCell",-1) && queues[mode]!=-1){
@@ -1022,7 +1035,7 @@ public class MainActivity extends Activity {
                 }
                 banner.addView(row,-1,dp(60));
                 if(self || active!=null)
-                    banner.setForeground(Rift.frame(0x00000000,self?Rift.BLUE:Rift.GOLD,dp(2)));
+                    banner.setForeground(Rift.frame(0x00000000,self?Rift.BLUE:ally?Rift.GOLD:ENEMY_TURN,dp(2)));
                 add(banner);
             }
         }
