@@ -95,12 +95,15 @@ async function draftMember(get,player,actions){
   const visibility=String(player.nameVisibilityType || '').toUpperCase()
   let name=''
   if(!visibility || visibility==='VISIBLE' || visibility==='UNHIDDEN'){
-    name=player.gameName || player.summonerName || ''
-    if(!name && (visibility==='VISIBLE' || visibility==='UNHIDDEN') && player.puuid){
-      name=draftNames.get(player.puuid) || await memberName(get,player) || ''
+    const info=player.summonerInfo || {}
+    name=player.gameName || info.gameName || player.displayName || info.displayName ||
+      player.summonerName || info.summonerName || ''
+    if(!name && (visibility==='VISIBLE' || visibility==='UNHIDDEN') && (player.puuid || player.summonerId>0)){
+      const key=player.puuid || 'id:'+player.summonerId
+      name=draftNames.get(key) || await memberName(get,player) || ''
       if(name){
         if(draftNames.size>=100)draftNames.clear()
-        draftNames.set(player.puuid,name)
+        draftNames.set(key,name)
       }
     }
   }

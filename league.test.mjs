@@ -162,6 +162,24 @@ test('shows public draft names and client aliases for hidden allies',async()=>{
   assert.ok(!calls.some(path=>path.includes('/lol-summoner/')))
 })
 
+test('shows visible duo names from nested champion select summoner info',async()=>{
+  const calls=[]
+  const api=async(_,path)=>{
+    calls.push(path)
+    if(path.endsWith('phase'))return 'ChampSelect'
+    if(path.endsWith('currentpage'))return null
+    if(path.endsWith('/session'))return {localPlayerCellId:0,actions:[],myTeam:[
+      {cellId:0,nameVisibilityType:'UNHIDDEN',summonerInfo:{gameName:'Local'}},
+      {cellId:1,nameVisibilityType:'VISIBLE',puuid:'duo',summonerInfo:{gameName:'Duo',displayName:'Old name'}},
+      {cellId:2,nameVisibilityType:'VISIBLE',summonerInfo:{displayName:'Friend'}},
+      {cellId:3,nameVisibilityType:'HIDDEN',puuid:'secret',summonerInfo:{gameName:'Private'}}]}
+    throw Error('Unexpected request')
+  }
+  const {team}=await execute(api,{action:'state'})
+  assert.deepEqual(team.map(p=>p.name),['Local','Duo','Friend','Krug'])
+  assert.ok(!calls.some(path=>path.includes('/lol-summoner/')))
+})
+
 test('never resolve an explicitly hidden lobby member',async()=>{
   const calls=[]
   const api=async(_,path)=>{
