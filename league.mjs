@@ -164,6 +164,12 @@ export async function execute(api,{action,a,b}) {
   if(action==='state') {
     const state={phase,turn:intent?'intent':current?.type || '',actionId:intent?-1:current?.id ?? -1}
     if(['None','Lobby'].includes(phase))state.invites=await pending(get).catch(()=>[])
+    if(['None','Lobby','Matchmaking','ChampSelect'].includes(phase)){
+      const search=await get('/lol-matchmaking/v1/search').catch(()=>null)
+      const remaining=Math.max(0,...(Array.isArray(search?.errors)?search.errors:[])
+        .map(e=>Number(e.penaltyTimeRemaining)).filter(Number.isFinite))
+      if(remaining>0)state.penaltySeconds=remaining
+    }
     if(phase==='Lobby'){
       const room=await get(lobby)
       state.queue=room.gameConfig?.gameMode==='PRACTICETOOL' ? -1 : room.gameConfig?.queueId
@@ -194,7 +200,14 @@ export async function execute(api,{action,a,b}) {
       state.skin=local?.selectedSkinId||0
       state.hover=intent?(pendingPick?.champion || local?.championPickIntent || 0):current?.championId || 0
       state.enemy=(session.theirTeam||[]).map(({cellId,championId})=>({cellId,championId}))
-      state.bans=session.actions.flat().filter(x=>x.type==='ban' && x.completed && x.championId>0).map(x=>x.championId)
+      const allies=new Set((session.myTeam||[]).map(p=>p.cellId))
+      const enemies=new Set((session.theirTeam||[]).map(p=>p.cellId))
+      state.banTeams={ally:[],enemy:[]}
+      for(const ban of actions.filter(x=>x.type==='ban' && x.completed && x.championId>0)
+        .sort((a,b)=>a.actorCellId-b.actorCellId)){
+        const side=allies.has(ban.actorCellId)?'ally':enemies.has(ban.actorCellId)?'enemy':null
+        if(side)state.banTeams[side].push({cellId:ban.actorCellId,championId:ban.championId})
+      }
       state.team=await Promise.all(session.myTeam.map(p=>draftMember(get,p,actions)))
       for(const field of ['pickOrderSwaps','positionSwaps'])
         state[field]=(session[field]||[]).map(({id,cellId,state})=>({id,cellId,state}))
@@ -233,6 +246,7 @@ export async function execute(api,{action,a,b}) {
   if(phase==='EndOfGame' && ['playAgain','leaveAfterGame'].includes(action))
     return post('/lol-lobby/v2/'+(action==='playAgain'?'play-again':'play-again-decline'))
   if(phase==='Matchmaking' && action==='cancel') return api('DELETE',lobby+'/matchmaking/search')
+  if(phase==='ChampSelect' && action==='dodge') return api('DELETE',lobby)
   if(phase==='ReadyCheck' && ['accept','decline'].includes(action)){
     if(b==='notification'){
       const check=await get('/lol-matchmaking/v1/ready-check')

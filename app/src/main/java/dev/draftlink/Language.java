@@ -13,6 +13,8 @@ final class Language {
     private static final Map<String,String> words=new HashMap<>();
     static {
         String entries=
+            "Penalización activa|Active penalty\nVetos de tu equipo|Your team bans\nVetos del rival|Enemy team bans\nInvocador|Summoner\nRival|Opponent\n"+
+            "Dodge · Salir de la selección|Dodge · Leave champion select\n¿Dodgear la partida?|Dodge this match?\nSalir puede aplicar una penalización de cola y pérdida de PL.|Leaving may incur a queue penalty and LP loss.\n"+
             "Imagen no disponible|Image unavailable\n"+
             "Aspecto base|Base skin\n"+
             "Autofill protegido|Autofill protected\nAutofill posible|Autofill possible\n"+

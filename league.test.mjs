@@ -1,6 +1,30 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {execute} from './league.mjs'
+test('group completed bans by team and actor cell, and report active penalties',async()=>{
+  const session={localPlayerCellId:5,myTeam:[{cellId:5,gameName:'Luna'},{cellId:6}],
+    theirTeam:[{cellId:0},{cellId:1}],actions:[[
+      {type:'ban',completed:true,actorCellId:1,championId:22},
+      {type:'ban',completed:true,actorCellId:6,championId:64},
+      {type:'ban',completed:true,actorCellId:5,championId:10},
+      {type:'ban',completed:false,actorCellId:0,championId:99},
+      {type:'ban',completed:true,actorCellId:99,championId:88}]]}
+  const api=async(_,path)=>{
+    if(path.endsWith('gameflow-phase'))return 'ChampSelect'
+    if(path.endsWith('/session'))return session
+    if(path.endsWith('/search'))return {errors:[{penaltyTimeRemaining:360}]}
+    return null
+  }
+  const state=await execute(api,{action:'state'})
+  assert.deepEqual(state.banTeams,{ally:[{cellId:5,championId:10},{cellId:6,championId:64}],
+    enemy:[{cellId:1,championId:22}]})
+  assert.equal(state.penaltySeconds,360)
+})
+test('dodge only leaves during champion select',async()=>{
+  assert.deepEqual(await execute(fake('ChampSelect'),{action:'dodge'}),
+    {method:'DELETE',path:'/lol-lobby/v2/lobby',body:undefined})
+  await assert.rejects(execute(fake('InProgress'),{action:'dodge'}))
+})
 function fake(phase){
   return async(method,path,body)=>{
     if(method!=='GET') return {method,path,body}

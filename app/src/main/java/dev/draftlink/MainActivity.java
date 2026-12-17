@@ -814,6 +814,12 @@ public class MainActivity extends Activity {
         status.setTextSize(phase.equals("ChampSelect")?21:34);
         if(!phase.equals("ReadyCheck"))dismissReady();
         status.setText(phase);
+        int penalty=state.optInt("penaltySeconds");
+        if(penalty>0){
+            TextView notice=Rift.text(this,Language.t("Penalización activa")+" · "+
+                String.format(java.util.Locale.ROOT,"%d:%02d",penalty/60,penalty%60),16,Rift.GOLD);
+            notice.setGravity(Gravity.CENTER);add(notice);
+        }
         switch(phase){
             case "None":modes(false);return;
             case "Lobby":
@@ -863,6 +869,11 @@ public class MainActivity extends Activity {
                 status.setText(Language.t("Selección"));
                 incomingSwaps(state);
                 if(demo==null)button("Chat de selección",this::showChat);
+                if(demo==null)button("Dodge · Salir de la selección",()->Rift.skin(
+                    new AlertDialog.Builder(this).setTitle(Language.t("¿Dodgear la partida?"))
+                    .setMessage(Language.t("Salir puede aplicar una penalización de cola y pérdida de PL."))
+                    .setPositiveButton(Language.t("Salir"),(d,i)->request("dodge",null,null))
+                    .setNegativeButton(Language.t("Volver"),null).show()));
                 draft(state);break;
             default:section("Esperando al cliente de League…");
         }
@@ -877,12 +888,10 @@ public class MainActivity extends Activity {
             return;
         }
         JSONArray champs=catalog.optJSONArray("champions");
-        JSONArray banned=state.optJSONArray("bans");
-        if(banned!=null && banned.length()>0){
-            LinearLayout strip=new LinearLayout(this);
-            strip.setGravity(Gravity.CENTER);
-            for(int i=0;i<banned.length();i++)strip.addView(Rift.image(this,"champion",banned.optInt(i)),dp(28),dp(28));
-            add(strip);
+        JSONObject bans=state.optJSONObject("banTeams");
+        if(bans!=null){
+            banStrip(bans.optJSONArray("ally"),state.optJSONArray("team"),true);
+            banStrip(bans.optJSONArray("enemy"),state.optJSONArray("enemy"),false);
         }
         draftDock(state,champs,turn,id);
         int locked=state.optInt("locked");
@@ -958,6 +967,36 @@ public class MainActivity extends Activity {
                 banner.addView(row,-1,dp(60));add(banner);
             }
         }
+    }
+
+    private void banStrip(JSONArray bans,JSONArray players,boolean ally){
+        if(bans==null || bans.length()==0)return;
+        TextView heading=Rift.text(this,Language.t(ally?"Vetos de tu equipo":"Vetos del rival"),13,Rift.GOLD);
+        heading.setGravity(Gravity.CENTER);add(heading);
+        LinearLayout row=new LinearLayout(this);
+        for(int i=0;i<bans.length();i++){
+            JSONObject ban=bans.optJSONObject(i);
+            if(ban==null)continue;
+            int cell=ban.optInt("cellId");
+            String name="";
+            for(int j=0;players!=null && j<players.length();j++){
+                JSONObject p=players.optJSONObject(j);
+                if(p!=null && p.optInt("cellId",-1)==cell){
+                    name=ally?p.optString("name"):"";
+                    if(name.isEmpty())name=Language.t(ally?"Invocador":"Rival")+" "+(j+1);
+                    break;
+                }
+            }
+            LinearLayout item=new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);item.setGravity(Gravity.CENTER);
+            item.addView(Rift.image(this,"champion",ban.optInt("championId")),dp(32),dp(32));
+            TextView label=Rift.text(this,name,10,ally?Rift.BLUE:Rift.IVORY);
+            label.setGravity(Gravity.CENTER);label.setSingleLine(true);
+            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            item.addView(label,-1,-2);
+            row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
+        }
+        add(row);
     }
     private void incomingSwaps(JSONObject state){
         for(String key:new String[]{"positionSwaps","pickOrderSwaps"}){
