@@ -58,6 +58,27 @@ test('report phase and only offer unanswered ready checks to the monitor',async(
   assert.deepEqual(await execute(api('ReadyCheck','Accepted'),{action:'readyStatus'}),{phase:'ReadyCheck',pending:false,accepted:true})
   await assert.rejects(execute(api('ReadyCheck','Accepted'),{action:'accept',b:'notification'}))
 })
+test('auto-accepts a pending ready check once across concurrent requests and retries failures',async()=>{
+  let response='None',fail=true,posts=0
+  const api=async(method,path)=>{
+    if(path.endsWith('gameflow-phase'))return 'ReadyCheck'
+    if(method==='GET')return {state:'InProgress',playerResponse:response}
+    posts++
+    if(fail)throw Error('League HTTP 500')
+    await new Promise(resolve=>setTimeout(resolve,10))
+    response='Accepted'
+    return null
+  }
+  await assert.rejects(execute(api,{action:'autoAccept'}))
+  fail=false
+  const results=await Promise.all([execute(api,{action:'autoAccept'}),execute(api,{action:'autoAccept'})])
+  assert.ok(results.every(r=>r.sent))
+  assert.equal(posts,2)
+  assert.equal((await execute(api,{action:'autoAccept'})).accepted,true)
+  assert.equal(posts,2)
+  assert.deepEqual(await execute(async()=> 'Lobby',{action:'autoAccept'}),{phase:'Lobby',pending:false})
+})
+
 test('only expose display fields for lobby members',async()=>{
   const state=await execute(async(_,path)=>path.endsWith('phase')?'Lobby':{
     gameConfig:{queueId:420},members:[{summonerName:'Luna',puuid:'private',firstPositionPreference:'TOP'}]

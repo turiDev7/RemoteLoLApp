@@ -120,7 +120,7 @@ final class Bridge {
         }
     }
 
-    synchronized JSONObject send(String action, Object a, Object b) throws Exception {
+    JSONObject send(String action, Object a, Object b) throws Exception {
         // The PC bridge handles one request at a time. A busy response means the
         // command was not executed, so it is safe to retry it.
         for(int attempt=0;;attempt++){

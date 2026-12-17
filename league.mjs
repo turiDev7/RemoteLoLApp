@@ -88,6 +88,7 @@ function draftProgress(session,actions){
     ...(timer.isInfinite || !Number.isFinite(remaining)?{}:{remainingMs:Math.max(0,remaining)})}
 }
 let pendingPick=null
+let autoAcceptRequest=null
 let chatCache={path:'',sent:[]}
 async function draftMember(get,player,actions){
   const {cellId,assignedPosition,championId,spell1Id,spell2Id}=player
@@ -145,11 +146,20 @@ export async function execute(api,{action,a,b}) {
   const phase=await get('/lol-gameflow/v1/gameflow-phase')
   if(phase!=='ChampSelect')pendingPick=null
   if(phase!=='ChampSelect')chatCache={path:'',sent:[]}
-  if(action==='readyStatus'){
+  if(action==='readyStatus' || action==='autoAccept'){
     if(phase!=='ReadyCheck')return {phase,pending:false}
-    const check=await get('/lol-matchmaking/v1/ready-check')
-    return {phase,pending:check.state==='InProgress' && (!check.playerResponse || check.playerResponse==='None'),
-      ...(check.playerResponse==='Accepted'?{accepted:true}:{})}
+    const checkStatus=async()=>{
+      const check=await get('/lol-matchmaking/v1/ready-check')
+      const pending=check.state==='InProgress' && (!check.playerResponse || check.playerResponse==='None')
+      if(action==='autoAccept' && pending){
+        await post('/lol-matchmaking/v1/ready-check/accept')
+        return {phase,pending:false,sent:true}
+      }
+      return {phase,pending,...(check.playerResponse==='Accepted'?{accepted:true}:{})}
+    }
+    if(action==='readyStatus')return checkStatus()
+    if(!autoAcceptRequest)autoAcceptRequest=checkStatus().finally(()=>{autoAcceptRequest=null})
+    return autoAcceptRequest
   }
   const session=phase==='ChampSelect' ? await get(draft) : null
   if(action==='catalog' && session){

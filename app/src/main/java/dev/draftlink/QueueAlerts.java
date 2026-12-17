@@ -14,8 +14,6 @@ public final class QueueAlerts extends Service {
     private volatile boolean accepted;
     private Bridge lastClient;
     private boolean found;
-    private static long lastAccept;
-    private static Bridge acceptedClient;
     private final Handler timer=new Handler(Looper.getMainLooper());
     private final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private NotificationManager notifications;
@@ -33,21 +31,9 @@ public final class QueueAlerts extends Service {
         context.getSharedPreferences("league",0).edit().putBoolean("autoAccept",enabled).apply();
     }
 
-    static synchronized boolean tryAutoAccept(Context context,Bridge client)throws Exception{
+    static boolean tryAutoAccept(Context context,Bridge client)throws Exception{
         if(client==null || connection!=client || !autoAccept(context))return false;
-        long now=SystemClock.elapsedRealtime();
-        if(acceptedClient==client && now-lastAccept<=3000)return false;
-        if(!client.send("readyStatus",null,null).optBoolean("pending"))return false;
-        JSONObject result=client.send("accept",null,"notification");
-        if(result.optBoolean("ok")){
-            acceptedClient=client;lastAccept=SystemClock.elapsedRealtime();
-            return true;
-        }
-        return false;
-    }
-
-    static synchronized void resetAutoAccept(Bridge client){
-        if(acceptedClient==client){acceptedClient=null;lastAccept=0;}
+        return client.send("autoAccept",null,null).optBoolean("sent");
     }
 
     @Override public void onCreate(){
@@ -97,9 +83,8 @@ public final class QueueAlerts extends Service {
             JSONObject state=null;
             boolean didAccept=false;
             try{
-                state=client.send("readyStatus",null,null);
-                if(!"ReadyCheck".equals(state.optString("phase")))resetAutoAccept(client);
-                if(state.optBoolean("pending"))didAccept=tryAutoAccept(this,client);
+                state=client.send(autoAccept(this)?"autoAccept":"readyStatus",null,null);
+                didAccept=state.optBoolean("sent");
             }catch(Exception ignored){}
             JSONObject result=state;
             boolean sent=didAccept;

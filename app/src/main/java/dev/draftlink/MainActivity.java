@@ -409,8 +409,6 @@ public class MainActivity extends Activity {
             JSONObject result;
             try {
                 result = preview==null?client.send(action,a,b):preview.send(action,a,b);
-                if(preview==null && read && !"ReadyCheck".equals(result.optString("phase")))
-                    QueueAlerts.resetAutoAccept(client);
                 if(preview==null && read && "ReadyCheck".equals(result.optString("phase")) &&
                     QueueAlerts.autoAccept(this)){
                     try{
