@@ -84,6 +84,7 @@ function draftProgress(session,actions){
     }
   }
   return {draftStage:stage,activeActions,
+    ...(Number.isFinite(timer.totalTimeInPhase) && timer.totalTimeInPhase>0?{totalMs:timer.totalTimeInPhase}:{}),
     ...(timer.isInfinite || !Number.isFinite(remaining)?{}:{remainingMs:Math.max(0,remaining)})}
 }
 let pendingPick=null

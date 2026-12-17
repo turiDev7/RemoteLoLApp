@@ -70,9 +70,13 @@ final class Demo {
                 state.put("locked",champion).put("skin",skin).put("page",pages.getJSONObject(pageId-1))
                     .put("spells",new JSONArray().put(spells[0]).put(spells[1])).put("hover",hover);
                 state.put("localCell",0).put("draftStage",turn.equals("ban")?"ban":turn.equals("pick")?"pick":"finalization")
-                    .put("remainingMs",Math.max(0,30000-(System.nanoTime()/1000000L-started)))
+                    .put("totalMs",30000).put("remainingMs",Math.max(0,30000-(System.nanoTime()/1000000L-started)))
                     .put("activeActions",turn.isEmpty()?new JSONArray():new JSONArray().put(
                         new JSONObject().put("cellId",0).put("type",turn).put("order",1)));
+                if(turn.equals("pick")){
+                    JSONArray active=state.getJSONArray("activeActions");
+                    for(int cell:new int[]{7,8})active.put(new JSONObject().put("cellId",cell).put("type","pick").put("order",2));
+                }
                 JSONArray team=new JSONArray();
                 team.put(new JSONObject().put("cellId",0).put("name","Tú").put("assignedPosition","MIDDLE")
                     .put("spell1Id",spells[0]).put("spell2Id",spells[1]).put("championId",turn.equals("pick")?hover:champion));

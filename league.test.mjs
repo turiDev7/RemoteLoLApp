@@ -95,7 +95,7 @@ test('expose priority positions and local autofill protection for role queues',a
   assert.equal((await execute(api,{action:'state'})).autofill,undefined)
 })
 test('expose draft countdown and active action order without inventing infinite timers',async()=>{
-  const session={timer:{phase:'PLANNING',adjustedTimeLeftInPhase:12500},localPlayerCellId:0,
+  const session={timer:{phase:'PLANNING',adjustedTimeLeftInPhase:12500,totalTimeInPhase:30000},localPlayerCellId:0,
     myTeam:[{cellId:0}],actions:[[{type:'ban',actorCellId:0}],
       [{type:'pick',actorCellId:1,completed:true}],
       [{type:'pick',actorCellId:0,isInProgress:true},{type:'pick',actorCellId:2,isInProgress:true}]]}
@@ -104,6 +104,7 @@ test('expose draft countdown and active action order without inventing infinite 
   let state=await execute(api,{action:'state'})
   assert.equal(state.draftStage,'planning')
   assert.equal(state.remainingMs,12500)
+  assert.equal(state.totalMs,30000)
   assert.deepEqual(state.activeActions,[{cellId:0,type:'pick',order:2},{cellId:2,type:'pick',order:2}])
   session.timer={phase:'BAN_PICK',timeLeftInPhase:-10}
   state=await execute(api,{action:'state'})
@@ -114,6 +115,17 @@ test('expose draft countdown and active action order without inventing infinite 
   state=await execute(api,{action:'state'})
   assert.equal(state.draftStage,'finalization')
   assert.equal(state.remainingMs,undefined)
+})
+test('preserve both simultaneous enemy picks for the countdown indicators',async()=>{
+  const session={timer:{phase:'BAN_PICK',timeLeftInPhase:7000,totalTimeInPhase:30000},
+    localPlayerCellId:0,myTeam:[{cellId:0}],theirTeam:[{cellId:5},{cellId:6}],
+    actions:[[{type:'pick',actorCellId:0,completed:true}],
+      [{type:'pick',actorCellId:5,isInProgress:true},{type:'pick',actorCellId:6,isInProgress:true}]]}
+  const api=async(_,path)=>path.endsWith('phase')?'ChampSelect':path.endsWith('session')?session:null
+  const state=await execute(api,{action:'state'})
+  assert.equal(state.remainingMs,7000)
+  assert.equal(state.totalMs,30000)
+  assert.deepEqual(state.activeActions,[{cellId:5,type:'pick',order:2},{cellId:6,type:'pick',order:2}])
 })
 function draftTurn(type){
   return async(method,path,body)=>{

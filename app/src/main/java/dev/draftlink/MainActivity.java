@@ -40,16 +40,22 @@ public class MainActivity extends Activity {
     private int generation,mode=1,stateFailures;
     private long queueStart;
     private long draftDeadline;
+    private long draftDuration;
     private TextView draftClock;
+    private ProgressBar draftProgressBar;
     private final java.util.ArrayList<TextView> pickClocks=new java.util.ArrayList<>();
     private static final int ENEMY_TURN=0xffff626b;
     private final Runnable tickDraftClock=new Runnable(){
         public void run(){
             if(!visible || draftClock==null || draftDeadline==0)return;
             long seconds=Math.max(0,(draftDeadline-SystemClock.elapsedRealtime()+999)/1000);
-            String time=String.format(java.util.Locale.ROOT,"%d:%02d",seconds/60,seconds%60);
+            String time=seconds<60?Long.toString(seconds):
+                String.format(java.util.Locale.ROOT,"%d:%02d",seconds/60,seconds%60);
             draftClock.setText(time);
             for(TextView clock:pickClocks)clock.setText(time);
+            if(draftProgressBar!=null && draftDuration>0)
+                draftProgressBar.setProgress((int)Math.min(1000,Math.max(0,
+                    (draftDeadline-SystemClock.elapsedRealtime())*1000/draftDuration)));
             timer.postDelayed(this,250);
         }
     };
@@ -472,11 +478,12 @@ public class MainActivity extends Activity {
                 } else if (read) {
                     if(data.optString("phase").equals("ChampSelect")){
                         draftDeadline=data.has("remainingMs")?SystemClock.elapsedRealtime()+data.optLong("remainingMs"):0;
+                        draftDuration=data.optLong("totalMs",0);
                         data.remove("remainingMs");
                         timer.removeCallbacks(tickDraftClock);
                         timer.post(tickDraftClock);
                     }else{
-                        draftDeadline=0;draftClock=null;timer.removeCallbacks(tickDraftClock);
+                        draftDeadline=0;draftDuration=0;draftClock=null;draftProgressBar=null;timer.removeCallbacks(tickDraftClock);
                     }
                     if(!data.optString("phase").equals("ChampSelect") && chatDialog!=null)chatDialog.dismiss();
                     if (!previous.equals(data.toString())) {
@@ -824,6 +831,7 @@ public class MainActivity extends Activity {
     }
     private void render(JSONObject state) {
         draftClock=null;
+        draftProgressBar=null;
         pickClocks.clear();
         clear();
         String phase=state.optString("phase");
@@ -917,11 +925,31 @@ public class MainActivity extends Activity {
         row.setPadding(dp(12),dp(8),dp(12),dp(8));
         row.addView(Rift.text(this,label,18,Rift.GOLD),new LinearLayout.LayoutParams(0,-2,1));
         if(draftDeadline>0){
-            draftClock=Rift.text(this,"",24,Rift.BLUE);
+            int color=enemyPicking(state)?ENEMY_TURN:Rift.BLUE;
+            draftClock=Rift.text(this,"",28,color);
             row.addView(draftClock,-2,-2);
+            if(draftDuration>0){
+                LinearLayout header=new LinearLayout(this);
+                header.setOrientation(LinearLayout.VERTICAL);
+                header.addView(row,-1,-2);
+                draftProgressBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+                draftProgressBar.setMax(1000);
+                draftProgressBar.setProgressTintList(android.content.res.ColorStateList.valueOf(color));
+                draftProgressBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff35232c));
+                header.addView(draftProgressBar,-1,dp(5));
+                add(header);
+            }else add(row);
             timer.removeCallbacks(tickDraftClock);timer.post(tickDraftClock);
+        }else add(row);
+    }
+    private boolean enemyPicking(JSONObject state){
+        JSONArray enemies=state.optJSONArray("enemy");
+        for(int i=0;enemies!=null && i<enemies.length();i++){
+            JSONObject enemy=enemies.optJSONObject(i);
+            JSONObject action=enemy==null?null:activeDraftAction(state,enemy.optInt("cellId",-1));
+            if(action!=null && action.optString("type").equals("pick"))return true;
         }
-        add(row);
+        return false;
     }
     private JSONObject activeDraftAction(JSONObject state,int cell){
         JSONArray active=state.optJSONArray("activeActions");
@@ -957,6 +985,10 @@ public class MainActivity extends Activity {
             section(ally?"TU EQUIPO":"EQUIPO RIVAL");
             for(int i=0;i<team.length();i++){
                 JSONObject p=team.optJSONObject(i);
+                int cell=p.optInt("cellId");
+                boolean self=ally && cell==state.optInt("localCell",-1);
+                JSONObject active=activeDraftAction(state,cell);
+                boolean picking=active!=null && active.optString("type").equals("pick");
                 int cid=p.optInt("championId");
                 int hover=ally?p.optInt("pickHover"):0;
                 if(ally && p.optInt("cellId")==state.optInt("localCell",-1) && !turn.equals("ban") && state.optInt("hover")>0)
@@ -969,7 +1001,7 @@ public class MainActivity extends Activity {
                     new int[]{ally?0xff10425a:0xff512837,0xee020c15}));
                 ImageView portrait=Rift.image(this,"champion",cid%60000);
                 if(hovering)portrait.setAlpha(.75f);
-                row.addView(portrait,dp(50),dp(50));
+                if(ally)row.addView(portrait,dp(50),dp(50));
                 if(ally && p.optInt("spell1Id")>0){
                     LinearLayout stack=new LinearLayout(this);stack.setOrientation(LinearLayout.VERTICAL);
                     for(String key:new String[]{"spell1Id","spell2Id"})stack.addView(Rift.image(this,"summoner",p.optInt(key)),dp(27),dp(27));
@@ -981,9 +1013,28 @@ public class MainActivity extends Activity {
                     title=ally && !assigned.isEmpty()?position(assigned):
                         (ally?"Sin asignar":(cid>0?Picker.name(champs,cid):"Invocador "+(i+1)));
                 }else if(!assigned.isEmpty())title+=" - "+position(assigned);
+                if(picking && draftDeadline>0){
+                    LinearLayout indicator=new LinearLayout(this);
+                    indicator.setGravity(Gravity.CENTER_VERTICAL);
+                    TextView clock=Rift.text(this,"",24,ally?Rift.GOLD:Rift.IVORY);
+                    clock.setPadding(dp(8),0,0,0);
+                    pickClocks.add(clock);
+                    indicator.addView(clock);
+                    indicator.addView(Rift.text(this," ›",20,ally?Rift.GOLD:ENEMY_TURN));
+                    row.addView(indicator);
+                }
                 TextView text=Rift.text(this,title,17,Rift.IVORY);
                 text.setPadding(dp(12),0,0,0);
-                if(hovering){
+                if(!ally){
+                    text.setGravity(Gravity.RIGHT);
+                    LinearLayout caption=new LinearLayout(this);
+                    caption.setOrientation(LinearLayout.VERTICAL);
+                    caption.setGravity(Gravity.RIGHT);
+                    if(active!=null)caption.addView(Rift.text(this,
+                        Language.t(picking?"Eligiendo…":"Vetos"),12,ENEMY_TURN));
+                    caption.addView(text);
+                    row.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
+                }else if(hovering){
                     LinearLayout caption=new LinearLayout(this);
                     caption.setOrientation(LinearLayout.VERTICAL);
                     caption.addView(text);
@@ -992,25 +1043,18 @@ public class MainActivity extends Activity {
                     caption.addView(pick);
                     row.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
                 }else row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
-                int cell=p.optInt("cellId");
-                boolean self=ally && cell==state.optInt("localCell",-1);
-                JSONObject active=activeDraftAction(state,cell);
-                if(self || active!=null){
+                if(self || (ally && active!=null)){
                     LinearLayout marks=new LinearLayout(this);
                     marks.setOrientation(LinearLayout.VERTICAL);
                     if(self)marks.addView(Rift.text(this,"Tú",12,Rift.BLUE));
                     if(active!=null){
                         int color=ally?Rift.GOLD:ENEMY_TURN;
                         marks.addView(Rift.text(this,
-                            Language.t(active.optString("type").equals("ban")?"Vetos":"Elección")+" #"+active.optInt("order"),12,color));
-                        if(active.optString("type").equals("pick") && draftDeadline>0){
-                            TextView clock=Rift.text(this,"",18,color);
-                            pickClocks.add(clock);
-                            marks.addView(clock);
-                        }
+                            Language.t(picking?"Eligiendo…":"Vetos")+" · #"+active.optInt("order"),12,color));
                     }
                     row.addView(marks);
                 }
+                if(!ally)row.addView(portrait,dp(50),dp(50));
                 if(ally && cell!=state.optInt("localCell",-1) && queues[mode]!=-1){
                     TextView arrow=Rift.text(this,"↔",20,Rift.BLUE);
                     arrow.setGravity(Gravity.CENTER);
@@ -1033,6 +1077,10 @@ public class MainActivity extends Activity {
                     row.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                         new int[]{0xee010914,0x9905111a,0x5505111a}));
                 }
+                if(picking)
+                    row.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                        ally?new int[]{0xbb71582b,0x552c2416,0x22020910}:
+                            new int[]{0x22020910,0x66732332,0xdd922b38}));
                 banner.addView(row,-1,dp(60));
                 if(self || active!=null)
                     banner.setForeground(Rift.frame(0x00000000,self?Rift.BLUE:ally?Rift.GOLD:ENEMY_TURN,dp(2)));
