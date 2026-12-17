@@ -432,7 +432,8 @@ public class MainActivity extends Activity {
                     } else if(action.equals("skins")){
                         JSONArray list=data.optJSONArray("skins");
                         if(list==null || list.length()==0)notice("No hay aspectos disponibles");
-                        else Picker.skins(this,list,artwork.optJSONArray(String.valueOf(a)),item->request("skin",item.optInt("id"),a));
+                        else Picker.skins(this,list,artwork.optJSONArray(String.valueOf(a)),
+                            latest==null?0:latest.optInt("skin"),item->request("skin",item.optInt("id"),a));
                     } else pages(data.optJSONArray("pages"),Boolean.TRUE.equals(a));
                 } else if (read) {
                     if(!data.optString("phase").equals("ChampSelect") && chatDialog!=null)chatDialog.dismiss();
@@ -907,7 +908,7 @@ public class MainActivity extends Activity {
                 JSONArray entries=artwork.optJSONArray(String.valueOf(cid>=60000?cid-60000:cid));
                 if(entries!=null && entries.length()>0){
                     JSONObject entry=entries.optJSONObject(0);
-                    if(cid==locked)for(int k=0;k<entries.length();k++)
+                    if(ally && p.optInt("cellId")==state.optInt("localCell",-1))for(int k=0;k<entries.length();k++)
                         if(entries.optJSONObject(k).optInt("id")==state.optInt("skin"))entry=entries.optJSONObject(k);
                     Picker.banner(art,entry.optString("art"),cid);
                     row.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,

@@ -53,7 +53,7 @@ final class Language {
             "Buscando partida|Finding match\nPartida terminada|Match ended\nPlay again · Volver a la sala|Play again · Back to lobby\n"+
             "Salir|Exit\nChat de selección|Selection chat\nEsperando al cliente de League…|Waiting for the League client…\n"+
             "Cargar campeones y runas|Load champions and runes\nSelección|Selection\nTU EQUIPO|YOUR TEAM\nEQUIPO RIVAL|OPPOSING TEAM\n"+
-            "Tus posiciones|Your positions\nSuperior|Top\nJungla|Jungle\nCentral|Middle\nInferior|Bottom\nApoyo|Support\nRelleno|Fill\n"+
+            "Tus posiciones|Your positions\nTodos|All\nSuperior|Top\nJungla|Jungle\nCentral|Middle\nInferior|Bottom\nApoyo|Support\nRelleno|Fill\n"+
             "Sin asignar|Unassigned\nSin elegir|Not selected\nPrincipal|Primary\nSecundaria|Secondary\n"+
             "Todavía no hay mensajes.|No messages yet.\nEsperando al chat de League…|Waiting for League chat…\n"+
             "Escribe un mensaje|Write a message\nCerrar|Close\nEnviar|Send\nCancelar|Cancel\nVolver|Back\nAceptar|Accept\nRechazar|Decline\n"+

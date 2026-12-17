@@ -79,7 +79,7 @@ final class Picker {
             if(bmp!=null)image.post(()->image.setImageBitmap(bmp));
         });
     }
-    static void skins(Activity host,JSONArray list,JSONArray art,Consumer<JSONObject> equip){
+    static void skins(Activity host,JSONArray list,JSONArray art,int selected,Consumer<JSONObject> equip){
         ScrollView scroll=new ScrollView(host);
         LinearLayout rows=new LinearLayout(host);
         rows.setOrientation(LinearLayout.VERTICAL);
@@ -93,6 +93,10 @@ final class Picker {
             ImageView image=new ImageView(host);
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);
             boolean available=skin.optBoolean("available",true);
+            boolean active=skin.optInt("id")==selected;
+            JSONArray variants=skin.optJSONArray("chromas");
+            for(int j=0;!active && variants!=null && j<variants.length();j++)
+                active=variants.optJSONObject(j).optInt("id")==selected;
             if(!available)image.setAlpha(.38f);
             card.addView(image,-1,height);
             for(int k=0;art!=null && k<art.length();k++){
@@ -101,7 +105,8 @@ final class Picker {
                     banner(image,entry.optString("art"),skin.optInt("id")/1000);break;
                 }
             }
-            TextView title=Rift.text(host,(available?"":"🔒  ")+skin.optString("name"),16,Rift.IVORY);
+            TextView title=Rift.text(host,(available?"":"🔒  ")+skin.optString("name")+
+                (active?"  ✓":""),16,Rift.IVORY);
             title.setPadding(16,12,16,12);title.setBackgroundColor(0xcc04111c);
             card.addView(title,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
               JSONArray chromas=skin.optJSONArray("chromas");
@@ -157,6 +162,18 @@ final class Picker {
         search.setTextColor(Rift.IVORY);
         search.setHintTextColor(0xff9aaab0);
         boolean friends=title.startsWith("Invitar"), spells=title.contains("hechizo");
+        String[] roleKeys={"","TOP","JUNGLE","MIDDLE","BOTTOM","UTILITY"};
+        String[] roleLabels={"Todos","Superior","Jungla","Central","Inferior","Apoyo"};
+        int[] role={0};
+        JSONObject roleData=new JSONObject();
+        if(portraits){
+            // Position data is a bundled snapshot of Meraki Analytics championrates.
+            try(InputStream in=a.getAssets().open("champion-roles.json")){
+                java.util.Scanner scanner=new java.util.Scanner(in,"UTF-8").useDelimiter("\\A");
+                roleData=new JSONObject(scanner.next());
+            }catch(Exception ignored){}
+        }
+        final JSONObject positions=roleData;
         GridView list=new GridView(a);
         boolean tiles=portraits||spells;
         if(spells)search.setVisibility(View.GONE);
@@ -203,18 +220,45 @@ final class Picker {
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle(Language.t(title)).setView(root)
             .setNegativeButton(Language.t("Cerrar"),null).create();
         list.setOnItemClickListener((v,row,i,id)->{dialog.dismiss();choose.accept(rows.get(i));});
+        Runnable filter=()->{
+            String query=key(search.getText().toString());
+            rows.clear();
+            for(int i=0;i<items.length();i++){
+                JSONObject item=items.optJSONObject(i);
+                JSONArray lanes=positions.optJSONArray(String.valueOf(item.optInt("id")%60000));
+                boolean matches=role[0]==0;
+                for(int j=0;!matches && lanes!=null && j<lanes.length();j++)
+                    matches=roleKeys[role[0]].equals(lanes.optString(j));
+                if(matches && key(item.optString("name")).contains(query))rows.add(item);
+            }
+            adapter.notifyDataSetChanged();
+            list.setSelection(0);
+        };
+        if(portraits){
+            HorizontalScrollView strip=new HorizontalScrollView(a);
+            strip.setHorizontalScrollBarEnabled(false);
+            LinearLayout buttons=new LinearLayout(a);
+            strip.addView(buttons);
+            TextView[] tabs=new TextView[roleKeys.length];
+            Runnable highlight=()->{
+                for(int j=0;j<tabs.length;j++)tabs[j].setBackground(Rift.frame(
+                    j==role[0]?0xff24565b:0xff10212b,j==role[0]?Rift.BLUE:0xff94743c,2));
+            };
+            for(int j=0;j<tabs.length;j++){
+                final int index=j;
+                TextView tab=Rift.text(a,Language.t(roleLabels[j]),14,Rift.IVORY);
+                tab.setGravity(Gravity.CENTER);tab.setPadding(unit,unit,unit,unit);
+                tabs[j]=tab;buttons.addView(tab);
+                tab.setOnClickListener(v->{role[0]=index;highlight.run();filter.run();});
+            }
+            highlight.run();
+            root.addView(strip,0);
+        }
         search.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}
             public void onTextChanged(CharSequence s,int start,int before,int count){}
             public void afterTextChanged(Editable s){
-                String query=key(s.toString());
-                rows.clear();
-                for(int i=0;i<items.length();i++){
-                    JSONObject item=items.optJSONObject(i);
-                    if(key(item.optString("name")).contains(query))rows.add(item);
-                }
-                adapter.notifyDataSetChanged();
-                list.setSelection(0);
+                filter.run();
             }
         });
         search.setText(Language.t(""));
