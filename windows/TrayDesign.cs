@@ -43,21 +43,64 @@ sealed class DesignButton : Button {
     }
 }
 
+sealed class SettingsSwitch : CheckBox {
+    public SettingsSwitch(){
+        Appearance=Appearance.Button;
+        FlatStyle=FlatStyle.Flat;
+        BackColor=Tray.SettingsShell;
+        ForeColor=Color.White;
+        Cursor=Cursors.Hand;
+        SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|
+            ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
+    }
+    protected override void OnPaint(PaintEventArgs e){
+        var g=e.Graphics;g.Clear(BackColor);g.SmoothingMode=SmoothingMode.AntiAlias;
+        var track=new Rectangle(2,(Height-24)/2,44,24);
+        using(var path=Tray.Rounded(track,12))
+        using(var fill=new SolidBrush(Checked && Enabled?Color.FromArgb(0,104,101):Color.FromArgb(41,58,70)))
+        using(var border=new Pen(Checked && Enabled?Tray.Accent:Color.FromArgb(92,113,126),1.4f)){
+            g.FillPath(fill,path);g.DrawPath(border,path);
+        }
+        using(var knob=new SolidBrush(!Enabled?Color.Gray:Checked?Tray.Accent:Color.FromArgb(174,190,201)))
+            g.FillEllipse(knob,Checked?27:6,track.Y+4,16,16);
+        TextRenderer.DrawText(g,Text,Font,new Rectangle(58,0,Width-58,Height),
+            Enabled?ForeColor:Color.Gray,TextFormatFlags.VerticalCenter|TextFormatFlags.Left|TextFormatFlags.NoPrefix);
+        if(Focused && ShowFocusCues)ControlPaint.DrawFocusRectangle(g,new Rectangle(1,1,Width-3,Height-3));
+    }
+}
+
+sealed class LanguageMenuRenderer : ToolStripProfessionalRenderer {
+    protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e){
+        using(var brush=new SolidBrush(Tray.SettingsShell))e.Graphics.FillRectangle(brush,e.AffectedBounds);
+    }
+    protected override void OnRenderImageMargin(ToolStripRenderEventArgs e){}
+    protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e){
+        using(var brush=new SolidBrush(e.Item.Selected?Color.FromArgb(0,68,71):Tray.SettingsShell))
+            e.Graphics.FillRectangle(brush,new Rectangle(Point.Empty,e.Item.Size));
+    }
+    protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e){
+        Tray.DrawDiamond(e.Graphics,new Rectangle(5,(e.Item.Height-16)/2,16,16));
+    }
+    protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){
+        e.TextColor=Color.White;
+        base.OnRenderItemText(e);
+    }
+}
+
 partial class Tray {
     internal static readonly Color Accent=Color.FromArgb(34,224,210);
     internal static readonly Color Gold=Color.FromArgb(232,193,113);
-    static readonly Color Shell=Color.FromArgb(11,21,30);
+    internal static readonly Color SettingsShell=Color.FromArgb(11,21,30);
+    static readonly Color Shell=SettingsShell;
     static readonly Color Sidebar=Color.FromArgb(15,28,37);
     static readonly Color Muted=Color.FromArgb(163,181,195);
-    Panel content,connectionPage,settingsPage,updatesPage;
-    DesignButton connectionNav,settingsNav,updatesNav,copyPin;
+    Panel content,connectionPage,settingsPage;
+    DesignButton connectionNav,settingsNav,copyPin;
     DesignButton languageButton;
     ContextMenuStrip languageMenu;
-    Action refreshSettingsLanguage;
     Label badge,qrPlaceholder;
-    CheckBox startupCheck,automaticCheck;
-    ToolStripMenuItem startupSetting,automaticSetting;
-    bool settingsAvailable;
+    SettingsSwitch startupCheck,automaticCheck,minimizeCheck;
+    ToolStripMenuItem startupSetting,automaticSetting,minimizeSetting;
 
     [DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr hwnd,int attribute,ref int value,int size);
@@ -179,15 +222,15 @@ partial class Tray {
         Rule(side,16,145,188);
         connectionNav=MakeButton(side,"Conexión","link",12,160,196,44,true);
         settingsNav=MakeButton(side,"Ajustes","settings",12,211,196,44,false);
-        updatesNav=MakeButton(side,"Actualizaciones","download",12,262,196,44,false);
         connectionNav.Click+=(s,e)=>SelectPage(0);
         settingsNav.Click+=(s,e)=>SelectPage(1);
-        updatesNav.Click+=(s,e)=>SelectPage(2);
         Rule(side,16,487,188);
         languageButton=new DesignButton {Symbol="globe",BackColor=Sidebar,ForeColor=Color.White};
         languageButton.Anchor=AnchorStyles.Bottom|AnchorStyles.Left;
         languageButton.SetBounds(12,497,196,44);side.Controls.Add(languageButton);
-        languageMenu=new ContextMenuStrip {BackColor=Sidebar,ForeColor=Color.White};
+        languageMenu=new ContextMenuStrip {BackColor=Sidebar,ForeColor=Color.White,
+            Renderer=new LanguageMenuRenderer(),ShowImageMargin=false,ShowCheckMargin=true,
+            Font=new Font("Segoe UI",10),Padding=new Padding(5)};
         foreach(string name in new[]{"English","Español"}){
             var item=new ToolStripMenuItem(name);
             item.Click+=(s,e)=>ChangeLanguage(name=="English");
@@ -198,7 +241,7 @@ partial class Tray {
         content=new Panel {BackColor=Shell};
         content.Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
         content.SetBounds(220,0,680,565);Controls.Add(content);
-        connectionPage=MakePage();settingsPage=MakePage();updatesPage=MakePage();
+        connectionPage=MakePage();settingsPage=MakePage();
         MakeLabel(connectionPage,"Conectar un dispositivo",28,23,430,45,21,Color.White,true,true);
         badge=MakeLabel(connectionPage,"",485,28,164,34,10,Accent,true,false);
         badge.Anchor=AnchorStyles.Top|AnchorStyles.Right;
@@ -240,25 +283,15 @@ partial class Tray {
         connectionPage.Controls.Add(lockIcon);
         MakeLabel(settingsPage,"Ajustes",28,23,600,45,21,Color.White,true,true);
         Rule(settingsPage,28,79,621);
-        MakeLabel(settingsPage,"Idioma de la aplicación",28,100,600,40,12,Muted,false,true);
-        var englishChoice=MakeButton(settingsPage,"English","globe",28,145,175,42,false);
-        var spanishChoice=MakeButton(settingsPage,"Español","globe",213,145,175,42,false);
-        refreshSettingsLanguage=()=>{
-            englishChoice.Primary=english;spanishChoice.Primary=!english;
-            englishChoice.Invalidate();spanishChoice.Invalidate();
-        };
-        englishChoice.Click+=(s,e)=>ChangeLanguage(true);
-        spanishChoice.Click+=(s,e)=>ChangeLanguage(false);
-        refreshSettingsLanguage();
-        startupCheck=MakeCheck(settingsPage,"Iniciar con Windows",210);
-        automaticCheck=MakeCheck(settingsPage,"Actualización automática",257);
-        MakeLabel(updatesPage,"Actualizaciones",28,23,600,45,21,Color.White,true,true);
-        Rule(updatesPage,28,79,621);
-        updateStatus.SetBounds(28,104,610,44);updateStatus.ForeColor=Muted;updateStatus.BackColor=Shell;
-        updateStatus.TextAlign=ContentAlignment.MiddleLeft;updatesPage.Controls.Add(updateStatus);
+        startupCheck=MakeCheck(settingsPage,"Iniciar con Windows",105);
+        minimizeCheck=MakeCheck(settingsPage,"Minimizar a la bandeja",153);
+        automaticCheck=MakeCheck(settingsPage,"Actualización automática",201);
+        Rule(settingsPage,28,257,621);
+        updateStatus.SetBounds(28,270,610,44);updateStatus.ForeColor=Muted;updateStatus.BackColor=Shell;
+        updateStatus.TextAlign=ContentAlignment.MiddleLeft;settingsPage.Controls.Add(updateStatus);
         search.Symbol="download";search.Primary=true;search.BackColor=Shell;search.ForeColor=Color.White;
-        search.Font=new Font("Segoe UI",10,FontStyle.Bold);search.SetBounds(28,166,260,44);
-        Bind(search,"Buscar actualizaciones");updatesPage.Controls.Add(search);
+        search.Font=new Font("Segoe UI",10,FontStyle.Bold);search.SetBounds(28,326,260,44);
+        Bind(search,"Buscar actualizaciones");settingsPage.Controls.Add(search);
         search.Click+=(s,e)=>CheckUpdates(true);
         SelectPage(0);RefreshConnectorView();
     }
@@ -269,25 +302,27 @@ partial class Tray {
         ((ToolStripMenuItem)languageMenu.Items[0]).Checked=english;
         ((ToolStripMenuItem)languageMenu.Items[1]).Checked=!english;
     }
-    CheckBox MakeCheck(Panel page,string text,int y){
-        var check=new CheckBox {BackColor=Shell,ForeColor=Color.White,Font=new Font("Segoe UI",11),
-            FlatStyle=FlatStyle.Flat,UseVisualStyleBackColor=false};
+    SettingsSwitch MakeCheck(Panel page,string text,int y){
+        var check=new SettingsSwitch {BackColor=Shell,ForeColor=Color.White,Font=new Font("Segoe UI",11)};
         check.SetBounds(28,y,500,38);Bind(check,text);page.Controls.Add(check);return check;
     }
-    void ConnectSettings(ToolStripMenuItem startup,ToolStripMenuItem automatic,bool available){
-        startupSetting=startup;automaticSetting=automatic;settingsAvailable=available;
-        startupCheck.Visible=available;automaticCheck.Visible=available;
+    void ConnectSettings(ToolStripMenuItem startup,ToolStripMenuItem automatic,ToolStripMenuItem minimize,bool automaticAvailable){
+        startupSetting=startup;automaticSetting=automatic;minimizeSetting=minimize;
+        automaticCheck.Enabled=automaticAvailable;
         startupCheck.Checked=startup.Checked;automaticCheck.Checked=automatic.Checked;
+        minimizeCheck.Checked=minimize.Checked;
         startupCheck.Click+=(s,e)=>{startup.PerformClick();startupCheck.Checked=startup.Checked;};
         automaticCheck.Click+=(s,e)=>{automatic.PerformClick();automaticCheck.Checked=automatic.Checked;};
+        minimizeCheck.Click+=(s,e)=>{minimize.PerformClick();minimizeCheck.Checked=minimize.Checked;};
     }
     void SelectPage(int page){
-        connectionPage.Visible=page==0;settingsPage.Visible=page==1;updatesPage.Visible=page==2;
-        connectionNav.Selected=page==0;settingsNav.Selected=page==1;updatesNav.Selected=page==2;
-        connectionNav.Primary=page==0;settingsNav.Primary=page==1;updatesNav.Primary=page==2;
-        connectionNav.Invalidate();settingsNav.Invalidate();updatesNav.Invalidate();
-        if(settingsAvailable && startupSetting!=null){
+        connectionPage.Visible=page==0;settingsPage.Visible=page==1;
+        connectionNav.Selected=page==0;settingsNav.Selected=page==1;
+        connectionNav.Primary=page==0;settingsNav.Primary=page==1;
+        connectionNav.Invalidate();settingsNav.Invalidate();
+        if(startupSetting!=null){
             startupCheck.Checked=startupSetting.Checked;automaticCheck.Checked=automaticSetting.Checked;
+            minimizeCheck.Checked=minimizeSetting.Checked;
         }
     }
     void RefreshConnectorView(){
