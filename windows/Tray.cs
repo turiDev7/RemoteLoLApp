@@ -70,7 +70,7 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
         .Select(line=>line.TrimEnd('\r').Split('|')).ToDictionary(pair=>pair[0],pair=>pair[1].Replace("~"," "));
     static bool ReadEnglish(){
         using(var key=Registry.CurrentUser.OpenSubKey(@"Software\DraftLink"))
-            return key!=null && Convert.ToString(key.GetValue("Language","es"))=="en";
+            return key==null || !String.Equals(Convert.ToString(key.GetValue("Language","en")),"es",StringComparison.OrdinalIgnoreCase);
     }
     internal static string T(string text){
         if(!english || String.IsNullOrEmpty(text))return text;
@@ -203,9 +203,9 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
         Status("Versión "+Updates.Version);
         var language=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList};
         language.SetBounds(95,580,180,30);
-        language.Items.AddRange(new object[]{"Español","English"});
-        language.SelectedIndex=english?1:0;
-        language.SelectedIndexChanged+=(s,e)=>ChangeLanguage(language.SelectedIndex==1);
+        language.Items.AddRange(new object[]{"English","Español"});
+        language.SelectedIndex=english?0:1;
+        language.SelectedIndexChanged+=(s,e)=>ChangeLanguage(language.SelectedIndex==0);
         var languageLabel=new Label {TextAlign=ContentAlignment.MiddleRight};
         languageLabel.SetBounds(0,580,88,30);Bind(languageLabel,"Idioma");
         Controls.AddRange(new Control[]{title,caption,image,pin,renew,search,updateStatus,languageLabel,language});
