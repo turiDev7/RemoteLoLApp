@@ -3,6 +3,7 @@ using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Linq;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using System.Diagnostics;
@@ -13,6 +14,92 @@ using QRCoder;
 using Microsoft.Win32;
 
 class Tray : Form {
+    static bool english=ReadEnglish();
+    static readonly Dictionary<string,string> translations=@"Desconectar y generar códigos|Disconnect and generate codes
+Buscar actualizaciones|Check for updates
+Versión |Version~
+ Doble clic para conectar| Double-click to connect
+Abrir RemoteQueue|Open RemoteQueue
+Iniciar con Windows|Start with Windows
+Actualización automática|Automatic updates
+Inicio de Windows|Windows startup
+Actualizaciones|Updates
+Desconectar|Disconnect
+Salir|Exit
+Haz doble clic en la D para mostrar el QR y el PIN.|Double-click the D to show the QR and PIN.
+Modo desarrollo · actualización local|Development mode · local update
+Actualiza desde el script local de desarrollo.|Update using the local development script.
+Buscando actualizaciones…|Checking for updates…
+No se pudo consultar GitHub|Could not reach GitHub
+Nueva versión disponible: |New version available:~
+Tienes la última versión|You have the latest version
+No hay una versión publicada más reciente.|No newer published version is available.
+Hay una nueva versión disponible · |A new version is available ·~
+Actualizar|Update
+Cancelar|Cancel
+Descargando y verificando…|Downloading and verifying…
+No se pudo actualizar|Update failed
+Conecta el PC a una red privada y vuelve a intentarlo.|Connect the PC to a private network and try again.
+Preparando la conexión local…|Preparing the local connection…
+Sesión cerrada o puerto ocupado. Genera nuevos códigos.|Session closed or port busy. Generate new codes.
+No se pudo iniciar: |Could not start:~
+Móvil conectado. Puedes cerrar esta ventana.|Phone connected. You can close this window.
+Conectado|Connected
+Escanea el QR o introduce el PIN en la misma red. Válidos durante 3 minutos.|Scan the QR code or enter the PIN on the same network. Codes expire in 3 minutes.
+Versión no válida|Invalid version
+Destino no permitido|Destination not allowed
+Redirección inválida|Invalid redirect
+Demasiadas redirecciones|Too many redirects
+Respuesta demasiado grande|Response too large
+El ZIP no tiene una verificación válida|The ZIP has no valid verification
+La release no contiene DraftLink-Windows.zip|The release does not contain DraftLink-Windows.zip
+La firma del editor no coincide o no es válida|The publisher signature is invalid or does not match
+Tamaño incorrecto|Incorrect size
+Descarga incompleta|Incomplete download
+Verificación SHA-256 fallida|SHA-256 verification failed
+Ruta inválida|Invalid path
+Archivo inesperado|Unexpected file
+ZIP demasiado grande|ZIP too large
+Archivo incompleto|Incomplete file
+ZIP incompleto|Incomplete ZIP
+La versión del ejecutable no coincide|The executable version does not match
+Solicitud inválida|Invalid request
+DraftLink sigue abierto|DraftLink is still open
+No se pudo completar la actualización: |Could not complete the update:~
+Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
+        .Select(line=>line.TrimEnd('\r').Split('|')).ToDictionary(pair=>pair[0],pair=>pair[1].Replace("~"," "));
+    static bool ReadEnglish(){
+        using(var key=Registry.CurrentUser.OpenSubKey(@"Software\DraftLink"))
+            return key!=null && Convert.ToString(key.GetValue("Language","es"))=="en";
+    }
+    internal static string T(string text){
+        if(!english || String.IsNullOrEmpty(text))return text;
+        if(translations.ContainsKey(text))return translations[text];
+        foreach(var pair in translations.OrderByDescending(p=>p.Key.Length))
+            if(text.StartsWith(pair.Key,StringComparison.Ordinal))return pair.Value+text.Substring(pair.Key.Length);
+        return text.Replace(" · Doble clic para conectar"," · Double-click to connect");
+    }
+    readonly List<Action> refreshLanguage=new List<Action>();
+    void Bind(Control control,string text){
+        Action refresh=()=>control.Text=T(text);
+        refreshLanguage.Add(refresh);refresh();
+    }
+    void Bind(ToolStripItem item,string text){
+        Action refresh=()=>item.Text=T(text);
+        refreshLanguage.Add(refresh);refresh();
+    }
+    string captionSource="",statusSource="";
+    void Caption(string text){captionSource=text;caption.Text=T(text);}
+    void Status(string text){statusSource=text;updateStatus.Text=T(text);}
+    void ChangeLanguage(bool useEnglish){
+        english=useEnglish;
+        using(var key=Registry.CurrentUser.CreateSubKey(@"Software\DraftLink"))
+            key.SetValue("Language",english?"en":"es");
+        foreach(var refresh in refreshLanguage)refresh();
+        caption.Text=T(captionSource);updateStatus.Text=T(statusSource);
+        if(pin.Text=="Conectado" || pin.Text=="Connected")pin.Text=T("Conectado");
+        icon.Text=T(devMode?"RemoteQueue Dev · Doble clic para conectar":"RemoteQueue · Doble clic para conectar");
+    }
     static readonly bool devMode=Environment.GetEnvironmentVariable("DRAFTLINK_DEV")=="1";
     readonly NotifyIcon icon = new NotifyIcon();
     readonly PictureBox image = new PictureBox();
@@ -54,7 +141,7 @@ class Tray : Form {
 
     Tray(){
         Text=devMode?"RemoteQueue Dev":"RemoteQueue";
-        ClientSize=new Size(370,585);
+        ClientSize=new Size(370,630);
         BackColor=Color.FromArgb(11,21,35);
         ForeColor=Color.White;
         Font=new Font("Segoe UI",10);
@@ -72,10 +159,11 @@ class Tray : Form {
         pin.Font=new Font("Consolas",25,FontStyle.Bold);
         pin.TextAlign=ContentAlignment.MiddleCenter;
         var renew=new Button {Text="Desconectar y generar códigos",FlatStyle=FlatStyle.Flat,ForeColor=Color.Turquoise};
+        Bind(renew,"Desconectar y generar códigos");
         renew.SetBounds(35,444,300,48);
         renew.Click+=(s,e)=>OpenPanel(true);
         search.SetBounds(35,502,300,44);
-        search.Text="Buscar actualizaciones";
+        Bind(search,"Buscar actualizaciones");
         search.FlatStyle=FlatStyle.Flat;
         search.BackColor=Color.FromArgb(22,52,68);
         search.ForeColor=Color.White;
@@ -84,8 +172,15 @@ class Tray : Form {
         updateStatus.SetBounds(12,549,346,26);
         updateStatus.TextAlign=ContentAlignment.MiddleCenter;
         updateStatus.ForeColor=Color.White;
-        updateStatus.Text="Versión "+Updates.Version;
-        Controls.AddRange(new Control[]{title,caption,image,pin,renew,search,updateStatus});
+        Status("Versión "+Updates.Version);
+        var language=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList};
+        language.SetBounds(95,580,180,30);
+        language.Items.AddRange(new object[]{"Español","English"});
+        language.SelectedIndex=english?1:0;
+        language.SelectedIndexChanged+=(s,e)=>ChangeLanguage(language.SelectedIndex==1);
+        var languageLabel=new Label {TextAlign=ContentAlignment.MiddleRight};
+        languageLabel.SetBounds(0,580,88,30);Bind(languageLabel,"Idioma");
+        Controls.AddRange(new Control[]{title,caption,image,pin,renew,search,updateStatus,languageLabel,language});
         using(var bmp=new Bitmap(32,32)){
             using(var g=Graphics.FromImage(bmp)){
                 g.Clear(BackColor);
@@ -94,12 +189,13 @@ class Tray : Form {
             }
             icon.Icon=Icon=Icon.FromHandle(bmp.GetHicon());
         }
-        icon.Text=devMode?"RemoteQueue Dev · Doble clic para conectar":"RemoteQueue · Doble clic para conectar";
+        icon.Text=T(devMode?"RemoteQueue Dev · Doble clic para conectar":"RemoteQueue · Doble clic para conectar");
         icon.MouseDoubleClick+=(s,e)=>{if(e.Button==MouseButtons.Left)OpenPanel(false);};
         var menu=new ContextMenuStrip();
-        menu.Items.Add("Abrir RemoteQueue",null,(s,e)=>OpenPanel(false));
+        Bind(menu.Items.Add("Abrir RemoteQueue",null,(s,e)=>OpenPanel(false)),"Abrir RemoteQueue");
         var startup=new ToolStripMenuItem("Iniciar con Windows");
         var automatic=new ToolStripMenuItem("Actualización automática");
+        Bind(startup,"Iniciar con Windows");Bind(automatic,"Actualización automática");
         startup.Checked=StartupEnabled();
         automatic.Checked=AutoUpdateEnabled();
         startup.Click+=(s,e)=>{
@@ -109,7 +205,7 @@ class Tray : Form {
                     else key.SetValue("DraftLink","\""+Application.ExecutablePath+"\"");
                 }
                 startup.Checked=!startup.Checked;
-            }catch(Exception error){MessageBox.Show(error.Message,"Inicio de Windows");}
+            }catch(Exception error){MessageBox.Show(T(error.Message),T("Inicio de Windows"));}
         };
         automatic.Click+=(s,e)=>{
             try{
@@ -117,18 +213,18 @@ class Tray : Form {
                     key.SetValue("AutoUpdate",automatic.Checked?0:1,RegistryValueKind.DWord);
                 automatic.Checked=!automatic.Checked;
                 if(automatic.Checked)CheckUpdates(false,true);
-            }catch(Exception error){MessageBox.Show(error.Message,"Actualizaciones");}
+            }catch(Exception error){MessageBox.Show(T(error.Message),T("Actualizaciones"));}
         };
         if(!devMode){
             menu.Items.Add(startup);
             menu.Items.Add(automatic);
         }
-        menu.Items.Add("Buscar actualizaciones",null,(s,e)=>{
+        Bind(menu.Items.Add("Buscar actualizaciones",null,(s,e)=>{
             Show();Activate();CheckUpdates(true);
-        });
+        }),"Buscar actualizaciones");
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Desconectar",null,(s,e)=>{Stop();Hide();});
-        menu.Items.Add("Salir",null,(s,e)=>{exiting=true;Stop();icon.Dispose();Application.Exit();});
+        Bind(menu.Items.Add("Desconectar",null,(s,e)=>{Stop();Hide();}),"Desconectar");
+        Bind(menu.Items.Add("Salir",null,(s,e)=>{exiting=true;Stop();icon.Dispose();Application.Exit();}),"Salir");
         icon.ContextMenuStrip=menu;
         icon.Visible=true;
         var handle=Handle;
@@ -141,7 +237,7 @@ class Tray : Form {
         startupRetry.Tick+=(s,e)=>{if(child==null)OpenBridgeInBackground();else startupRetry.Stop();};
         startupRetry.Start();
         FormClosing+=(s,e)=>{if(!exiting && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}};
-        icon.ShowBalloonTip(3500,"RemoteQueue","Haz doble clic en la D para mostrar el QR y el PIN.",ToolTipIcon.Info);
+        icon.ShowBalloonTip(3500,"RemoteQueue",T("Haz doble clic en la D para mostrar el QR y el PIN."),ToolTipIcon.Info);
     }
 
     readonly Button search=new Button();
@@ -160,25 +256,25 @@ class Tray : Form {
     }
     void CheckUpdates(bool manual,bool automatic=false){
         if(devMode){
-            updateStatus.Text="Modo desarrollo · actualización local";
-            if(manual)MessageBox.Show(this,"Actualiza desde el script local de desarrollo.","RemoteQueue");
+            Status("Modo desarrollo · actualización local");
+            if(manual)MessageBox.Show(this,T("Actualiza desde el script local de desarrollo."),"RemoteQueue");
             return;
         }
         if(checking || preparing)return;
-        checking=true;search.Enabled=false;updateStatus.Text="Buscando actualizaciones…";
+        checking=true;search.Enabled=false;Status("Buscando actualizaciones…");
         System.Threading.ThreadPool.QueueUserWorkItem(_=>{
             Updates.Release release=null;Exception error=null;
             try{release=Updates.Latest();}catch(Exception e){error=e;}
             try {BeginInvoke((Action)(()=>{
                 checking=false;search.Enabled=true;available=release;
-                updateStatus.Text=error!=null?"No se pudo consultar GitHub":
-                    release!=null?"Nueva versión disponible: "+release.Tag:"Tienes la última versión";
+                Status(error!=null?"No se pudo consultar GitHub":
+                    release!=null?"Nueva versión disponible: "+release.Tag:"Tienes la última versión");
                 if(automatic){
                     if(error==null && release!=null && AutoUpdateEnabled())InstallUpdate();
                     return;
                 }
-                if(error!=null)MessageBox.Show(this,error.Message,"Actualizaciones",MessageBoxButtons.OK,MessageBoxIcon.Warning);
-                else if(release==null)MessageBox.Show(this,"No hay una versión publicada más reciente.","Actualizaciones");
+                if(error!=null)MessageBox.Show(this,T(error.Message),T("Actualizaciones"),MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                else if(release==null)MessageBox.Show(this,T("No hay una versión publicada más reciente."),T("Actualizaciones"));
                 else if(ConfirmUpdate(release.Tag))InstallUpdate();
             }));}catch(InvalidOperationException){}
         });
@@ -186,18 +282,18 @@ class Tray : Form {
 
     bool ConfirmUpdate(string version){
         using(var dialog=new Form()){
-            dialog.Text="Actualizaciones";
+            dialog.Text=T("Actualizaciones");
             dialog.ClientSize=new Size(340,150);
             dialog.BackColor=BackColor;
             dialog.ForeColor=Color.White;
             dialog.StartPosition=FormStartPosition.CenterParent;
             dialog.FormBorderStyle=FormBorderStyle.FixedDialog;
             dialog.MaximizeBox=false;dialog.MinimizeBox=false;
-            var message=new Label {Text="Hay una nueva versión disponible · "+version,
+            var message=new Label {Text=T("Hay una nueva versión disponible · "+version),
                 ForeColor=Color.White,TextAlign=ContentAlignment.MiddleCenter};
             message.SetBounds(12,12,316,68);
-            var accept=new Button {Text="Actualizar",DialogResult=DialogResult.OK};
-            var cancel=new Button {Text="Cancelar",DialogResult=DialogResult.Cancel};
+            var accept=new Button {Text=T("Actualizar"),DialogResult=DialogResult.OK};
+            var cancel=new Button {Text=T("Cancelar"),DialogResult=DialogResult.Cancel};
             foreach(var button in new[]{accept,cancel}){
                 button.FlatStyle=FlatStyle.Flat;
                 button.BackColor=Color.FromArgb(22,52,68);
@@ -215,15 +311,15 @@ class Tray : Form {
         if(available==null || preparing)return;
         var release=available;
         preparing=true;search.Enabled=false;
-        updateStatus.Text="Descargando y verificando…";
+        Status("Descargando y verificando…");
         System.Threading.ThreadPool.QueueUserWorkItem(_=>{
             Exception error=null;
             try{Updates.Prepare(release);}catch(Exception e){error=e;}
             try {BeginInvoke((Action)(()=>{
                 if(error!=null){
                     preparing=false;search.Enabled=true;
-                    updateStatus.Text="No se pudo actualizar";
-                    MessageBox.Show(this,error.Message,"Actualizaciones",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                    Status("No se pudo actualizar");
+                    MessageBox.Show(this,T(error.Message),T("Actualizaciones"),MessageBoxButtons.OK,MessageBoxIcon.Warning);
                     return;
                 }
                 exiting=true;Stop();icon.Dispose();Application.Exit();
@@ -255,7 +351,7 @@ class Tray : Form {
                 }
             }
         }
-        if(localIp==null){Stop();caption.Text="Conecta el PC a una red privada y vuelve a intentarlo.";return;}
+        if(localIp==null){Stop();Caption("Conecta el PC a una red privada y vuelve a intentarlo.");return;}
         StartBridge(renew);
     }
 
@@ -285,7 +381,7 @@ class Tray : Form {
         Stop();
         paired=false;
         codesStarted=DateTime.UtcNow;
-        caption.Text="Preparando la conexión local…";
+        Caption("Preparando la conexión local…");
         caption.Refresh();
         try {
             string ip=localIp;
@@ -340,12 +436,12 @@ class Tray : Form {
             };
             p.Exited+=(s,e)=>{if(!exiting) BeginInvoke((Action)(()=>{
                 if(child!=p)return;
-                Stop();caption.Text="Sesión cerrada o puerto ocupado. Genera nuevos códigos.";
+                Stop();Caption("Sesión cerrada o puerto ocupado. Genera nuevos códigos.");
             }));};
             p.Start();
             p.BeginOutputReadLine();
             p.StandardInput.WriteLine(serializer.Serialize(new {ip,pfx,passphrase,fingerprint,token}));
-        } catch(Exception e){Stop();caption.Text="No se pudo iniciar: "+e.Message;}
+        } catch(Exception e){Stop();Caption("No se pudo iniciar: "+e.Message);}
     }
 
     void Receive(string line){
@@ -357,7 +453,7 @@ class Tray : Form {
         }
         if(line=="paired"){
             paired=true;
-            caption.Text="Móvil conectado. Puedes cerrar esta ventana.";
+            Caption("Móvil conectado. Puedes cerrar esta ventana.");
             var mark=new Bitmap(260,260);
             using(var g=Graphics.FromImage(mark))
             using(var pen=new Pen(Color.Turquoise,8)){
@@ -366,7 +462,7 @@ class Tray : Form {
                 g.DrawLines(pen,new Point[]{new Point(86,130),new Point(118,162),new Point(176,100)});
             }
             image.Image=mark;
-            pin.Text="Conectado";
+            pin.Text=T("Conectado");
             return;
         }
         string[] fields=line.Split(' ');
@@ -375,6 +471,6 @@ class Tray : Form {
         using(var data=gen.CreateQrCode(String.Join(" ",fields,0,3),QRCodeGenerator.ECCLevel.M))
         using(var qr=new QRCode(data)) image.Image=qr.GetGraphic(5);
         pin.Text=fields[3].Insert(4," ");
-        caption.Text="Escanea el QR o introduce el PIN en la misma red. Válidos durante 3 minutos.";
+        Caption("Escanea el QR o introduce el PIN en la misma red. Válidos durante 3 minutos.");
     }
 }

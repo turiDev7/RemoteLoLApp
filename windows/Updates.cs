@@ -219,7 +219,7 @@ static class Updates {
             }
             Process.Start(Path.Combine(root,"DraftLink.exe"));
         }catch(Exception e){
-            MessageBox.Show("No se pudo completar la actualización: "+e.Message,"RemoteQueue",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            MessageBox.Show(Tray.T("No se pudo completar la actualización: ")+Tray.T(e.Message),"RemoteQueue",MessageBoxButtons.OK,MessageBoxIcon.Error);
         }
     }
 }
