@@ -95,7 +95,7 @@ function Publish-DevWindows {
     $arguments = @('/nologo','/target:winexe','/codepage:65001','/optimize+',
         "/out:$payload\DraftLink.exe","/r:$payload\QRCoder.dll",'/r:System.Security.dll',
         '/r:System.Web.Extensions.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',
-        "$root\windows\Tray.cs","$root\windows\Updates.cs")
+        "$root\windows\Tray.cs","$root\windows\TrayDesign.cs","$root\windows\Updates.cs")
     & $compiler @arguments
     if ($LASTEXITCODE -ne 0) { throw 'Falló la compilación de Windows.' }
     if ($BuildOnly) { Write-Host 'Windows Dev compilado.'; return }
@@ -182,7 +182,7 @@ function Install-DevAndroid {
     Write-Host "Android Dev instalado en $device."
 }
 
-$windowsPaths = @('windows/Tray.cs','windows/Updates.cs','bridge.mjs','league.mjs','loadout.mjs','pairing.mjs','valorant.mjs')
+$windowsPaths = @('windows/Tray.cs','windows/TrayDesign.cs','windows/Updates.cs','bridge.mjs','league.mjs','loadout.mjs','pairing.mjs','valorant.mjs')
 $androidPaths = @('app/src','app/build.gradle','settings.gradle')
 $windowsStamp = ''
 $androidStamp = ''

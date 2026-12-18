@@ -14,14 +14,14 @@ See [Security](SECURITY.md) for pairing, update verification and antivirus guida
 
 | Windows connector | Android connection |
 | --- | --- |
-| ![Windows QR, PIN and language selector](docs/screenshots/windows-en.png) | <img src="docs/screenshots/en-android-start.png" width="250" alt="Android pairing screen"> |
+| <img src="docs/screenshots/windows-en.png" width="480" alt="Windows connection panel with example QR and PIN"> | <img src="docs/screenshots/en-android-start.png" width="250" alt="Android pairing screen"> |
 
 ### Language
 
 Tap the flag in Android to switch between English and Spanish. The app remembers your choice.
-The Windows connector also has a language selector at the bottom of its window.
+The Windows connector offers English and Spanish in Settings and in the sidebar. The QR and PIN shown are examples.
 
-<img src="docs/screenshots/language-en.png" width="230" alt="English language selector">
+<img src="docs/screenshots/language-en.png" width="480" alt="Windows settings and language selector">
 
 ### League of Legends
 

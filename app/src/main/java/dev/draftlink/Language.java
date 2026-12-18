@@ -48,7 +48,7 @@ final class Language {
             "Buscando el PC guardado…|Looking for the saved PC…\n"+
             "No se pudo conectar al PC guardado. Comprueba que RemoteQueue esté abierto y ambos dispositivos estén en la misma red.|Could not connect to the saved PC. Check that RemoteQueue is open and both devices are on the same network.\n"+
             "Conecta tu PC|Connect your PC\n"+
-            "Haz doble clic en la D de la bandeja de Windows. Usa la misma red que tu PC.|Double-click the D in the Windows tray. Use the same network as your PC.\n"+
+            "Haz doble clic en el icono de RemoteQueue de la bandeja de Windows. Usa la misma red que tu PC.|Double-click the RemoteQueue icon in the Windows tray. Use the same network as your PC.\n"+
             "Escanear código QR|Scan QR code\nO introduce el PIN de 8 cifras|Or enter the 8-digit PIN\n"+
             "Conectar con PIN|Connect with PIN\nReconectar PC guardado|Reconnect saved PC\n"+
             "Probar sin PC|Try without a PC\nProbar sin PC (Demo)|Try without a PC (Demo)\nNo se pudo abrir GitHub.|Could not open GitHub.\nBuscar actualizaciones|Check for updates\nDesconectar|Disconnect\n"+

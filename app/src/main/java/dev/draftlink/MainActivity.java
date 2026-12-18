@@ -310,7 +310,7 @@ public class MainActivity extends Activity {
         statusParams.topMargin=dp(36);status.setLayoutParams(statusParams);
         info.setText(Language.t(""));
         info.setVisibility(View.GONE);
-        connectionCaption("Haz doble clic en la D de la bandeja de Windows. Usa la misma red que tu PC.");
+        connectionCaption("Haz doble clic en el icono de RemoteQueue de la bandeja de Windows. Usa la misma red que tu PC.");
         connectionButton("Escanear código QR",R.drawable.ic_qr,true, () -> {
             if (checkSelfPermission(android.Manifest.permission.CAMERA)!=0)
                 requestPermissions(new String[]{android.Manifest.permission.CAMERA},7);

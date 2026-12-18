@@ -14,14 +14,14 @@ La aplicación está diseñada para la fase previa a la partida. El cliente de L
 
 | Conector de Windows | Vinculación Android |
 | --- | --- |
-| ![QR, PIN y selector de idioma de Windows](docs/screenshots/windows-es.png) | <img src="docs/screenshots/android-start.png" width="250" alt="Vinculación Android"> |
+| <img src="docs/screenshots/windows-es.png" width="480" alt="Panel de conexión de Windows con QR y PIN de ejemplo"> | <img src="docs/screenshots/android-start.png" width="250" alt="Vinculación Android"> |
 
 ### Idioma
 
 Pulsa la bandera en Android para cambiar entre español e inglés. La aplicación guarda la preferencia.
-El conector de Windows también incluye un selector de idioma en la parte inferior de su ventana.
+El conector de Windows permite elegir español o inglés en Ajustes y desde la barra lateral. El QR y el PIN mostrados son ejemplos.
 
-<img src="docs/screenshots/language-es.png" width="230" alt="Selector de idioma en español">
+<img src="docs/screenshots/language-es.png" width="480" alt="Ajustes y selector de idioma de Windows">
 
 ### League of Legends
 

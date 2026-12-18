@@ -13,7 +13,7 @@ using System.Web.Script.Serialization;
 using QRCoder;
 using Microsoft.Win32;
 
-class Tray : Form {
+partial class Tray : Form {
     static bool english=ReadEnglish();
     static readonly Dictionary<string,string> translations=@"Desconectar y generar códigos|Disconnect and generate codes
 Buscar actualizaciones|Check for updates
@@ -26,7 +26,7 @@ Inicio de Windows|Windows startup
 Actualizaciones|Updates
 Desconectar|Disconnect
 Salir|Exit
-Haz doble clic en la D para mostrar el QR y el PIN.|Double-click the D to show the QR and PIN.
+Haz doble clic en el icono para mostrar el QR y el PIN.|Double-click the icon to show the QR and PIN.
 Modo desarrollo · actualización local|Development mode · local update
 Actualiza desde el script local de desarrollo.|Update using the local development script.
 Buscando actualizaciones…|Checking for updates…
@@ -66,7 +66,22 @@ La versión del ejecutable no coincide|The executable version does not match
 Solicitud inválida|Invalid request
 DraftLink sigue abierto|DraftLink is still open
 No se pudo completar la actualización: |Could not complete the update:~
-Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
+Idioma|Language
+Conexión|Connection
+Ajustes|Settings
+Conectar un dispositivo|Connect a device
+Escanea el código con la app móvil RemoteQueue.|Scan the code with the RemoteQueue mobile app.
+Puente activo|Bridge running
+Puente detenido|Bridge stopped
+Móvil conectado|Phone connected
+Copiar PIN|Copy PIN
+PIN copiado|PIN copied
+No se pudo copiar el PIN.|Could not copy the PIN.
+Generar nuevos códigos|Generate new codes
+Red local · Cifrado|Local network · Encrypted
+Idioma de la aplicación|Application language
+Se desconectará el móvil y se generarán nuevos códigos. ¿Continuar?|This will disconnect the phone and generate new codes. Continue?
+Esperando código QR…|Waiting for QR code…".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
         .Select(line=>line.TrimEnd('\r').Split('|')).ToDictionary(pair=>pair[0],pair=>pair[1].Replace("~"," "));
     static bool ReadEnglish(){
         using(var key=Registry.CurrentUser.OpenSubKey(@"Software\DraftLink"))
@@ -98,6 +113,9 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
         foreach(var refresh in refreshLanguage)refresh();
         caption.Text=T(captionSource);updateStatus.Text=T(statusSource);
         if(pin.Text=="Conectado" || pin.Text=="Connected")pin.Text=T("Conectado");
+        RefreshConnectorView();
+        RefreshLanguageButton();
+        if(refreshSettingsLanguage!=null)refreshSettingsLanguage();
         icon.Text=T(devMode?"RemoteQueue Dev · Doble clic para conectar":"RemoteQueue · Doble clic para conectar");
     }
     static readonly bool devMode=Environment.GetEnvironmentVariable("DRAFTLINK_DEV")=="1";
@@ -169,51 +187,20 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
 
     Tray(){
         Text=devMode?"RemoteQueue Dev":"RemoteQueue";
-        ClientSize=new Size(370,630);
+        ClientSize=new Size(900,565);
         BackColor=Color.FromArgb(11,21,35);
         ForeColor=Color.White;
         Font=new Font("Segoe UI",10);
         StartPosition=FormStartPosition.CenterScreen;
-        FormBorderStyle=FormBorderStyle.FixedSingle;
-        MaximizeBox=false;
-        var title=new Label {Text="R E M O T E Q U E U E",ForeColor=Color.Turquoise,
-            Font=new Font("Segoe UI",14,FontStyle.Bold),TextAlign=ContentAlignment.MiddleCenter};
-        title.SetBounds(0,14,370,36);
-        caption.SetBounds(12,54,346,48);
-        caption.TextAlign=ContentAlignment.MiddleCenter;
-        image.SetBounds(55,109,260,260);
-        image.SizeMode=PictureBoxSizeMode.Zoom;
-        pin.SetBounds(0,374,370,54);
-        pin.Font=new Font("Consolas",25,FontStyle.Bold);
-        pin.TextAlign=ContentAlignment.MiddleCenter;
-        var renew=new Button {Text="Desconectar y generar códigos",FlatStyle=FlatStyle.Flat,ForeColor=Color.Turquoise};
-        Bind(renew,"Desconectar y generar códigos");
-        renew.SetBounds(35,444,300,48);
-        renew.Click+=(s,e)=>OpenPanel(true);
-        search.SetBounds(35,502,300,44);
-        Bind(search,"Buscar actualizaciones");
-        search.FlatStyle=FlatStyle.Flat;
-        search.BackColor=Color.FromArgb(22,52,68);
-        search.ForeColor=Color.White;
-        search.FlatAppearance.BorderColor=Color.Turquoise;
-        search.Click+=(s,e)=>CheckUpdates(true);
-        updateStatus.SetBounds(12,549,346,26);
-        updateStatus.TextAlign=ContentAlignment.MiddleCenter;
-        updateStatus.ForeColor=Color.White;
+        FormBorderStyle=FormBorderStyle.Sizable;
+        MinimumSize=Size;
+        MaximizeBox=true;
+        BuildConnectorView();
         Status("Versión "+Updates.Version);
-        var language=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList};
-        language.SetBounds(95,580,180,30);
-        language.Items.AddRange(new object[]{"English","Español"});
-        language.SelectedIndex=english?0:1;
-        language.SelectedIndexChanged+=(s,e)=>ChangeLanguage(language.SelectedIndex==0);
-        var languageLabel=new Label {TextAlign=ContentAlignment.MiddleRight};
-        languageLabel.SetBounds(0,580,88,30);Bind(languageLabel,"Idioma");
-        Controls.AddRange(new Control[]{title,caption,image,pin,renew,search,updateStatus,languageLabel,language});
         using(var bmp=new Bitmap(32,32)){
             using(var g=Graphics.FromImage(bmp)){
                 g.Clear(BackColor);
-                using(var font=new Font("Segoe UI",17,FontStyle.Bold))
-                    g.DrawString("D",font,Brushes.Turquoise,3,0);
+                DrawDiamond(g,new Rectangle(2,2,28,28));
             }
             icon.Icon=Icon=Icon.FromHandle(bmp.GetHicon());
         }
@@ -247,6 +234,7 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
             menu.Items.Add(startup);
             menu.Items.Add(automatic);
         }
+        ConnectSettings(startup,automatic,!devMode);
         Bind(menu.Items.Add("Buscar actualizaciones",null,(s,e)=>{
             Show();Activate();CheckUpdates(true);
         }),"Buscar actualizaciones");
@@ -265,10 +253,10 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
         startupRetry.Tick+=(s,e)=>{if(child==null)OpenBridgeInBackground();else startupRetry.Stop();};
         startupRetry.Start();
         FormClosing+=(s,e)=>{if(!exiting && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}};
-        icon.ShowBalloonTip(3500,"RemoteQueue",T("Haz doble clic en la D para mostrar el QR y el PIN."),ToolTipIcon.Info);
+        icon.ShowBalloonTip(3500,"RemoteQueue",T("Haz doble clic en el icono para mostrar el QR y el PIN."),ToolTipIcon.Info);
     }
 
-    readonly Button search=new Button();
+    readonly DesignButton search=new DesignButton();
     readonly System.Windows.Forms.Timer autoTimer=new System.Windows.Forms.Timer();
     readonly Label updateStatus=new Label();
     Updates.Release available;
@@ -393,12 +381,15 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
         image.Image=null;
         if(old!=null) old.Dispose();
         pin.Text="";
+        RefreshConnectorView();
     }
 
     void Stop(){
         ClearCodes();
         var p=child;
         child=null;
+        paired=false;
+        RefreshConnectorView();
         if(p!=null){
             try {p.StandardInput.Close();if(!p.WaitForExit(600)) p.Kill();} catch {}
             p.Dispose();
@@ -467,6 +458,7 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
                 Stop();Caption("Sesión cerrada o puerto ocupado. Genera nuevos códigos.");
             }));};
             p.Start();
+            RefreshConnectorView();
             p.BeginOutputReadLine();
             p.StandardInput.WriteLine(serializer.Serialize(new {ip,pfx,passphrase,fingerprint,token,dev=devMode}));
         } catch(Exception e){Stop();Caption("No se pudo iniciar: "+e.Message);}
@@ -489,16 +481,22 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
                 g.DrawEllipse(pen,46,46,168,168);
                 g.DrawLines(pen,new Point[]{new Point(86,130),new Point(118,162),new Point(176,100)});
             }
+            image.SizeMode=PictureBoxSizeMode.Zoom;
             image.Image=mark;
             pin.Text=T("Conectado");
+            RefreshConnectorView();
             return;
         }
         string[] fields=line.Split(' ');
         if(fields.Length!=4) return;
         using(var gen=new QRCodeGenerator())
         using(var data=gen.CreateQrCode(String.Join(" ",fields,0,3),QRCodeGenerator.ECCLevel.M))
-        using(var qr=new QRCode(data)) image.Image=qr.GetGraphic(5);
+        using(var qr=new QRCode(data)){
+            image.SizeMode=PictureBoxSizeMode.CenterImage;
+            image.Image=qr.GetGraphic(Math.Max(1,234/data.ModuleMatrix.Count));
+        }
         pin.Text=fields[3].Insert(4," ");
         Caption("Escanea el QR o introduce el PIN en la misma red. Válidos durante 3 minutos.");
+        RefreshConnectorView();
     }
 }
