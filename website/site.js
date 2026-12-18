@@ -2,7 +2,7 @@ const games = {
   league: {
     title: "League of Legends",
     desc: "Prepara la partida y sigue cada fase de la selección.",
-    image: "v084-es-league-draft.png",
+    image: "v084-es-league-draft-sequential.png",
     list: [
       "Modos, posiciones, invitaciones y confirmación de partida.",
       "Preselección, vetos, elección y confirmación de campeones con turnos y favoritos.",
@@ -31,7 +31,7 @@ const shots = {
     ["v084-es-league-lobby.png","Sala de League"],
     ["v084-es-league-modes.png","Modos de juego"],
     ["v084-es-league-ready.png","Confirmación de partida"],
-    ["v084-es-league-draft.png","Selección de campeón"],
+    ["v084-es-league-draft-sequential.png","Selección de campeón"],
     ["v084-es-league-champions.png","Catálogo de campeones"],
     ["v084-es-league-runes.png","Páginas de runas"],
     ["v084-es-league-create-rune.png","Crear página"],
