@@ -11,3 +11,8 @@
 
 - En todos los chats y tareas de este proyecto, aplica cada cambio a la versión normal conectada y a la demo de cada juego afectado, tanto League como VALORANT. Incluye diseño, funciones, acciones, traducciones, temporizadores y correcciones de errores.
 - Antes de terminar, revisa y verifica ambas versiones. Comparte la interfaz y la lógica cuando sea posible. La demo simula las acciones localmente y la versión conectada utiliza el cliente real. Las funciones exclusivas de una modalidad, como saltar una penalización simulada, conservan ese límite y se documentan si aplica. Consulta CONTRIBUTING.md.
+
+## Terminología de los README
+
+- Para la pantalla de League usa «Champ Select» en inglés y «Selección de campeón» en español. Evita «Selection» y «Selección» como etiquetas independientes.
+- Para VALORANT usa «Agent Select» en inglés y «Elección de agente» en español.

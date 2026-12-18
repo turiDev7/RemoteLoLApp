@@ -1,6 +1,6 @@
 # RemoteQueue
 
-Controla la sala y la selección de campeones o agentes de **League of Legends** y **VALORANT** desde Android. RemoteQueue conecta el móvil con el cliente del PC mediante un puente local de Windows.
+Controla la sala y la elección de campeones o agentes de **League of Legends** y **VALORANT** desde Android. RemoteQueue conecta el móvil con el cliente del PC mediante un puente local de Windows.
 
 [Read in English](README.md)
 
@@ -40,7 +40,7 @@ La aplicación está diseñada para la fase previa a la partida. El cliente del 
 
 | Selección de campeón | Campeones | Páginas de runas |
 | --- | --- | --- |
-| <img src="docs/screenshots/v084-es-league-draft-sequential.png" width="230" alt="Selección"> | <img src="docs/screenshots/v084-es-league-champions.png" width="230" alt="Campeones"> | <img src="docs/screenshots/v084-es-league-runes.png" width="230" alt="Páginas de runas"> |
+| <img src="docs/screenshots/v084-es-league-draft-sequential.png" width="230" alt="Selección de campeón"> | <img src="docs/screenshots/v084-es-league-champions.png" width="230" alt="Campeones"> | <img src="docs/screenshots/v084-es-league-runes.png" width="230" alt="Páginas de runas"> |
 
 | Crear página de runas | Editor de runas |
 | --- | --- |
@@ -52,9 +52,9 @@ La aplicación está diseñada para la fase previa a la partida. El cliente del 
 | --- | --- | --- |
 | <img src="docs/screenshots/v084-es-valorant-lobby.png" width="230" alt="Sala"> | <img src="docs/screenshots/v084-es-valorant-modes.png" width="230" alt="Modos"> | <img src="docs/screenshots/v084-es-valorant-queue.png" width="230" alt="Búsqueda"> |
 
-| Selección | Colección | Aspectos |
+| Elección de agente | Colección | Aspectos |
 | --- | --- | --- |
-| <img src="docs/screenshots/v084-es-valorant-select.png" width="230" alt="Selección"> | <img src="docs/screenshots/v084-es-valorant-collection.png" width="230" alt="Colección"> | <img src="docs/screenshots/v084-es-valorant-skins.png" width="230" alt="Aspectos"> |
+| <img src="docs/screenshots/v084-es-valorant-select.png" width="230" alt="Elección de agente"> | <img src="docs/screenshots/v084-es-valorant-collection.png" width="230" alt="Colección"> | <img src="docs/screenshots/v084-es-valorant-skins.png" width="230" alt="Aspectos"> |
 
 Las capturas de Android proceden de las demos locales en el emulador. Windows muestra el estado conectado, sin códigos de vinculación activos.
 
@@ -64,8 +64,8 @@ Las capturas de Android proceden de las demos locales en el emulador. Windows mu
 - **League** — Crea salas, invita amigos, busca partidas y responde a confirmaciones. Busca campeones, preselecciona, veta y fija cuando la fase lo permita. Consulta turnos, chat e intercambios disponibles de rol y orden.
 - **Modos de League** — Swiftplay configura campeones y hechizos en la sala. Classic utiliza su catálogo y preferencias de posición. ARAM y ARAM Mayhem muestran las elecciones y la reserva para intercambiar campeones, sin filtros de rol ni equipo rival.
 - **Configuración de League** — Cambia hechizos, consulta la página de runas equipada, crea o edita páginas y selecciona aspectos disponibles. Los favoritos del cliente se marcan cuando hay datos disponibles.
-- **Avisos** — Activa los avisos de League para recibir notificaciones al encontrar partida y durante la selección. Se retiran al salir de cada fase. La autoaceptación opcional espera un intervalo aleatorio de 1 a 2 segundos. Android puede limitar la actividad en segundo plano.
-- **VALORANT** — Elige una cola disponible, invita amigos, busca o cancela y selecciona y fija agentes manualmente. Consulta las selecciones de aliados y equipa variantes de armas que poseas cuando el cliente lo permita.
+- **Avisos** — Activa los avisos de League para recibir notificaciones al encontrar partida y durante la Selección de campeón. Se retiran al salir de cada fase. La autoaceptación opcional espera un intervalo aleatorio de 1 a 2 segundos. Android puede limitar la actividad en segundo plano.
+- **VALORANT** — Elige una cola disponible, invita amigos, busca o cancela y selecciona y fija agentes manualmente. Consulta los agentes elegidos por tus aliados y equipa variantes de armas que poseas cuando el cliente lo permita.
 - **Windows** — Consulta el estado de conexión, desconecta dispositivos, cambia el idioma y gestiona las actualizaciones. Minimizar a la bandeja al cerrar está activado por defecto y se puede desactivar.
 - **Idioma** — Android y Windows recuerdan por separado la elección entre español e inglés.
 
@@ -90,7 +90,7 @@ Para una instalación de League personalizada, configura `LEAGUE_LOCKFILE` con l
 1. Abre League en el PC, vincula Android y elige **League of Legends**.
 2. Selecciona modo y posiciones. Invita amigos o responde a invitaciones. El rombo azul indica una posición prioritaria comunicada por el cliente.
 3. Activa la autoaceptación si quieres y pulsa **Buscar partida**. Puedes cancelar la búsqueda o responder manualmente.
-4. En selección, elige un campeón y confirma el veto o la elección. El reloj muestra la fase y los jugadores activos. Los picks rivales aparecen en rojo, incluso cuando eligen dos a la vez.
+4. En la Selección de campeón, elige un campeón y confirma el veto o la elección. El reloj muestra la fase y los jugadores activos. Los picks rivales aparecen en rojo, incluso cuando eligen dos a la vez.
 5. Usa los controles para cambiar hechizos y runas. Tras fijar un campeón, elige un aspecto o chroma disponible. Abre el chat o solicita un intercambio cuando el cliente lo permita.
 
 Swiftplay configura dos campeones, posiciones y hechizos en la sala y entra directamente en partida. Classic usa su catálogo y tres preferencias de posición. En ARAM y ARAM Mayhem puedes elegir entre los campeones iniciales, intercambiar con aliados o tomar uno de la reserva. El intercambio con la reserva respeta un tiempo de espera.
@@ -101,7 +101,7 @@ La vigilancia en segundo plano requiere que Android siga conectado. Android pued
 
 1. Abre VALORANT e inicia sesión en Riot Client en el PC. Tras vincular Android, elige **VALORANT**.
 2. Abre **Modos de juego** y selecciona una cola disponible. Invita amigos, inicia la búsqueda o cancélala.
-3. Preselecciona y fija manualmente un agente disponible. Las selecciones de aliados se actualizan mientras la pantalla está abierta.
+3. Preselecciona y fija manualmente un agente disponible. Los agentes elegidos por tus aliados se actualizan mientras la pantalla está abierta.
 4. Abre **Colección de aspectos**, elige un arma y equipa una variante que poseas cuando el cliente lo permita.
 
 La colección muestra aspectos disponibles según los datos de propiedad del cliente, con imágenes del catálogo público. Puedes cambiar el aspecto equipado desde la sala o durante la búsqueda cuando Riot acepte la operación.
@@ -110,7 +110,7 @@ La integración utiliza interfaces no oficiales de Riot y el registro local de V
 
 ## Probar sin PC
 
-En Android pulsa **Probar sin PC** y elige League o VALORANT. La demo de League simula salas, búsqueda, confirmaciones, selección, vetos, intercambios, chat, runas y aspectos. Pulsa ⇄ junto al reloj de fase para simular una solicitud entrante. También puedes probar los flujos de Swiftplay, Classic, ARAM y ARAM Mayhem. La demo de VALORANT incluye modos, búsqueda, selección de agentes, invitaciones y una colección con propiedad simulada. Los cambios son temporales y no afectan a las cuentas.
+En Android pulsa **Probar sin PC** y elige League o VALORANT. La demo de League simula salas, búsqueda, confirmaciones, Selección de campeón, vetos, intercambios, chat, runas y aspectos. Pulsa ⇄ junto al reloj de fase para simular una solicitud entrante. También puedes probar los flujos de Swiftplay, Classic, ARAM y ARAM Mayhem. La demo de VALORANT incluye modos, búsqueda, elección de agentes, invitaciones y una colección con propiedad simulada. Los cambios son temporales y no afectan a las cuentas.
 
 ## Desarrollo
 

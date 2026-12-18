@@ -1,6 +1,6 @@
 # RemoteQueue
 
-Control your **League of Legends** or **VALORANT** lobby and champion or agent selection from Android. RemoteQueue connects your phone to the PC client through a local Windows bridge.
+Control your **League of Legends** or **VALORANT** lobby and choose champions or agents from Android. RemoteQueue connects your phone to the PC client through a local Windows bridge.
 
 The app focuses on the pre-match phase. The game client runs on the PC and determines which actions are available.
 
@@ -38,9 +38,9 @@ See [Security](SECURITY.md) for pairing, update verification and antivirus guida
 | --- | --- | --- |
 | <img src="docs/screenshots/v084-en-league-lobby.png" width="230" alt="Lobby"> | <img src="docs/screenshots/v084-en-league-modes.png" width="230" alt="Modes"> | <img src="docs/screenshots/v084-en-league-ready.png" width="230" alt="Ready check"> |
 
-| Selection | Champions | Rune pages |
+| Champ Select | Champions | Rune pages |
 | --- | --- | --- |
-| <img src="docs/screenshots/v084-en-league-draft-sequential.png" width="230" alt="Selection"> | <img src="docs/screenshots/v084-en-league-champions.png" width="230" alt="Champions"> | <img src="docs/screenshots/v084-en-league-runes.png" width="230" alt="Rune pages"> |
+| <img src="docs/screenshots/v084-en-league-draft-sequential.png" width="230" alt="Champ Select"> | <img src="docs/screenshots/v084-en-league-champions.png" width="230" alt="Champions"> | <img src="docs/screenshots/v084-en-league-runes.png" width="230" alt="Rune pages"> |
 
 | Create page | Rune editor |
 | --- | --- |
@@ -52,9 +52,9 @@ See [Security](SECURITY.md) for pairing, update verification and antivirus guida
 | --- | --- | --- |
 | <img src="docs/screenshots/v084-en-valorant-lobby.png" width="230" alt="Lobby"> | <img src="docs/screenshots/v084-en-valorant-modes.png" width="230" alt="Modes"> | <img src="docs/screenshots/v084-en-valorant-queue.png" width="230" alt="Queue"> |
 
-| Selection | Collection | Skins |
+| Agent Select | Collection | Skins |
 | --- | --- | --- |
-| <img src="docs/screenshots/v084-en-valorant-select.png" width="230" alt="Selection"> | <img src="docs/screenshots/v084-en-valorant-collection.png" width="230" alt="Collection"> | <img src="docs/screenshots/v084-en-valorant-skins.png" width="230" alt="Skins"> |
+| <img src="docs/screenshots/v084-en-valorant-select.png" width="230" alt="Agent Select"> | <img src="docs/screenshots/v084-en-valorant-collection.png" width="230" alt="Collection"> | <img src="docs/screenshots/v084-en-valorant-skins.png" width="230" alt="Skins"> |
 
 Android screenshots come from the local demos in the emulator. Windows shows the connected state without active pairing codes.
 
@@ -64,8 +64,8 @@ Android screenshots come from the local demos in the emulator. Windows shows the
 - **League** — Create lobbies, invite friends, search and respond to ready checks. Hover, ban and lock champions when the phase permits. View turns, chat and available role or pick-order swaps.
 - **League modes** — Swiftplay configures champions and spells in the lobby. Classic uses its own catalog and position preferences. ARAM and ARAM Mayhem show initial choices and the bench for champion swaps, without role filters or the enemy team.
 - **League loadout** — Change spells, see the equipped rune page, create or edit pages and select available skins. Client favorites are marked when data is available.
-- **Alerts** — Enable League alerts for notifications during ready checks and champion selection. Notifications disappear when each phase ends. Optional auto-accept waits a random 1 to 2 seconds. Android may limit background activity.
-- **VALORANT** — Choose an available queue, invite friends, search or cancel, and manually select and lock agents. View ally selections and equip owned weapon variants when the client allows it.
+- **Alerts** — Enable League alerts for notifications during ready checks and Champ Select. Notifications disappear when each phase ends. Optional auto-accept waits a random 1 to 2 seconds. Android may limit background activity.
+- **VALORANT** — Choose an available queue, invite friends, search or cancel, and manually select and lock agents. View allies’ chosen agents and equip owned weapon variants when the client allows it.
 - **Windows** — View connection status, disconnect devices, change language and manage updates. Minimize to tray on close is enabled by default and can be turned off.
 - **Language** — Android and Windows independently remember the choice of English or Spanish.
 
@@ -88,8 +88,8 @@ If PIN pairing fails, try the QR code and check the private network and firewall
 1. Open League on the PC, connect Android and choose **League of Legends**.
 2. Select a mode and positions, invite friends or respond to invitations. The blue diamond marks priority positions reported by the client.
 3. Optionally enable automatic acceptance, then tap **Search**. You can cancel the search or respond manually when a match is found.
-4. During champion selection, choose a champion and confirm your ban or pick. The timer shows the current phase and active players. Enemy picks are marked red, including simultaneous turns.
-5. Use the loadout controls for spells and runes. After locking a champion, choose an available skin or chroma. Open selection chat or tap an ally to request a position or pick order swap. Incoming requests can be accepted or declined. Use Dodge to leave selection after reviewing the penalty warning.
+4. During Champ Select, choose a champion and confirm your ban or pick. The timer shows the current phase and active players. Enemy picks are marked red, including simultaneous turns.
+5. Use the loadout controls for spells and runes. After locking a champion, choose an available skin or chroma. Open Champ Select chat or tap an ally to request a position or pick order swap. Incoming requests can be accepted or declined. Use Dodge to leave Champ Select after reviewing the penalty warning.
 
 Swiftplay configures two champions, positions and spells in the lobby and enters the game directly. Classic uses its own catalog and three position preferences. In ARAM and ARAM Mayhem, choose from the initial champions, swap with allies or take one from the bench. Bench swaps have a cooldown.
 
@@ -101,7 +101,7 @@ For a custom League installation, set `LEAGUE_LOCKFILE` to the lockfile path. Ne
 
 1. Open VALORANT and sign in through Riot Client on the PC. Choose **VALORANT** in Android after pairing.
 2. Open **Game modes** to choose an available queue. Invite friends, start the search or cancel it.
-3. Select an available agent and lock manually. Allies' selections refresh while the screen is open.
+3. Select an available agent and lock manually. Allies' chosen agents refresh while the screen is open.
 4. Open **Skin collection**, choose a weapon and select an owned variant to equip it when the client allows it.
 
 The collection shows available owned cosmetics with catalog images. Change the equipped skin in the lobby or during queueing when Riot accepts the operation.
@@ -110,7 +110,7 @@ This integration uses unofficial Riot interfaces and the local VALORANT log to d
 
 ## Try without a PC
 
-Tap **Try without a PC** in Android and choose League or VALORANT. The League demo simulates lobbies, search, ready checks, selection, bans, swaps, chat, runes and skins. Tap ⇄ beside the phase timer to simulate an incoming request. You can also try Swiftplay, Classic, ARAM and ARAM Mayhem flows. The VALORANT demo includes modes, matchmaking, agent selection, invitations and a collection with simulated ownership. Changes are temporary and do not affect accounts.
+Tap **Try without a PC** in Android and choose League or VALORANT. The League demo simulates lobbies, search, ready checks, Champ Select, bans, swaps, chat, runes and skins. Tap ⇄ beside the phase timer to simulate an incoming request. You can also try Swiftplay, Classic, ARAM and ARAM Mayhem flows. The VALORANT demo includes modes, matchmaking, agent picks, invitations and a collection with simulated ownership. Changes are temporary and do not affect accounts.
 
 ## Development
 
