@@ -166,8 +166,8 @@ final class Language {
         View v=new View(c){
             final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
             protected void onDraw(Canvas canvas){
-                float w=getWidth(),h=getHeight(),fw=Math.min(w*.64f,h*1.6f),fh=fw*.62f;
-                canvas.save();canvas.translate((w-fw)/2,(h-fh)/2);canvas.scale(fw/100,fh/62);
+                float w=getWidth(),h=getHeight(),fw=Math.min(w*.52f,h*1.15f),fh=fw*.62f;
+                canvas.save();canvas.translate(w*.13f,(h-fh)/2);canvas.scale(fw/100,fh/62);
                 canvas.clipRect(0,0,100,62);
                 if(!english){
                     p.setColor(0xffaa151b);canvas.drawRect(0,0,100,62,p);
@@ -183,6 +183,13 @@ final class Language {
                     p.setColor(0xffc8102e);canvas.drawRect(44,0,56,62,p);canvas.drawRect(0,26,100,36,p);
                 }
                 canvas.restore();
+                float x=w*.83f,y=h/2,r=Math.min(w*.085f,h*.12f);
+                p.setColor(Rift.GOLD);p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(Math.max(1.5f,h*.05f));
+                p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
+                Path chevron=new Path();chevron.moveTo(x-r,y-r*.45f);
+                chevron.lineTo(x,y+r*.55f);chevron.lineTo(x+r,y-r*.45f);
+                canvas.drawPath(chevron,p);p.setStyle(Paint.Style.FILL);
             }
         };
         v.setContentDescription(t("Idioma")+": "+(english?"English":"Español"));
