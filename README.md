@@ -14,11 +14,12 @@ See [Security](SECURITY.md) for pairing, update verification and antivirus guida
 
 | Windows connector | Android connection |
 | --- | --- |
-| ![Windows QR and PIN](docs/screenshots/windows.png) | <img src="docs/screenshots/en-android-start.png" width="250" alt="Android pairing screen"> |
+| ![Windows QR, PIN and language selector](docs/screenshots/windows-en.png) | <img src="docs/screenshots/en-android-start.png" width="250" alt="Android pairing screen"> |
 
 ### Language
 
 Tap the flag in Android to switch between English and Spanish. The app remembers your choice.
+The Windows connector also has a language selector at the bottom of its window.
 
 <img src="docs/screenshots/language-en.png" width="230" alt="English language selector">
 
@@ -36,17 +37,17 @@ Tap the flag in Android to switch between English and Spanish. The app remembers
 | --- | --- | --- |
 | <img src="docs/screenshots/en-android-draft.png" width="230" alt="Champion selection"> | <img src="docs/screenshots/en-android-enemy-turns.png" width="230" alt="Two enemy countdowns"> | <img src="docs/screenshots/en-android-skins.png" width="230" alt="Champion skins"> |
 
-| Rune pages | Rune editor |
-| --- | --- |
-| <img src="docs/screenshots/en-android-runes.png" width="230" alt="Rune pages"> | <img src="docs/screenshots/en-android-rune-editor.png" width="230" alt="Rune editor"> |
+| Rune pages | Create a rune page | Rune editor |
+| --- | --- | --- |
+| <img src="docs/screenshots/en-android-runes.png" width="230" alt="Rune pages"> | <img src="docs/screenshots/en-android-create-rune.png" width="230" alt="Create rune page"> | <img src="docs/screenshots/en-android-rune-editor.png" width="230" alt="Rune editor"> |
 
-| Automatic acceptance | Ban | Pre-pick |
+| Automatically accept matches | Ban Phase | Pre-Pick phase |
 | --- | --- | --- |
 | <img src="docs/screenshots/en-android-autoaccept.png" width="230" alt="Automatic acceptance enabled"> | <img src="docs/screenshots/en-android-ban.png" width="230" alt="Confirming a ban"> | <img src="docs/screenshots/en-android-prepick.png" width="230" alt="Pre-pick after banning"> |
 
-| Swap menu | Incoming swaps | Accepting a swap |
-| --- | --- | --- |
-| <img src="docs/screenshots/en-android-swap-menu.png" width="230" alt="Position and pick order swap options"> | <img src="docs/screenshots/en-android-swaps.png" width="230" alt="Incoming position and pick order requests"> | <img src="docs/screenshots/en-android-swap-accepted.png" width="230" alt="Position swapped with another request pending"> |
+| Pick order swap | Role swap |
+| --- | --- |
+| <img src="docs/screenshots/en-android-pick-order-swap.png" width="230" alt="Pick order swap request in a 5v5 lobby"> | <img src="docs/screenshots/en-android-role-swap.png" width="230" alt="Role swap request in a 5v5 lobby"> |
 
 | Champ select chat | Dodge confirmation |
 | --- | --- |
@@ -73,10 +74,10 @@ The Windows connector is shown in Spanish. Android screenshots were captured in 
 - **Lobbies and queues** — Create or leave lobbies, choose modes and positions, search or cancel, and accept or decline a ready check.
 - **Friends** — Invite from expandable folders matching the client. Offline friends appear in a separate group. Respond to incoming invitations.
 - **League selection** — Search and filter champions by position, hover, ban and lock manually. See your position, public ally names, active pick countdowns and available position or pick-order swaps. Priority positions are marked when the client reports them.
-- **Loadout** — Change spells, edit rune pages and select available champion skins.
+- **Loadout** — Change spells, create or edit rune pages and select available champion skins.
 - **Chat** — Read and send selection chat messages. The history refreshes automatically while open.
 - **Alerts** — Enable **Automatically accept matches** on the League screen to accept pending ready checks. The PC bridge retries while the option is enabled and League reports a pending check. If acceptance is delayed, the app offers manual controls. With it off, respond manually or from a notification. Allow notifications for background alerts. The original League-inspired sound can be muted on the mode screen.
-- **Language** — Tap the current language flag in Android to switch between Spanish and English. The preference is saved.
+- **Language** — Tap the flag in Android or use the Windows connector’s language selector. Each device saves its preference. VALORANT shares the Android language.
 - **Updates** — Windows can install stable releases automatically when **Automatic updates** is enabled in the tray menu. Android checks periodically and asks you to approve installation through Android. Both verify the downloaded file.
 
 Available modes and actions depend on the client, region and session phase.
@@ -116,7 +117,7 @@ This integration uses unofficial Riot interfaces and the local VALORANT log to d
 
 ## Try without League
 
-Tap **Try without a PC** in Android and choose League or VALORANT. The League demo includes automatic acceptance, bans, pre-picks, position and pick order swaps, incoming swap requests, chat, dodge, matchmaking, runes and skins. All actions are simulated. The offline VALORANT demo includes game modes, matchmaking, agent selection, invitations and a skin collection with simulated ownership. Changes are temporary and do not affect game accounts.
+Tap **Try without a PC** in Android and choose League or VALORANT. The League demo includes a 5v5 lobby, automatic acceptance, bans, pre-picks, role and pick order swaps, chat, dodge, matchmaking, runes and skins. Tap the ⇄ button beside the phase timer to simulate an incoming swap request, then accept or decline it. All actions are simulated. The offline VALORANT demo includes game modes, matchmaking, agent selection, invitations and a skin collection with simulated ownership. Changes are temporary and do not affect game accounts.
 
 ## Architecture
 

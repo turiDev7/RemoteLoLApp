@@ -14,11 +14,12 @@ La aplicación está diseñada para la fase previa a la partida. El cliente de L
 
 | Conector de Windows | Vinculación Android |
 | --- | --- |
-| ![QR y PIN de Windows](docs/screenshots/windows.png) | <img src="docs/screenshots/android-start.png" width="250" alt="Vinculación Android"> |
+| ![QR, PIN y selector de idioma de Windows](docs/screenshots/windows-es.png) | <img src="docs/screenshots/android-start.png" width="250" alt="Vinculación Android"> |
 
 ### Idioma
 
 Pulsa la bandera en Android para cambiar entre español e inglés. La aplicación guarda la preferencia.
+El conector de Windows también incluye un selector de idioma en la parte inferior de su ventana.
 
 <img src="docs/screenshots/language-es.png" width="230" alt="Selector de idioma en español">
 
@@ -36,9 +37,21 @@ Pulsa la bandera en Android para cambiar entre español e inglés. La aplicació
 | --- | --- | --- |
 | <img src="docs/screenshots/android-draft.png" width="230" alt="Selección de campeón"> | <img src="docs/screenshots/android-enemy-turns.png" width="230" alt="Dos contadores rivales"> | <img src="docs/screenshots/android-skins.png" width="230" alt="Aspectos de campeón"> |
 
-| Páginas de runas | Editor de runas |
+| Páginas de runas | Crear página de runas | Editor de runas |
+| --- | --- | --- |
+| <img src="docs/screenshots/android-runes.png" width="230" alt="Páginas de runas"> | <img src="docs/screenshots/android-create-rune.png" width="230" alt="Crear página de runas"> | <img src="docs/screenshots/android-rune-editor.png" width="230" alt="Editor de runas"> |
+
+| Autoaceptar partidas | Fase de vetos | Fase de preselección |
+| --- | --- | --- |
+| <img src="docs/screenshots/android-autoaccept.png" width="230" alt="Autoaceptar partidas"> | <img src="docs/screenshots/android-ban.png" width="230" alt="Fase de vetos"> | <img src="docs/screenshots/android-prepick.png" width="230" alt="Fase de preselección"> |
+
+| Intercambio de orden de pick | Intercambio de rol |
 | --- | --- |
-| <img src="docs/screenshots/android-runes.png" width="230" alt="Páginas de runas"> | <img src="docs/screenshots/android-rune-editor.png" width="230" alt="Editor de runas"> |
+| <img src="docs/screenshots/android-pick-order-swap.png" width="230" alt="Solicitud de intercambio de orden en sala 5v5"> | <img src="docs/screenshots/android-role-swap.png" width="230" alt="Solicitud de intercambio de rol en sala 5v5"> |
+
+| Chat de selección | Confirmación de dodge |
+| --- | --- |
+| <img src="docs/screenshots/android-chat.png" width="230" alt="Chat de selección"> | <img src="docs/screenshots/android-dodge.png" width="230" alt="Confirmación de dodge"> |
 
 ### VALORANT
 
@@ -61,10 +74,10 @@ Las capturas de Android proceden de las demos sin conexión en el emulador. El c
 - **Salas y colas** — Crear o abandonar salas, elegir modo y posiciones, buscar o cancelar partidas y aceptar o rechazar la confirmación.
 - **Amigos** — Invitar desde carpetas expandibles que reflejan la organización del cliente. Los desconectados aparecen en un grupo separado. También puedes responder a invitaciones recibidas.
 - **Selección** — Buscar campeones por nombre o posición, preseleccionar, vetar y fijar. Consultar nombres públicos y contadores de turno. Toca un aliado para solicitar un intercambio de posición o de orden de pick. Puedes aceptar o rechazar las solicitudes recibidas y salir de la selección con Dodge tras revisar el aviso de penalización. Las posiciones prioritarias se marcan cuando el cliente las comunica.
-- **Configuración** — Cambiar hechizos, editar páginas de runas y elegir aspectos disponibles del campeón fijado.
+- **Configuración** — Cambiar hechizos, crear o editar páginas de runas y elegir aspectos disponibles del campeón fijado.
 - **Chat** — Leer y enviar mensajes de selección. El historial se actualiza automáticamente mientras el chat está abierto.
 - **Avisos** — Activa **Autoaceptar partidas** en League para aceptar confirmaciones pendientes. El puente del PC reintenta mientras la opción esté activa y League comunique una confirmación pendiente. Si tarda, la app ofrece los controles manuales. También puedes responder desde la notificación. Concede el permiso de notificaciones para los avisos en segundo plano. El sonido original inspirado en League se puede silenciar desde la pantalla de modos.
-- **Idioma** — Pulsa la bandera en Android para cambiar entre español e inglés. La preferencia se guarda.
+- **Idioma** — Pulsa la bandera en Android o usa el selector del conector de Windows. Cada dispositivo guarda su preferencia. VALORANT comparte el idioma de Android.
 - **Actualizaciones** — Windows puede instalar releases estables automáticamente al activar **Actualización automática** en la bandeja. Android comprueba periódicamente y solicita la aprobación del instalador. Ambos verifican la descarga.
 
 Los modos y acciones disponibles dependen del cliente, la región y la fase de la sesión.
@@ -104,7 +117,7 @@ La integración utiliza interfaces no oficiales de Riot y el registro local de V
 
 ## Probar sin PC
 
-En Android pulsa **Probar sin PC** y elige League o VALORANT. La demo de League incluye autoaceptación, búsqueda, vetos, preselección, intercambios de posición y de orden de pick, solicitudes entrantes, chat, dodge, runas y aspectos. Las acciones son simuladas. La de VALORANT funciona sin conexión e incluye modos, búsqueda, selección de agentes, invitaciones y una colección con propiedad simulada. Los cambios son temporales y no afectan a las cuentas de juego.
+En Android pulsa **Probar sin PC** y elige League o VALORANT. La demo de League incluye una sala 5v5, autoaceptación, búsqueda, vetos, preselección, intercambios de rol y de orden de pick, chat, dodge, runas y aspectos. Pulsa ⇄ junto al reloj de fase para simular una solicitud entrante y aceptarla o rechazarla. Las acciones son simuladas. La de VALORANT funciona sin conexión e incluye modos, búsqueda, selección de agentes, invitaciones y una colección con propiedad simulada. Los cambios son temporales y no afectan a las cuentas de juego.
 
 ## Cómo funciona
 
