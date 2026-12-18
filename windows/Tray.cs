@@ -119,7 +119,7 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
         bool first;
         using(var mutex = new System.Threading.Mutex(true,TrayMutex,out first)){
             if(!first){
-                if(Array.IndexOf(args,"--background")>=0)return;
+                if(Array.IndexOf(args,"--background")>=0 || (devMode && Array.IndexOf(args,"--show")<0))return;
                 for(int attempt=0;attempt<20;attempt++){
                     try{
                         using(var open=System.Threading.EventWaitHandle.OpenExisting(ShowEvent))open.Set();
@@ -133,7 +133,8 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
             using(var t=new Tray()){
                 t.WatchOpen();
                 if(devMode)t.WatchDevShutdown();
-                if(Array.IndexOf(args,"--background")<0)t.BeginInvoke((Action)(()=>t.OpenPanel(false)));
+                if(Array.IndexOf(args,"--background")<0 && (!devMode || Array.IndexOf(args,"--show")>=0))
+                    t.BeginInvoke((Action)(()=>t.OpenPanel(false)));
                 Application.Run();
             }
         }

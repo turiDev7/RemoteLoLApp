@@ -106,6 +106,7 @@ function Publish-DevWindows {
     }
     $start = New-Object System.Diagnostics.ProcessStartInfo
     $start.FileName = Join-Path $windows 'DraftLink.exe'
+    $start.Arguments = '--background'
     $start.WorkingDirectory = $windows
     $start.UseShellExecute = $false
     $start.EnvironmentVariables['DRAFTLINK_DEV'] = '1'
