@@ -19,10 +19,9 @@ public class MainActivity extends Activity {
     private LinearLayout panel,dock;
     private CheckBox autoAccept;
     private final java.util.ArrayDeque<Runnable> waiting=new java.util.ArrayDeque<>();
-    private TextView header, status, info;
+    private TextView status, info;
     private LinearLayout headerRow;
     private View languageButton;
-    private boolean themedHeader;
     private Bridge bridge;
     private String game="";
     private boolean reconnectAttempted;
@@ -114,6 +113,7 @@ public class MainActivity extends Activity {
         autoAccept=new CheckBox(this);
         autoAccept.setText(Language.t("Autoaceptar partidas"));
         autoAccept.setTextColor(Rift.IVORY);
+        autoAccept.setPadding(dp(16),0,dp(16),0);
         autoAccept.setChecked(QueueAlerts.autoAccept(this));
         autoAccept.setVisibility(View.GONE);
         autoAccept.setOnCheckedChangeListener((button,checked)->{
@@ -140,14 +140,12 @@ public class MainActivity extends Activity {
             return i;
         });
         setContentView(root);
-        header=label("◆   R E M O T E Q U E U E     /     04", 13, Rift.GOLD);
-        panel.removeView(header);
         headerRow=new LinearLayout(this);
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
-        headerRow.addView(header,new LinearLayout.LayoutParams(0,-2,1));
+        headerRow.setPadding(dp(16),dp(8),dp(16),dp(4));
         languageButton=Language.flagButton(this,this::refreshLanguage);
-        headerRow.addView(languageButton,dp(56),dp(38));
-        add(headerRow);
+        root.addView(headerRow,0,new LinearLayout.LayoutParams(-1,-2));
+        lobbyHeader();
         status = label("", 34, 0xffffe2a8);
         status.setTypeface(android.graphics.Typeface.SERIF,1);
         info = label("", 15, 0xffffce89);
@@ -207,17 +205,14 @@ public class MainActivity extends Activity {
         return b;
     }
     private void clear() {
-        lobbyHeader(false);
+        headerRow.setVisibility(View.VISIBLE);
         status.setVisibility(View.VISIBLE);
         dock.setBackgroundColor(0xff020a13);
-        dock.removeAllViews();panel.removeViews(3,panel.getChildCount()-3);
+        dock.removeAllViews();panel.removeViews(2,panel.getChildCount()-2);
         View scroll=(View)panel.getParent();
         if(!(scroll.getBackground() instanceof Rift))scroll.setBackground(new Rift(this));
     }
-    private void lobbyHeader(boolean themed){
-        if(themedHeader==themed)return;
-        themedHeader=themed;headerRow.removeAllViews();
-        if(themed){
+    private void lobbyHeader(){
             headerRow.addView(new View(this),dp(56),dp(38));
             headerRow.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
             LinearLayout mark=new LinearLayout(this);mark.setOrientation(LinearLayout.VERTICAL);
@@ -229,10 +224,6 @@ public class MainActivity extends Activity {
             headerRow.addView(mark,-2,-2);
             headerRow.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
             headerRow.addView(languageButton,dp(56),dp(38));
-        }else{
-            headerRow.addView(header,new LinearLayout.LayoutParams(0,-2,1));
-            headerRow.addView(languageButton,dp(56),dp(38));
-        }
     }
     private void refreshLanguage(){
         autoAccept.setText(Language.t("Autoaceptar partidas"));
@@ -246,7 +237,7 @@ public class MainActivity extends Activity {
         autoAccept.setVisibility(View.GONE);
         if(bridge!=null)new PairStore(this).clear();
         generation++;
-        header.setVisibility(View.VISIBLE);status.setTextSize(34);
+        status.setTextSize(34);
         currentPhase=""; queueStart=0; dismissReady();
         penaltyClock.clear();penaltyDeadline=0;penaltySeen=false;penaltyDodge=false;penaltyNotice=null;
         timer.removeCallbacks(tickPenalty);if(penaltyDialog!=null)penaltyDialog.dismiss();
@@ -264,7 +255,6 @@ public class MainActivity extends Activity {
         if(updates!=null)updates.disconnected();
         game="";
         demo=null;
-        header.setText(Language.t("◆   R E M O T E Q U E U E     /     04"));
         catalog=null; latest=null; waiting.clear();
         busy = false;
         previous = "";
@@ -309,7 +299,6 @@ public class MainActivity extends Activity {
                     demo=new Demo(reader.readLine(),artwork.toString());
                     autoAccept.setChecked(false);
                     autoAccept.setVisibility(View.VISIBLE);
-                    header.setText(Language.t("◆   R E M O T E Q U E U E     /     DEMO"));
                     poll.run();
                 }catch(Exception e){info.setText(Language.t("No se pudo cargar la demo."));}
             }).setNegativeButton(Language.t("Cancelar"),null).create();
@@ -1090,7 +1079,7 @@ public class MainActivity extends Activity {
         if(!phase.equals(currentPhase))((ScrollView)panel.getParent()).scrollTo(0,0);
         currentPhase=phase;
         if(!phase.equals("ChampSelect"))catalog=null;
-        ((View)header.getParent()).setVisibility(phase.equals("ChampSelect") && demo==null?View.GONE:View.VISIBLE);
+        headerRow.setVisibility(phase.equals("ChampSelect") && demo==null?View.GONE:View.VISIBLE);
         status.setTextSize(phase.equals("ChampSelect")?21:34);
         if(!phase.equals("ReadyCheck"))dismissReady();
         status.setText(phase);
@@ -1101,7 +1090,6 @@ public class MainActivity extends Activity {
         switch(phase){
             case "None":modes(false);return;
             case "Lobby":
-                lobbyHeader(true);
                 status.setVisibility(View.GONE);
                 queueStart=0;
                 for(int i=0;i<queues.length;i++)if(queues[i]==state.optInt("queue"))mode=i;
