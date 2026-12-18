@@ -156,7 +156,7 @@ final class Demo {
                 }
                 JSONArray team=new JSONArray();
                 team.put(new JSONObject().put("cellId",0).put("name",Language.t("Tú")).put("assignedPosition",positions[0])
-                    .put("spell1Id",spells[0]).put("spell2Id",spells[1]).put("championId",turn.equals("pick")?hover:champion));
+                    .put("spell1Id",spells[0]).put("spell2Id",spells[1]).put("championId",champion).put("pickHover",turn.equals("pick")?hover:0));
                 for(int i=1;i<5;i++)team.put(new JSONObject().put("cellId",i).put("name",new String[]{"","Luna#EUW","Draco#MID","Raptor","Scuttle Crab"}[i]).put("assignedPosition",positions[i])
                     .put("championId",new int[]{0,64,86,51,40}[i]).put("spell1Id",i==1?11:7).put("spell2Id",4));
                 state.put("team",team);

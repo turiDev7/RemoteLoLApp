@@ -196,6 +196,8 @@ Opciones disponibles
 
 Este flujo es local y no publica releases ni modifica las actualizaciones de la versión normal.
 
+Los cambios del cliente conectado deben reflejarse también en las demos de League y VALORANT. Consulta las [pautas de desarrollo](CONTRIBUTING.md).
+
 ### Pruebas
 
 ```sh

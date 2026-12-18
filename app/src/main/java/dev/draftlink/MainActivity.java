@@ -926,7 +926,7 @@ public class MainActivity extends Activity {
                     .setNegativeButton(Language.t("Volver"),null).show());
                 LinearLayout tools=new LinearLayout(this);
                 tools.addView(control(Language.t("Chat de selección"),Rift.GOLD,this::showChat),new LinearLayout.LayoutParams(0,dp(42),1));
-                if(demo==null && state.optJSONObject("banTeams")!=null)
+                if(state.optJSONObject("banTeams")!=null)
                     tools.addView(control(Language.t("Vetos"),Rift.GOLD,()->showDraftBans(state)),new LinearLayout.LayoutParams(0,dp(42),1));
                 tools.addView(control("Dodge",Rift.GOLD,dodge),new LinearLayout.LayoutParams(0,dp(42),1));
                 add(tools);
@@ -1005,18 +1005,12 @@ public class MainActivity extends Activity {
             return;
         }
         JSONArray champs=catalog.optJSONArray("champions");
-        JSONObject bans=state.optJSONObject("banTeams");
-        if(bans!=null && demo!=null){
-            banStrip(bans.optJSONArray("ally"),state.optJSONArray("team"),true);
-            banStrip(bans.optJSONArray("enemy"),state.optJSONArray("enemy"),false);
-        }
         draftDock(state,champs,turn,id);
         int locked=state.optInt("locked");
         if(locked>0){
             String name=Picker.name(artwork.optJSONArray(String.valueOf(locked)),state.optInt("skin"));
             button("Aspectos · "+(name.startsWith("#")?Picker.name(champs,locked):name),()->request("skins",locked,null));
         }
-        if(demo!=null){demoRoster(state,champs);return;}
         draftRoster(state,champs);
     }
 
@@ -1143,51 +1137,6 @@ public class MainActivity extends Activity {
             ally?0xff94743c:0xff69404b,dp(self||active!=null?2:1)));
         return card;
     }
-    private void demoRoster(JSONObject state,JSONArray champs){
-        LinearLayout headings=new LinearLayout(this);
-        for(String label:new String[]{"TU EQUIPO","EQUIPO RIVAL"})
-            headings.addView(Rift.text(this,Language.t(label),14,Rift.GOLD),new LinearLayout.LayoutParams(0,dp(28),1));
-        add(headings);
-        JSONArray allies=state.optJSONArray("team"), enemies=state.optJSONArray("enemy");
-        for(int i=0;i<5;i++){
-            LinearLayout line=new LinearLayout(this);
-            for(boolean ally:new boolean[]{true,false}){
-                JSONObject p=(ally?allies:enemies).optJSONObject(i);
-                int cell=p.optInt("cellId"), cid=p.optInt("championId");
-                if(ally && cell==state.optInt("localCell") && cid==0)cid=state.optInt("hover");
-                boolean self=ally && cell==state.optInt("localCell");
-                JSONObject active=activeDraftAction(state,cell);
-                LinearLayout item=new LinearLayout(this);
-                item.setGravity(Gravity.CENTER_VERTICAL);
-                item.setPadding(0,0,dp(4),0);
-                item.setBackground(Rift.frame(ally?0xff103343:0xff39212b,
-                    self?Rift.BLUE:active!=null?(ally?Rift.GOLD:ENEMY_TURN):0xff28404b,dp(self||active!=null?2:1)));
-                item.addView(Rift.image(this,"champion",cid%60000),dp(32),dp(32));
-                String name=ally?p.optString("name"):(cid>0?Picker.name(champs,cid):Language.t("Rival")+" "+(i+1));
-                if(active!=null && active.optString("type").equals("pick"))name+=" · #"+active.optInt("order");
-                String role=ally?position(p.optString("assignedPosition")):"";
-                TextView label=Rift.text(this,name+(role.isEmpty()?"":"\n"+role),11,self?Rift.BLUE:Rift.IVORY);
-                label.setSingleLine(false);label.setMaxLines(2);label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                label.setPadding(dp(3),0,0,0);
-                item.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-                if(active!=null && draftDeadline>0 && active.optString("type").equals("pick")){
-                    TextView clock=Rift.text(this,"",13,ally?Rift.GOLD:ENEMY_TURN);
-                    clock.setGravity(Gravity.CENTER);
-                    pickClocks.add(clock);item.addView(clock,dp(26),-1);
-                }
-                if(ally && !self){
-                    TextView arrow=Rift.text(this,"↔",22,Rift.BLUE);
-                    arrow.setGravity(Gravity.CENTER);item.addView(arrow,dp(24),-1);
-                    String title=name;
-                    item.setOnClickListener(v->swapMenu(state,cell,title));
-                }
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(42),1);
-                lp.setMargins(dp(1),dp(2),dp(1),dp(2));line.addView(item,lp);
-            }
-            add(line);
-        }
-    }
-
     private void showDraftBans(JSONObject state){
         JSONObject bans=state.optJSONObject("banTeams");
         LinearLayout box=new LinearLayout(this);
@@ -1199,10 +1148,6 @@ public class MainActivity extends Activity {
         if(box.getChildCount()==0)box.addView(Rift.text(this,Language.t("Sin vetos todavía"),15,Rift.IVORY));
         Rift.skin(new AlertDialog.Builder(this).setTitle(Language.t("Vetos")).setView(box)
             .setPositiveButton(Language.t("Cerrar"),null).show());
-    }
-    private void banStrip(JSONArray bans,JSONArray players,boolean ally){
-        View strip=banStripView(bans,players,ally);
-        if(strip!=null)add(strip);
     }
     private View banStripView(JSONArray bans,JSONArray players,boolean ally){
         if(bans==null || bans.length()==0)return null;

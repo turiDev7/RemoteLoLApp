@@ -182,6 +182,8 @@ Requirements are .NET Framework 4.8, Node.js 24, Android SDK 36.1, Gradle 9.3.1 
 
 Use `-Once` for one deployment, `-BuildOnly -Once` to build only, `-SkipWindows` or `-SkipAndroid` for one platform, `-Serial <id>` to select an ADB device, and `-Gradle <path>` to specify Gradle. No GitHub release is required.
 
+Connected client changes must also be reflected in the League and VALORANT demos. See [development guidelines](CONTRIBUTING.md).
+
 ### Tests
 
 ```sh
