@@ -129,7 +129,7 @@ final class Language {
         }
     }
     static void init(Context c){
-        english=c.getSharedPreferences("language",0).getBoolean("english",false);
+        english=c.getSharedPreferences("language",0).getBoolean("english",true);
         if(runeNames==null)try(java.io.InputStream in=c.getAssets().open("rune-names.json")){
             java.util.Scanner scanner=new java.util.Scanner(in,"UTF-8").useDelimiter("\\A");
             runeNames=new org.json.JSONObject(scanner.next());
@@ -159,8 +159,8 @@ final class Language {
     }
     static void show(Context c,Runnable changed){
         new AlertDialog.Builder(c).setTitle(t("Idioma"))
-            .setSingleChoiceItems(new String[]{"Español","English"},english?1:0,(d,i)->{
-                english=i==1;
+            .setSingleChoiceItems(new String[]{"English","Español"},english?0:1,(d,i)->{
+                english=i==0;
                 c.getSharedPreferences("language",0).edit().putBoolean("english",english).apply();
                 d.dismiss();changed.run();
             }).setNegativeButton(t("Cancelar"),null).show();
