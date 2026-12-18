@@ -29,7 +29,7 @@ final class FriendsPicker {
         members.add(offline);
         int unit=Math.round(host.getResources().getDisplayMetrics().density*8);
         ExpandableListView list=new ExpandableListView(host);
-        list.setBackgroundColor(Rift.INK);
+        list.setBackground(new Rift(host));
         list.setGroupIndicator(null);
         list.setDividerHeight(1);
         list.setAdapter(new BaseExpandableListAdapter(){

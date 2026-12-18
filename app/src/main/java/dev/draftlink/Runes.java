@@ -35,7 +35,7 @@ final class Runes {
         loadPage(page);
         dialog=new Dialog(host,android.R.style.Theme_Material_NoActionBar);
         LinearLayout root=column();
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff07121e,0xff231b29,0xff040a13}));
+        root.setBackground(new Rift(host));
         root.setOnApplyWindowInsetsListener((v,in)->{
             v.setPadding(in.getSystemWindowInsetLeft()+dp(8),in.getSystemWindowInsetTop()+dp(8),
                 in.getSystemWindowInsetRight()+dp(8),in.getSystemWindowInsetBottom()+dp(8));return in;

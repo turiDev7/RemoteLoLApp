@@ -222,7 +222,7 @@ final class Picker {
         search.setHint(Language.t("Buscar por nombre"));
         search.setSingleLine();
         root.addView(search);
-        root.setBackgroundColor(Rift.INK);
+        root.setBackground(new Rift(a));
         search.setTextColor(Rift.IVORY);
         search.setHintTextColor(0xff9aaab0);
         boolean friends=title.startsWith("Invitar"), spells=title.contains("hechizo");

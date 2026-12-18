@@ -6,9 +6,13 @@ import android.view.*;
 import android.widget.*;
 import android.content.Context;
 import java.io.*;
-import java.util.Random;
 
 final class Rift extends Drawable {
+    private static Bitmap landscape;
+    private final Paint backgroundPaint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+    Rift(Context context){
+        if(landscape==null)landscape=BitmapFactory.decodeResource(context.getResources(),R.drawable.mode_landscape);
+    }
     static final int GOLD=0xffd9b879, IVORY=0xfff0e6d2, BLUE=0xff64e0e5, INK=0xff04111c;
     static GradientDrawable frame(int color,int border,int width){
         GradientDrawable bg=new GradientDrawable();
@@ -88,7 +92,9 @@ final class Rift extends Drawable {
     static void skin(android.app.Dialog dialog){
         Window w=dialog.getWindow();
         if(w!=null){
-            w.setBackgroundDrawable(frame(INK,0xffac894d,3));
+            w.setBackgroundDrawable(new LayerDrawable(new Drawable[]{
+                new Rift(dialog.getContext()),frame(Color.TRANSPARENT,0xffac894d,3)
+            }));
             w.setDimAmount(.8f);
         }
         if(dialog instanceof android.app.AlertDialog){
@@ -129,40 +135,27 @@ final class Rift extends Drawable {
         return v;
     }
     public void draw(Canvas canvas){
-        int width=getBounds().width(),height=getBounds().height();
-        if(width==0||height==0)return;
-        canvas.save();
-        canvas.scale(width/400f,height/840f);
-        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setShader(new LinearGradient(0,0,0,840,new int[]{0xff010a13,0xff07334b,0xff377580,0xff284f4b,0xff06101e},new float[]{0,.32f,.54f,.79f,1},Shader.TileMode.CLAMP));
-        canvas.drawRect(0,0,400,840,p);
-        p.setShader(new RadialGradient(232,440,185,0x7094ddd2,0x00123e52,Shader.TileMode.CLAMP));
-        canvas.drawCircle(232,440,185,p);
-        p.setShader(null);
-        Random random=new Random(63);
-        for(int layer=0;layer<4;layer++){
-            p.setColor(new int[]{0xff275867,0xff163d4b,0xff0f3338,0xff09262b}[layer]);
-            Path ridge=new Path();ridge.moveTo(0,840);
-            for(int x=0;x<=420;x+=20){
-                float y=375+layer*72+(180-Math.abs(x-212))*.62f+random.nextInt(68);
-                ridge.lineTo(x,y);
-            }
-            ridge.lineTo(420,840);ridge.close();canvas.drawPath(ridge,p);
+        Rect bounds=getBounds();
+        if(bounds.width()<=0 || bounds.height()<=0)return;
+        backgroundPaint.setColor(INK);
+        canvas.drawRect(bounds,backgroundPaint);
+        backgroundPaint.setColor(Color.WHITE);
+        if(landscape==null)return;
+        int w=landscape.getWidth(),h=landscape.getHeight();
+        Rect source=new Rect(0,0,w,h);
+        if(bounds.width()<bounds.height()){
+            float scale=Math.max(bounds.width()/(float)w,bounds.height()/(float)h);
+            int cropW=Math.min(w,Math.round(bounds.width()/scale));
+            int cropH=Math.min(h,Math.round(bounds.height()/scale));
+            source.set((w-cropW)/2,(h-cropH)/2,(w+cropW)/2,(h+cropH)/2);
         }
-        for(int i=0;i<130;i++){
-            int x=random.nextInt(420)-10;
-            float base=620+i*2-Math.abs(200-x)*.37f;
-            float h=(18+random.nextInt(44))*(.6f+i/70f);
-            p.setColor(i<56?0xff0a2b2e:i<96?0xff061f23:0xff04171c);
-            for(int k=0;k<4;k++){
-                float top=base-h+k*h*.18f,spread=h*(.08f+k*.034f);
-                Path tree=new Path();tree.moveTo(x,top);tree.lineTo(x-spread,top+h*.46f);
-                tree.lineTo(x+spread,top+h*.46f);tree.close();canvas.drawPath(tree,p);
-            }
-        }
-        p.setShader(new LinearGradient(0,0,0,840,new int[]{0x99010a13,0x44010a13,0x33010a13,0xff010a13},null,Shader.TileMode.CLAMP));
-        canvas.drawRect(0,0,400,840,p);
-        canvas.restore();
+        backgroundPaint.setShader(null);
+        canvas.drawBitmap(landscape,source,bounds,backgroundPaint);
+        backgroundPaint.setShader(new LinearGradient(0,bounds.top,0,bounds.bottom,
+            new int[]{0x66040e18,0x33040e18,0x55040e18,0x88040e18},
+            new float[]{0,.35f,.7f,1},Shader.TileMode.CLAMP));
+        canvas.drawRect(bounds,backgroundPaint);
+        backgroundPaint.setShader(null);
     }
     public void setAlpha(int alpha){}
     public void setColorFilter(ColorFilter filter){}

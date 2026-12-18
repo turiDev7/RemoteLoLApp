@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
         Language.init(this);
         try{artwork=new JSONObject(skinData());}catch(Exception e){artwork=new JSONObject();}
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackground(new Rift());
+        scroll.setBackground(new Rift(this));
         scroll.setFillViewport(true);
         panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -205,7 +205,7 @@ public class MainActivity extends Activity {
     private void clear() {
         dock.removeAllViews();panel.removeViews(3,panel.getChildCount()-3);
         View scroll=(View)panel.getParent();
-        if(!(scroll.getBackground() instanceof Rift))scroll.setBackground(new Rift());
+        if(!(scroll.getBackground() instanceof Rift))scroll.setBackground(new Rift(this));
     }
     private void refreshLanguage(){
         autoAccept.setText(Language.t("Autoaceptar partidas"));
@@ -656,7 +656,6 @@ public class MainActivity extends Activity {
     }
     private void modes(boolean back){
         clear();status.setText(Language.t("Crear sala"));
-        ((View)panel.getParent()).setBackgroundResource(R.drawable.mode_landscape);
         autoAccept.setVisibility(View.GONE);
         if(!back && latest!=null)invitations(latest);
         LinearLayout tabs=new LinearLayout(this);

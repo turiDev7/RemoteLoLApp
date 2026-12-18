@@ -46,7 +46,7 @@ public final class ValorantActivity extends Activity {
             }
         }else bridge=QueueAlerts.connection;
         ScrollView scroll=new ScrollView(this);
-        scroll.setBackground(new Rift());
+        scroll.setBackground(new Rift(this));
         panel=new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(16),dp(20),dp(16),dp(20));
@@ -207,7 +207,7 @@ public final class ValorantActivity extends Activity {
         LinearLayout groups=new LinearLayout(this);
         groups.setOrientation(LinearLayout.VERTICAL);
         groups.setPadding(dp(12),dp(8),dp(12),dp(12));
-        scroll.setBackground(Rift.frame(0xff121e26,0xff52616a,dp(2)));
+        scroll.setBackground(new Rift(this));
         scroll.addView(groups);
         Dialog dialog=new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -277,7 +277,7 @@ public final class ValorantActivity extends Activity {
         Dialog dialog=new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Rift.INK);root.setPadding(dp(12),dp(10),dp(12),dp(10));
+        root.setBackground(new Rift(this));root.setPadding(dp(12),dp(10),dp(12),dp(10));
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         TextView heading=Rift.text(this,Language.t("Colección de aspectos"),22,Rift.GOLD);
         header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
@@ -418,7 +418,7 @@ public final class ValorantActivity extends Activity {
     private void agentPicker(JSONArray items,Consumer<JSONObject> choose){
         if(items==null)return;
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(8),dp(8),dp(8),0);root.setBackgroundColor(Rift.INK);
+        root.setPadding(dp(8),dp(8),dp(8),0);root.setBackground(new Rift(this));
         HorizontalScrollView strip=new HorizontalScrollView(this);
         strip.setHorizontalScrollBarEnabled(false);
         LinearLayout tabs=new LinearLayout(this);strip.addView(tabs);root.addView(strip);
