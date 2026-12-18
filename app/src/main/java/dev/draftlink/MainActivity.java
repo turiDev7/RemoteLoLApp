@@ -20,6 +20,9 @@ public class MainActivity extends Activity {
     private CheckBox autoAccept;
     private final java.util.ArrayDeque<Runnable> waiting=new java.util.ArrayDeque<>();
     private TextView header, status, info, lobbyExit;
+    private LinearLayout headerRow;
+    private View languageButton;
+    private boolean themedHeader;
     private Bridge bridge;
     private String game="";
     private boolean reconnectAttempted;
@@ -139,7 +142,7 @@ public class MainActivity extends Activity {
         setContentView(root);
         header=label("◆   R E M O T E Q U E U E     /     04", 13, Rift.GOLD);
         panel.removeView(header);
-        LinearLayout headerRow=new LinearLayout(this);
+        headerRow=new LinearLayout(this);
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
         headerRow.addView(header,new LinearLayout.LayoutParams(0,-2,1));
         lobbyExit=Rift.text(this,"⇥",25,Rift.GOLD);
@@ -148,7 +151,8 @@ public class MainActivity extends Activity {
         lobbyExit.setVisibility(View.GONE);
         lobbyExit.setOnClickListener(v->confirmLeaveLobby());
         headerRow.addView(lobbyExit,dp(44),dp(38));
-        headerRow.addView(Language.flagButton(this,this::refreshLanguage),dp(56),dp(38));
+        languageButton=Language.flagButton(this,this::refreshLanguage);
+        headerRow.addView(languageButton,dp(56),dp(38));
         add(headerRow);
         status = label("", 34, 0xffffe2a8);
         status.setTypeface(android.graphics.Typeface.SERIF,1);
@@ -209,10 +213,34 @@ public class MainActivity extends Activity {
         return b;
     }
     private void clear() {
+        lobbyHeader(false);
         lobbyExit.setVisibility(View.GONE);
+        status.setContentDescription(null);
+        dock.setBackgroundColor(0xff020a13);
         dock.removeAllViews();panel.removeViews(3,panel.getChildCount()-3);
         View scroll=(View)panel.getParent();
         if(!(scroll.getBackground() instanceof Rift))scroll.setBackground(new Rift(this));
+    }
+    private void lobbyHeader(boolean themed){
+        if(themedHeader==themed)return;
+        themedHeader=themed;headerRow.removeAllViews();
+        if(themed){
+            headerRow.addView(languageButton,dp(56),dp(38));
+            headerRow.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
+            LinearLayout mark=new LinearLayout(this);mark.setOrientation(LinearLayout.VERTICAL);
+            mark.setGravity(Gravity.CENTER);
+            mark.addView(new MenuAccent(this,Rift.BLUE,true),dp(16),dp(16));
+            TextView brand=Rift.text(this,"REMOTEQUEUE",17,Rift.GOLD);
+            brand.setLetterSpacing(.15f);brand.setGravity(Gravity.CENTER);
+            brand.setPadding(dp(5),0,dp(5),0);mark.addView(brand,-2,-2);
+            headerRow.addView(mark,-2,-2);
+            headerRow.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
+            headerRow.addView(lobbyExit,dp(44),dp(38));
+        }else{
+            headerRow.addView(header,new LinearLayout.LayoutParams(0,-2,1));
+            headerRow.addView(lobbyExit,dp(44),dp(38));
+            headerRow.addView(languageButton,dp(56),dp(38));
+        }
     }
     private void refreshLanguage(){
         autoAccept.setText(Language.t("Autoaceptar partidas"));
@@ -737,23 +765,30 @@ public class MainActivity extends Activity {
     private void member(JSONObject p,boolean showRoles){
         LinearLayout row=new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackgroundColor(0xcc072131);
-        row.setPadding(dp(10),dp(8),dp(10),dp(8));
+        row.setBackground(Rift.lobbyCard(this));
+        row.setPadding(dp(10),dp(7),dp(10),dp(7));
         ImageView avatar=new ImageView(this);
         Picker.profile(avatar,p.optInt("icon"));
         avatar.setBackground(Rift.frame(Rift.INK,Rift.GOLD,dp(1)));
         avatar.setPadding(4,4,4,4);
         avatar.setClipToOutline(true);
         avatar.setOutlineProvider(new ViewOutlineProvider(){
-            public void getOutline(View view,android.graphics.Outline out){out.setOval(0,0,view.getWidth(),view.getHeight());}
+            public void getOutline(View view,android.graphics.Outline out){out.setRoundRect(0,0,view.getWidth(),view.getHeight(),dp(3));}
         });
-        row.addView(avatar,dp(46),dp(46));
+        row.addView(avatar,dp(52),dp(52));
+        View divider=new View(this);divider.setBackgroundColor(0xff806e47);
+        LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),dp(34));
+        line.leftMargin=dp(8);row.addView(divider,line);
         LinearLayout names=new LinearLayout(this);names.setOrientation(LinearLayout.VERTICAL);
-        names.setPadding(dp(12),0,0,0);
-        TextView name=Rift.text(this,(p.optBoolean("leader")?"♛  ":"")+p.optString("name"),17,Rift.IVORY);
+        names.setPadding(dp(10),0,0,0);
+        TextView name=Rift.text(this,p.optString("name"),18,0xffffe2a8);
         name.setSingleLine(true);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         names.addView(name);
         row.addView(names,new LinearLayout.LayoutParams(0,-2,1));
+        if(p.optBoolean("leader")){
+            TextView crown=Rift.text(this,"♛",20,Rift.GOLD);
+            row.addView(crown,dp(26),-2);
+        }
         String target=p.optString("manage");
         if(!target.isEmpty()){
             TextView actions=Rift.text(this,"⋮",22,Rift.GOLD);
@@ -762,6 +797,12 @@ public class MainActivity extends Activity {
             actions.setOnClickListener(v->manageMember(p.optString("name"),target));
             row.addView(actions,dp(48),dp(48));
         }
+        View online=new View(this);
+        android.graphics.drawable.GradientDrawable dot=new android.graphics.drawable.GradientDrawable();
+        dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);dot.setColor(Rift.BLUE);
+        online.setBackground(dot);
+        LinearLayout.LayoutParams dotSize=new LinearLayout.LayoutParams(dp(8),dp(8));
+        dotSize.leftMargin=dp(4);row.addView(online,dotSize);
         if(!showRoles){add(row);return;}
         LinearLayout preferences=new LinearLayout(this);
         preferences.setGravity(Gravity.CENTER_VERTICAL);
@@ -776,22 +817,30 @@ public class MainActivity extends Activity {
         }
         names.addView(preferences);add(row);
     }
-    private void lobbyPrivacy(JSONObject state){
+    private void lobbyTeamHeader(JSONObject state,int count){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView heading=Rift.text(this,Language.t("Equipo")+" · "+count+(group[mode]==3?"":"/5"),20,Rift.GOLD);
+        row.addView(heading,-2,-2);
+        row.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
+        View privacy=lobbyPrivacy(state);
+        if(privacy!=null)row.addView(privacy,-2,-2);
+        add(row);
+    }
+    private View lobbyPrivacy(JSONObject state){
         String type=state.optString("partyType");
-        if(!type.equals("open") && !type.equals("closed"))return;
+        if(!type.equals("open") && !type.equals("closed"))return null;
         boolean open=type.equals("open"),canChange=state.optBoolean("canChangePrivacy");
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0,dp(4),0,dp(4));
-        LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);
-        labels.addView(Rift.text(this,open?"Sala abierta":"Sala cerrada",15,Rift.GOLD));
-        labels.addView(Rift.text(this,open?"Los amigos pueden unirse sin invitación":"Solo con invitación",12,Rift.IVORY));
-        row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+        TextView label=Rift.text(this,open?"Sala abierta":"Sala cerrada",11,Rift.GOLD);
+        label.setPadding(dp(4),0,0,0);
+        row.addView(label,-2,-2);
         LobbyPrivacyToggle toggle=new LobbyPrivacyToggle(this,open);
-        row.addView(toggle,dp(70),dp(40));
-        row.setContentDescription(Language.t(open?"Sala abierta":"Sala cerrada"));
+        row.addView(toggle,dp(48),dp(32));
+        row.setContentDescription(Language.t(open?"Sala abierta":"Sala cerrada")+". "+
+            Language.t(open?"Los amigos pueden unirse sin invitación":"Solo con invitación"));
         row.setEnabled(canChange);
         if(canChange)row.setOnClickListener(v->request("partyType",open?"closed":"open",null));
-        add(row);
+        return row;
     }
     private void manageMember(String name,String target){
         String[] labels={"Expulsar","Dar liderazgo"};
@@ -878,18 +927,21 @@ public class MainActivity extends Activity {
     private void lobbyPositions(JSONObject state){
         int first=roleIndex(state.optString("first")),second=roleIndex(state.optString("second"));
         String autofill=state.optString("autofill");
-        if(!autofill.isEmpty()){
-            TextView status=Rift.text(this,Language.t(autofill.equals("protected")?"Autofill protegido":"Autofill posible"),14,
-                autofill.equals("protected")?Rift.BLUE:Rift.GOLD);
-            add(status);
-        }
         LinearLayout group=new LinearLayout(this);group.setOrientation(LinearLayout.VERTICAL);
-        group.addView(Rift.text(this,"Tus posiciones",15,Rift.GOLD));
+        LinearLayout title=new LinearLayout(this);title.setGravity(Gravity.CENTER_VERTICAL);
+        title.addView(Rift.text(this,"Posiciones",20,Rift.GOLD),-2,-2);
+        title.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
+        if(!autofill.isEmpty()){
+            TextView indicator=Rift.text(this,autofill.equals("protected")?"Autofill protegido":"Autofill posible",10,
+                autofill.equals("protected")?Rift.BLUE:Rift.GOLD);
+            title.addView(indicator,-2,-2);
+        }
+        group.addView(title);
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
         for(int slot=0;slot<2;slot++){
             final int selectedSlot=slot,role=slot==0?first:second;
             LinearLayout chip=new LinearLayout(this);chip.setGravity(Gravity.CENTER);
-            chip.setBackground(Rift.frame(0xcc09202d,0xff397680,dp(1)));
+            chip.setBackground(Rift.lobbyPill(this));
             RoleIcon icon=new RoleIcon(this,role,true,priorityRole(state,role));
             chip.addView(icon,dp(30),dp(30));
             TextView label=Rift.text(this,role<0?"Sin elegir":positions[role],13,Rift.IVORY);
@@ -900,7 +952,37 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(38),1);
             lp.rightMargin=dp(5);row.addView(chip,lp);
         }
+        TextView edit=Rift.text(this,"✎  "+Language.t("Editar"),13,Rift.GOLD);
+        edit.setGravity(Gravity.CENTER);
+        edit.setOnClickListener(v->positions(state,0,v));
+        row.addView(edit,dp(64),dp(40));
         group.addView(row);add(group);
+    }
+    private void lobbyHero(){
+        lobbyHeader(true);
+        String title=Language.t("Sala"),badge=demo==null?Language.t("En línea"):"Demo";
+        android.text.SpannableString styled=new android.text.SpannableString(title+"  \uFFFC");
+        styled.setSpan(new LobbyStatusSpan(badge,getResources().getDisplayMetrics().density),
+            styled.length()-1,styled.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        status.setText(styled);status.setContentDescription(title+", "+badge);
+        LinearLayout line=new LinearLayout(this);line.setGravity(Gravity.CENTER_VERTICAL);
+        line.addView(new MenuAccent(this,Rift.GOLD,false),dp(90),dp(8));
+        line.addView(new MenuAccent(this,Rift.GOLD,true),dp(12),dp(12));
+        line.addView(new MenuAccent(this,Rift.GOLD,false),dp(60),dp(8));
+        add(line);
+    }
+    private void lobbyModeCard(){
+        LinearLayout card=new LinearLayout(this);card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackground(Rift.lobbyCard(this));card.setPadding(dp(10),dp(6),dp(10),dp(6));
+        card.addView(new ModeIcon(this,group[mode]==4?0:group[mode],true),dp(52),dp(52));
+        View divider=new View(this);divider.setBackgroundColor(Rift.GOLD);
+        LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),dp(36));
+        line.leftMargin=dp(6);line.rightMargin=dp(12);card.addView(divider,line);
+        LinearLayout text=new LinearLayout(this);text.setOrientation(LinearLayout.VERTICAL);
+        text.addView(Rift.text(this,Language.t(modes[mode]),19,0xffffe2a8));
+        text.addView(Rift.text(this,Language.t(categories[group[mode]]),13,Rift.IVORY));
+        card.addView(text,new LinearLayout.LayoutParams(0,-2,1));
+        card.setOnClickListener(v->modes(true));add(card);
     }
     private void confirmLeaveLobby(){
         Rift.skin(new AlertDialog.Builder(this).setTitle(Language.t("¿Salir de la sala?"))
@@ -1036,21 +1118,24 @@ public class MainActivity extends Activity {
         switch(phase){
             case "None":modes(false);return;
             case "Lobby":
-                status.setText(Language.t("Sala"));
+                lobbyHero();
                 lobbyExit.setVisibility(View.VISIBLE);
                 lobbyExit.setContentDescription(Language.t("Salir de la sala"));
                 queueStart=0;
                 for(int i=0;i<queues.length;i++)if(queues[i]==state.optInt("queue"))mode=i;
-                TextView modeCard=Rift.text(this,Language.t(modes[mode])+"\n"+Language.t(categories[group[mode]]),16,Rift.GOLD);
-                modeCard.setPadding(dp(12),dp(8),dp(12),dp(8));
-                modeCard.setBackground(Rift.frame(0x99071924,Rift.GOLD,dp(1)));
-                modeCard.setOnClickListener(v->modes(true));add(modeCard);
+                lobbyModeCard();
                 if(group[mode]==0)lobbyPositions(state);
-                lobbyPrivacy(state);
                 invitations(state);
                 JSONArray members=state.optJSONArray("members");
+                lobbyTeamHeader(state,members==null?0:members.length());
                 for(int i=0;members!=null && i<members.length();i++)member(members.optJSONObject(i),state.optInt("queue")!=-1);
+                dock.setBackgroundColor(0xff06141d);
                 lobbyActions();
+                LinearLayout ornament=new LinearLayout(this);ornament.setGravity(Gravity.CENTER_VERTICAL);
+                ornament.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
+                ornament.addView(new MenuAccent(this,Rift.GOLD,true),dp(14),dp(14));
+                ornament.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
+                dock.addView(ornament,-1,dp(14));
                 Button search=queues[mode]==-1
                     ?button("Iniciar práctica",()->request("practice",null,null))
                     :button("Buscar partida",()->request("search",null,null));

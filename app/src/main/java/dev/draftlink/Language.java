@@ -27,6 +27,9 @@ final class Language {
         words.put("Combates en la Arena.","Fight in the Arena.");
         words.put("Practica con tu campeón.","Practice with your champion.");
         words.put("Partidas más rápidas","Faster matches");
+        words.put("Posiciones","Positions");
+        words.put("Editar","Edit");
+        words.put("Equipo","Team");
         words.put("Sala abierta","Open lobby");
         words.put("Sala cerrada","Closed lobby");
         words.put("Los amigos pueden unirse sin invitación","Friends can join without an invitation");

@@ -20,6 +20,34 @@ final class Rift extends Drawable {
         bg.setStroke(width,border);
         return bg;
     }
+    static Drawable lobbyCard(Context context){
+        float density=context.getResources().getDisplayMetrics().density;
+        return new Drawable(){
+            final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+            final Path path=new Path();
+            public void draw(Canvas c){
+                Rect b=getBounds();if(b.width()<4 || b.height()<4)return;
+                float l=b.left+density,t=b.top+density,r=b.right-density,d=b.bottom-density;
+                float cut=Math.min(8*density,(d-t)*.2f);
+                path.reset();path.moveTo(l+cut,t);path.lineTo(r-cut,t);path.lineTo(r,t+cut);
+                path.lineTo(r,d-cut);path.lineTo(r-cut,d);path.lineTo(l+cut,d);
+                path.lineTo(l,d-cut);path.lineTo(l,t+cut);path.close();
+                p.setStyle(Paint.Style.FILL);
+                p.setShader(new LinearGradient(0,t,0,d,0xc80a2630,0x99051520,Shader.TileMode.CLAMP));
+                c.drawPath(path,p);p.setShader(null);
+                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(density);
+                p.setColor(0xff9a8055);c.drawPath(path,p);
+            }
+            public void setAlpha(int alpha){}
+            public void setColorFilter(ColorFilter filter){}
+            public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+        };
+    }
+    static Drawable lobbyPill(Context context){
+        float density=context.getResources().getDisplayMetrics().density;
+        GradientDrawable bg=frame(0xbb071c27,0xff38aeb4,Math.max(1,Math.round(density)));
+        bg.setCornerRadius(24*density);return bg;
+    }
     static Drawable ornament(Context context,boolean accent){
         float density=context.getResources().getDisplayMetrics().density;
         Drawable face=new Drawable(){

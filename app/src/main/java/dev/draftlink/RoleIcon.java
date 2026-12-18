@@ -59,7 +59,9 @@ final class RoleIcon extends View {
         if(icon!=null){
             paint.setColor(Color.WHITE);
             paint.setFilterBitmap(true);
+            if(selected)paint.setColorFilter(new PorterDuffColorFilter(Rift.BLUE,PorterDuff.Mode.SRC_IN));
             c.drawBitmap(icon,null,new RectF(6,10,42,46),paint);
+            paint.setColorFilter(null);
             c.restore();return;
         }
         c.translate(5,11);c.scale(1.18f,1.18f);
