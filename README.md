@@ -48,7 +48,7 @@ Tap the flag in Android to switch between English and Spanish. The app remembers
 | --- | --- | --- |
 | <img src="docs/screenshots/en-android-swap-menu.png" width="230" alt="Position and pick order swap options"> | <img src="docs/screenshots/en-android-swaps.png" width="230" alt="Incoming position and pick order requests"> | <img src="docs/screenshots/en-android-swap-accepted.png" width="230" alt="Position swapped with another request pending"> |
 
-| Selection chat | Dodge confirmation |
+| Champ select chat | Dodge confirmation |
 | --- | --- |
 | <img src="docs/screenshots/en-android-chat.png" width="230" alt="Selection chat"> | <img src="docs/screenshots/en-android-dodge.png" width="230" alt="Dodge confirmation"> |
 
