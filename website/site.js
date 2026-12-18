@@ -54,6 +54,16 @@ const shots = {
 const asset = name => "assets/" + name;
 const dialog = document.querySelector("#lightbox");
 let opener;
+function previewImage(button, file, label) {
+  opener = button;
+  const large = document.querySelector("#large-image");
+  large.src = asset(file);
+  large.alt = label;
+  document.querySelector("#caption").textContent = label;
+  dialog.showModal();
+}
+document.querySelectorAll("[data-preview]").forEach(button =>
+  button.addEventListener("click", () => previewImage(button, button.dataset.preview, button.dataset.caption)));
 function showGame(key) {
   const game = games[key];
   document.querySelectorAll("[data-game]").forEach(button => {
@@ -88,14 +98,7 @@ function showGallery(key) {
     const caption = document.createElement("span");
     caption.textContent = label;
     button.append(img, caption);
-    button.addEventListener("click", () => {
-      opener = button;
-      const large = document.querySelector("#large-image");
-      large.src = asset(file);
-      large.alt = label;
-      document.querySelector("#caption").textContent = label;
-      dialog.showModal();
-    });
+    button.addEventListener("click", () => previewImage(button, file, label));
     return button;
   }));
 }
