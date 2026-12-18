@@ -71,7 +71,7 @@ Los modos y acciones disponibles dependen del cliente, la región y la fase de l
 
 ## Cómo conectar
 
-1. Descarga `DraftLink.apk` y `DraftLink-Windows.zip` desde [Releases](https://github.com/turiDev7/remotequeue/releases) cuando haya una versión publicada. Si todavía no hay releases, compila ambos paquetes siguiendo las instrucciones de desarrollo.
+1. Descarga `DraftLink.apk` y `DraftLink-Windows.zip` desde [Releases](https://github.com/turiDev7/RemoteQueue/releases) cuando haya una versión publicada. Si todavía no hay releases, compila ambos paquetes siguiendo las instrucciones de desarrollo.
 2. Extrae **todo** `DraftLink-Windows.zip` y ejecuta `DraftLink.exe` desde la carpeta portable. Abre League en el PC.
 3. Haz doble clic en el icono de la bandeja de Windows para ver el QR y el PIN.
 4. Instala el APK en Android y permite la instalación desde esa fuente si se solicita. Escanea el QR o introduce el PIN de ocho cifras. Ambos dispositivos deben estar en la misma red privada.

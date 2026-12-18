@@ -83,7 +83,7 @@ Available modes and actions depend on the client, region and session phase.
 
 ## Connect
 
-1. Download `DraftLink.apk` and `DraftLink-Windows.zip` from [Releases](https://github.com/turiDev7/remotequeue/releases) when a release is available. If there are no releases yet, build both packages using the development instructions below.
+1. Download `DraftLink.apk` and `DraftLink-Windows.zip` from [Releases](https://github.com/turiDev7/RemoteQueue/releases) when a release is available. If there are no releases yet, build both packages using the development instructions below.
 2. Extract **all** of `DraftLink-Windows.zip` and run `DraftLink.exe` from the portable folder. Open the desired game on the PC.
 3. Double-click the Windows tray icon to show the QR code and PIN.
 4. Install the APK on Android, allowing installation from your chosen source if prompted. Scan the QR code or enter the eight-digit PIN. Both devices must be on the same private network.
