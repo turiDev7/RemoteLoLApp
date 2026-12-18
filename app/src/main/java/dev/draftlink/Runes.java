@@ -14,6 +14,7 @@ final class Runes {
     private final JSONArray trees,perks;
     private JSONObject page;
     private final JSONArray pages;
+    private final Runnable create;
     private TextView pageSelector;
     private boolean dirty;
     private JSONObject main,sub;
@@ -26,10 +27,10 @@ final class Runes {
     private final int[] order={8000,8100,8200,8400,8300};
 
     Runes(Activity host,JSONObject data,JSONObject page,Consumer<JSONObject> save){
-        this(host,data,page,null,(p,b)->save.accept(b));
+        this(host,data,page,null,null,(p,b)->save.accept(b));
     }
-    Runes(Activity host,JSONObject data,JSONObject page,JSONArray pages,BiConsumer<JSONObject,JSONObject> save){
-        this.host=host;this.pages=pages;this.save=save;
+    Runes(Activity host,JSONObject data,JSONObject page,JSONArray pages,Runnable create,BiConsumer<JSONObject,JSONObject> save){
+        this.host=host;this.pages=pages;this.create=create;this.save=save;
         trees=data.optJSONArray("styles");perks=data.optJSONArray("perks");
         loadPage(page);
         dialog=new Dialog(host,android.R.style.Theme_Material_NoActionBar);
@@ -83,19 +84,22 @@ final class Runes {
             JSONObject p=pages.optJSONObject(i);
             if(p!=null && p.optBoolean("editable"))editable.put(p);
         }
-        Picker.show(host,"Editar página",editable,false,p->{
+        Picker.show(host,"Editar página",editable,false,false,p->{
             if(p.optInt("id")==page.optInt("id"))return;
             Runnable change=()->{
                 loadPage(p);pageSelector.setText(p.optString("name")+"  ▾");
                 hint.setText(Language.t("Elige cuatro runas principales y dos secundarias de filas distintas."));
                 draw();
             };
-            if(!dirty){change.run();return;}
-            new AlertDialog.Builder(host).setTitle(Language.t("Cambiar página"))
-                .setMessage(Language.t("¿Descartar los cambios sin guardar?"))
-                .setNegativeButton(Language.t("Cancelar"),null)
-                .setPositiveButton(Language.t("Descartar"),(d,w)->change.run()).show();
-        });
+            discardIfNeeded(change);
+        },create==null?null:()->discardIfNeeded(()->{dialog.dismiss();create.run();}));
+    }
+    private void discardIfNeeded(Runnable next){
+        if(!dirty){next.run();return;}
+        new AlertDialog.Builder(host).setTitle(Language.t("Cambiar página"))
+            .setMessage(Language.t("¿Descartar los cambios sin guardar?"))
+            .setNegativeButton(Language.t("Cancelar"),null)
+            .setPositiveButton(Language.t("Descartar"),(d,w)->next.run()).show();
     }
     private int dp(int n){return Math.round(n*host.getResources().getDisplayMetrics().density);}
     private JSONObject find(int id){

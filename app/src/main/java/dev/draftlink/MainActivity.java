@@ -485,7 +485,7 @@ public class MainActivity extends Activity {
                         else Picker.skins(this,list,artwork.optJSONArray(String.valueOf(a)),
                             latest==null?0:latest.optInt("skin"),demo==null?bridge:null,
                             item->request("skin",item.optInt("id"),a));
-                    } else pages(data.optJSONArray("pages"),Boolean.TRUE.equals(a));
+                    } else pages(data.optJSONArray("pages"),Boolean.TRUE.equals(a),data.optBoolean("canCreate",true));
                 } else if (read) {
                     if(data.optString("phase").equals("ChampSelect")){
                         long remaining=data.has("remainingMs")?Math.max(0,data.optLong("remainingMs")-data.optLong("timerAgeMs",0)):-1;
@@ -1307,14 +1307,16 @@ public class MainActivity extends Activity {
         }
         dock.addView(bar);
     }
-    private void editPage(JSONObject p,JSONArray pages){
-        if(catalog!=null)new Runes(this,catalog,p,pages,(selected,build)->request("savePage",selected.optInt("id"),build));
+    private void editPage(JSONObject p,JSONArray pages,boolean canCreate){
+        if(catalog!=null)new Runes(this,catalog,p,pages,canCreate?this::newRunePage:null,
+            (selected,build)->request("savePage",selected.optInt("id"),build));
     }
-    private void pages(JSONArray list,boolean edit){
+    private void pages(JSONArray list,boolean edit,boolean canCreate){
         if(latest==null){notice("Sin páginas disponibles.");return;}
         if(list==null)list=new JSONArray();
         if(!edit){
-            Picker.show(this,"Páginas de runas",list,false,false,p->request("runes",p.optInt("id"),null),this::newRunePage);
+            Picker.show(this,"Páginas de runas",list,false,false,p->request("runes",p.optInt("id"),null),
+                canCreate?this::newRunePage:null);
             return;
         }
         JSONObject active=latest.optJSONObject("page");
@@ -1322,11 +1324,13 @@ public class MainActivity extends Activity {
         for(int i=0;i<list.length();i++){
             JSONObject p=list.optJSONObject(i);
             if(!p.optBoolean("editable"))continue;
-            if(active!=null && active.optInt("id")==p.optInt("id")){editPage(p,list);return;}
+            if(active!=null && active.optInt("id")==p.optInt("id")){editPage(p,list,canCreate);return;}
             writable.put(p);
         }
-        if(writable.length()==0)notice("No hay páginas editables");
-        else Picker.show(this,"Editar página",writable,false,p->editPage(p,writable));
+        if(writable.length()==0){
+            if(canCreate)newRunePage();else notice("No hay páginas editables");
+        }else Picker.show(this,"Editar página",writable,false,false,p->editPage(p,writable,canCreate),
+            canCreate?this::newRunePage:null);
     }
     private void newRunePage(){
         if(catalog==null){notice("Sin páginas disponibles.");return;}

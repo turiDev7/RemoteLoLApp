@@ -44,8 +44,10 @@ final class Demo {
                 invites.remove(0);break;
             case "catalog":return catalog;
             case "friends":return new JSONObject("{friends:[{name:'Luna#EUW',id:'1',online:true,folder:'General'},{name:'Draco#MID',id:'2',folder:'General'}]}");
-            case "pages":return new JSONObject().put("pages",pages);
+            case "pages":return new JSONObject().put("pages",pages).put("canCreate",pages.length()<3)
+                .put("freeSlots",Math.max(0,3-pages.length()));
             case "createPage":
+                if(pages.length()>=3)return new JSONObject().put("error","Página sin espacios disponibles");
                 JSONObject build=(JSONObject)b;
                 JSONObject page=new JSONObject(build.toString()).put("id",pages.length()+1)
                     .put("name",(String)a).put("editable",true);

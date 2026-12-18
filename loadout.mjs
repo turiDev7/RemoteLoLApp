@@ -24,8 +24,17 @@ export function validBuild(styles,build){
     p.slots.length===7 && p.slots.every((slot,i)=>slot.includes(ids[i<4?i:i+2]))
 }
 
+export function freePageSlots(inventory,list){
+  const owned=inventory?.ownedPageCount ?? inventory?.OwnedPageCount
+  if(!Number.isSafeInteger(owned) || owned<0 || !Array.isArray(list))return null
+  return Math.max(0,owned-list.filter(p=>p.isEditable).length)
+}
+
 export async function loadPages(api){
-  return {pages:(await api('GET',pages)).map(p=>({...named(p),editable:!!p.isEditable,
+  const [list,inventory]=await Promise.all([api('GET',pages),
+    api('GET','/lol-perks/v1/inventory').catch(()=>null)])
+  const freeSlots=freePageSlots(inventory,list)
+  return {canCreate:freeSlots!==0,freeSlots,pages:list.map(p=>({...named(p),editable:!!p.isEditable,
     primaryStyleId:p.primaryStyleId,subStyleId:p.subStyleId,selectedPerkIds:p.selectedPerkIds}))}
 }
 
@@ -42,6 +51,9 @@ export async function createPage(api,name,build){
   if(typeof name!=='string' || !name.trim() || name.trim().length>32 ||
     !validBuild((await catalog(api)).styles,build))
     throw Error('Nombre o combinación de runas no válidos')
+  const [list,inventory]=await Promise.all([api('GET',pages),
+    api('GET','/lol-perks/v1/inventory').catch(()=>null)])
+  if(freePageSlots(inventory,list)===0)throw Error('Página sin espacios disponibles')
   const {primaryStyleId,subStyleId,selectedPerkIds}=build
   const page=await api('POST',pages,{name:name.trim(),primaryStyleId,subStyleId,selectedPerkIds,current:true})
   if(!page || !Number.isInteger(page.id))throw Error('El cliente no confirmó la creación de la página')

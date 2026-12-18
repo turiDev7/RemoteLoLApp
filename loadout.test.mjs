@@ -2,11 +2,32 @@ import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {execute} from './league.mjs'
-import {validBuild,savePage,createPage,friends} from './loadout.mjs'
+import {validBuild,savePage,createPage,friends,freePageSlots,loadPages} from './loadout.mjs'
 import {pairing} from './pairing.mjs'
 
 const styles=[1,2].map(id=>({id,slots:[[10],[11],[12],[13],[14],[15],[16]].map(perks=>({perks}))}))
 const build={primaryStyleId:1,subStyleId:2,selectedPerkIds:[10,11,12,13,11,12,14,15,16]}
+test('only offer new rune pages when owned slots are available',async()=>{
+  const list=[{id:1,isEditable:true},{id:2,isEditable:false}]
+  assert.equal(freePageSlots({ownedPageCount:2},list),1)
+  assert.equal(freePageSlots({OwnedPageCount:1},list),0)
+  assert.equal(freePageSlots(null,list),null)
+  const api=async(_,path)=>path.endsWith('/inventory')?{ownedPageCount:1}:list
+  const result=await loadPages(api)
+  assert.equal(result.canCreate,false)
+  assert.equal(result.freeSlots,0)
+})
+test('reject creation when all owned rune page slots are filled',async()=>{
+  let posted=false
+  const api=async(method,path)=>{
+    if(method==='POST'){posted=true;return {id:3}}
+    if(path.endsWith('/inventory'))return {ownedPageCount:1}
+    if(path.endsWith('/pages'))return [{id:1,isEditable:true}]
+    return path.endsWith('perkstyles.json')?{styles}:[]
+  }
+  await assert.rejects(createPage(api,'Test',build),/Página sin espacios/)
+  assert.equal(posted,false)
+})
 test('create an active rune page with a validated name and build',async()=>{
   const writes=[]
   const api=async(method,path,body)=>{
