@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private int generation,mode=1,stateFailures;
     private long queueStart;
     private long draftDeadline;
+    private final DraftCountdown countdown=new DraftCountdown();
     private long draftDuration;
     private TextView draftClock;
     private ProgressBar draftProgressBar;
@@ -51,12 +52,12 @@ public class MainActivity extends Activity {
             long seconds=Math.max(0,(draftDeadline-SystemClock.elapsedRealtime()+999)/1000);
             String time=seconds<60?Long.toString(seconds):
                 String.format(java.util.Locale.ROOT,"%d:%02d",seconds/60,seconds%60);
-            draftClock.setText(time);
-            for(TextView clock:pickClocks)clock.setText(time);
+            if(!time.contentEquals(draftClock.getText()))draftClock.setText(time);
+            for(TextView clock:pickClocks)if(!time.contentEquals(clock.getText()))clock.setText(time);
             if(draftProgressBar!=null && draftDuration>0)
                 draftProgressBar.setProgress((int)Math.min(1000,Math.max(0,
-                    (draftDeadline-SystemClock.elapsedRealtime())*1000/draftDuration)));
-            timer.postDelayed(this,250);
+                    (draftDeadline-SystemClock.elapsedRealtime())*1000/draftDuration)),false);
+            timer.postDelayed(this,50);
         }
     };
     private AlertDialog ready, chatDialog;
@@ -394,6 +395,7 @@ public class MainActivity extends Activity {
             reconnectAttempted=true;
         }
         timer.removeCallbacks(retryConnection);
+        timer.removeCallbacks(tickDraftClock);timer.post(tickDraftClock);
         if(bridge==null && demo==null)timer.post(retryConnection);
         if(demo!=null || game.equals("lol"))poll.run();
         else if(bridge!=null && game.equals("valorant"))chooseGame();
@@ -486,13 +488,20 @@ public class MainActivity extends Activity {
                     } else pages(data.optJSONArray("pages"),Boolean.TRUE.equals(a));
                 } else if (read) {
                     if(data.optString("phase").equals("ChampSelect")){
-                        draftDeadline=data.has("remainingMs")?SystemClock.elapsedRealtime()+data.optLong("remainingMs"):0;
+                        long remaining=data.has("remainingMs")?Math.max(0,data.optLong("remainingMs")-data.optLong("timerAgeMs",0)):-1;
+                        String turnKey=data.optString("draftId")+":"+data.optString("draftStage");
+                        JSONArray actions=data.optJSONArray("activeActions");
+                        if(actions!=null && actions.length()>0){
+                            JSONObject first=actions.optJSONObject(0);
+                            if(first!=null)turnKey+=":"+first.optString("type")+":"+first.optInt("order");
+                        }
+                        draftDeadline=countdown.update(turnKey,remaining,SystemClock.elapsedRealtime());
                         draftDuration=data.optLong("totalMs",0);
-                        data.remove("remainingMs");
+                        data.remove("remainingMs");data.remove("timerAgeMs");
                         timer.removeCallbacks(tickDraftClock);
                         timer.post(tickDraftClock);
                     }else{
-                        draftDeadline=0;draftDuration=0;draftClock=null;draftProgressBar=null;timer.removeCallbacks(tickDraftClock);
+                        countdown.clear();draftDeadline=0;draftDuration=0;draftClock=null;draftProgressBar=null;timer.removeCallbacks(tickDraftClock);
                     }
                     if(!data.optString("phase").equals("ChampSelect") && chatDialog!=null)chatDialog.dismiss();
                     String signature=data.toString()+(draftDeadline>0?":timed":"")+

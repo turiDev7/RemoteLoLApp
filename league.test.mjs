@@ -192,6 +192,19 @@ test('preserve both simultaneous enemy picks for the countdown indicators',async
   assert.equal(state.totalMs,30000)
   assert.deepEqual(state.activeActions,[{cellId:5,type:'pick',order:2},{cellId:6,type:'pick',order:2}])
 })
+test('reports time spent processing the draft snapshot',async()=>{
+  const session={gameId:123,timer:{phase:'BAN_PICK',timeLeftInPhase:7000},
+    localPlayerCellId:0,myTeam:[{cellId:0}],actions:[]}
+  const api=async(_,path)=>{
+    if(path.endsWith('phase'))return 'ChampSelect'
+    if(path.endsWith('/session'))return session
+    if(path.includes('matchmaking'))await new Promise(resolve=>setTimeout(resolve,25))
+    return null
+  }
+  const state=await execute(api,{action:'state'})
+  assert.equal(state.draftId,'123')
+  assert.ok(state.timerAgeMs>=15)
+})
 function draftTurn(type){
   return async(method,path,body)=>{
     if(method!=='GET')return {path,body}

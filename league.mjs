@@ -198,6 +198,7 @@ export async function execute(api,{action,a,b}) {
     return autoAcceptRequest
   }
   const session=phase==='ChampSelect' ? await get(draft) : null
+  const sessionReadAt=session ? performance.now() : 0
   if(action==='catalog' && session){
     const game=await get('/lol-gameflow/v1/session').catch(()=>null)
     const data=await catalog(api,game?.gameData?.queue?.id)
@@ -285,6 +286,8 @@ export async function execute(api,{action,a,b}) {
       state.team=await Promise.all(session.myTeam.map(p=>draftMember(get,p,actions)))
       for(const field of ['pickOrderSwaps','positionSwaps'])
         state[field]=(session[field]||[]).map(({id,cellId,state})=>({id,cellId,state}))
+      if(state.remainingMs!==undefined)state.timerAgeMs=Math.max(0,Math.round(performance.now()-sessionReadAt))
+      if(session.gameId!==undefined)state.draftId=String(session.gameId)
     }
     return state
   }
