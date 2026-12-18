@@ -214,6 +214,13 @@ final class Picker {
         show(a,title,items,portraits,allowLocked,choose,null);
     }
     static void show(Activity a,String title,JSONArray items,boolean portraits,boolean allowLocked,Consumer<JSONObject> choose,Runnable create){
+        show(a,title,items,portraits,allowLocked,choose,create,null);
+    }
+    static void showChampions(Activity a,String title,JSONArray items,JSONObject favorites,boolean allowLocked,Consumer<JSONObject> choose){
+        show(a,title,items,true,allowLocked,choose,null,favorites);
+    }
+    private static void show(Activity a,String title,JSONArray items,boolean portraits,boolean allowLocked,
+                             Consumer<JSONObject> choose,Runnable create,JSONObject favorites){
         int unit=(int)(a.getResources().getDisplayMetrics().density*8);
         LinearLayout root=new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -262,7 +269,20 @@ final class Picker {
                     row.setBackgroundColor(0xff09202d);
                     row.setPadding(0,unit,0,unit);
                     ImageView icon=new ImageView(a);
-                    row.addView(icon,unit*(tiles?8:5),unit*(tiles?8:5));
+                    if(portraits){
+                        FrameLayout frame=new FrameLayout(a);
+                        frame.setClipChildren(false);
+                        frame.addView(icon,new FrameLayout.LayoutParams(-1,-1));
+                        TextView star=new TextView(a);
+                        star.setText("★");star.setTextColor(0xff352407);star.setTextSize(13);
+                        star.setGravity(Gravity.CENTER);
+                        android.graphics.drawable.GradientDrawable badge=new android.graphics.drawable.GradientDrawable();
+                        badge.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                        badge.setColor(0xffe6bd58);badge.setStroke(1,0xff806223);
+                        star.setBackground(badge);star.setContentDescription(Language.t("Favorito"));
+                        frame.addView(star,new FrameLayout.LayoutParams(unit*3,unit*3,Gravity.TOP|Gravity.RIGHT));
+                        row.addView(frame,unit*8,unit*8);
+                    }else row.addView(icon,unit*(tiles?8:5),unit*(tiles?8:5));
                     if(!portraits && !friends && !spells)icon.setVisibility(View.GONE);
                     TextView text=new TextView(a);
                     text.setPadding(tiles?0:unit,unit,0,0);
@@ -271,7 +291,11 @@ final class Picker {
                     row.addView(text);
                 }
                 JSONObject item=rows.get(i);
-                if(portraits)portrait((ImageView)row.getChildAt(0),item.optInt("id")%60000);
+                if(portraits){
+                    FrameLayout frame=(FrameLayout)row.getChildAt(0);
+                    portrait((ImageView)frame.getChildAt(0),item.optInt("id")%60000);
+                    frame.getChildAt(1).setVisibility(ChampionFavorites.contains(favorites,item.optInt("id"),roleKeys[role[0]])?View.VISIBLE:View.GONE);
+                }
                 boolean owned=item.optBoolean("owned",true);
                 row.setAlpha(allowLocked || item.optBoolean("available",true)?1f:.45f);
                 if(friends)profile((ImageView)row.getChildAt(0),item.optInt("icon"));
@@ -292,11 +316,12 @@ final class Picker {
             for(int i=0;i<items.length();i++){
                 JSONObject item=items.optJSONObject(i);
                 JSONArray lanes=positions.optJSONArray(String.valueOf(item.optInt("id")%60000));
-                boolean matches=role[0]==0;
-                for(int j=0;!matches && lanes!=null && j<lanes.length();j++)
-                    matches=roleKeys[role[0]].equals(lanes.optString(j));
+                boolean matches=ChampionFavorites.matches(favorites,item.optInt("id"),roleKeys[role[0]],lanes);
                 if(matches && key(item.optString("name")).contains(query))rows.add(item);
             }
+            if(portraits)Collections.sort(rows,(x,y)->Boolean.compare(
+                ChampionFavorites.contains(favorites,y.optInt("id"),roleKeys[role[0]]),
+                ChampionFavorites.contains(favorites,x.optInt("id"),roleKeys[role[0]])));
             adapter.notifyDataSetChanged();
             list.setSelection(0);
         };

@@ -1,6 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {execute,createAutoAccept} from './league.mjs'
+import {execute,createAutoAccept,championFavorites} from './league.mjs'
+
+test('reads per-position favorites from the champion grid without using champion archetypes',async()=>{
+  const grid=[{id:30,positionsFavorited:['bottom','jungle','bottom']},
+    {id:22,positionsFavorited:['support']},{id:1,roles:['mage']},{id:-1,positionsFavorited:['top']}]
+  const expected={30:['BOTTOM','JUNGLE'],22:['UTILITY']}
+  assert.deepEqual(championFavorites(grid),expected)
+  const api=async(method,path)=>{
+    if(path.endsWith('gameflow-phase'))return 'ChampSelect'
+    if(path.endsWith('/session'))return {}
+    if(path.endsWith('/all-grid-champions'))return grid
+    throw Error('Unexpected request '+path)
+  }
+  assert.deepEqual(await execute(api,{action:'championFavorites'}),{favorites:expected})
+  assert.deepEqual(championFavorites(null),{})
+})
 
 test('accept a ready check before gameflow changes and retry transient client failures',async()=>{
   let posts=0,scheduled

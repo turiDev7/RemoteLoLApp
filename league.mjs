@@ -169,6 +169,18 @@ async function draftChat(get,session){
   const id=room?.id || active
   return id?{path:'/lol-chat/v1/conversations/'+encodeURIComponent(id)+'/messages',room}:null
 }
+export function championFavorites(grid){
+  const positions={top:'TOP',jungle:'JUNGLE',middle:'MIDDLE',bottom:'BOTTOM',support:'UTILITY'}
+  const favorites={}
+  for(const champion of Array.isArray(grid)?grid:[]){
+    if(!Number.isInteger(champion?.id) || champion.id<=0 || !Array.isArray(champion.positionsFavorited))continue
+    const roles=[...new Set(champion.positionsFavorited
+      .map(p=>typeof p==='string'?positions[p.toLowerCase()]:null).filter(Boolean))]
+    if(roles.length)favorites[champion.id]=roles
+  }
+  return favorites
+}
+
 export async function execute(api,{action,a,b}) {
   const get=path=>api('GET',path)
   const post=(path,data)=>api('POST',path,data)
@@ -199,12 +211,17 @@ export async function execute(api,{action,a,b}) {
   }
   const session=phase==='ChampSelect' ? await get(draft) : null
   const sessionReadAt=session ? performance.now() : 0
+  if(action==='championFavorites' && session){
+    return {favorites:championFavorites(await get('/lol-champ-select/v1/all-grid-champions'))}
+  }
   if(action==='catalog' && session){
     const game=await get('/lol-gameflow/v1/session').catch(()=>null)
     const data=await catalog(api,game?.gameData?.queue?.id)
-    const [owned,pickable]=await Promise.all([
+    const [owned,pickable,grid]=await Promise.all([
       get('/lol-champions/v1/owned-champions-minimal').catch(()=>null),
-      get('/lol-champ-select/v1/pickable-champion-ids').catch(()=>null)])
+      get('/lol-champ-select/v1/pickable-champion-ids').catch(()=>null),
+      get('/lol-champ-select/v1/all-grid-champions').catch(()=>null)])
+    data.favorites=championFavorites(grid)
     if(Array.isArray(owned)){
       const ids=new Set(owned.filter(c=>c.ownership?.owned || c.owned).map(c=>c.id))
       const selectable=Array.isArray(pickable)?new Set(pickable):null

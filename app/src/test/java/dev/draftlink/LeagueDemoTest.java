@@ -6,6 +6,16 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LeagueDemoTest {
+    @Test public void demoFavoritesIncludeOffRoleChampions() throws Exception {
+        Demo demo=new Demo("{}","{}");
+        JSONObject favorites=demo.send("championFavorites",null,null).getJSONObject("favorites");
+        assertTrue(ChampionFavorites.contains(favorites,30,"BOTTOM"));
+        assertTrue(ChampionFavorites.matches(favorites,30,"BOTTOM",new JSONArray().put("JUNGLE")));
+        assertFalse(ChampionFavorites.contains(favorites,30,"TOP"));
+        assertFalse(ChampionFavorites.matches(favorites,30,"TOP",new JSONArray().put("JUNGLE")));
+        assertTrue(ChampionFavorites.contains(favorites,30,""));
+        assertEquals(favorites.toString(),demo.send("catalog",null,null).getJSONObject("favorites").toString());
+    }
     @Test public void lobbyManagementRemovesGuestsAndTransfersLeadership() throws Exception {
         Demo demo=new Demo("{}","{}");
         JSONObject state=demo.send("state",null,null);

@@ -73,7 +73,7 @@ The Windows connector is shown in Spanish. Android screenshots were captured in 
 
 - **Lobbies and queues** — Create or leave lobbies, choose modes and positions, search or cancel, and accept or decline a ready check.
 - **Friends** — Invite from expandable folders matching the client. Offline friends appear in a separate group. Respond to incoming invitations.
-- **League selection** — Search and filter champions by position, hover, ban and lock manually. See your position, public ally names, active pick countdowns and available position or pick-order swaps. Priority positions are marked when the client reports them.
+- **League selection** — Search and filter champions by position, hover, ban and lock manually. Gold stars mark your League client favorites for each position, including champions outside the usual role filter. See your position, public ally names, active pick countdowns and available position or pick-order swaps. Priority positions are marked when the client reports them.
 - **Loadout** — Change spells, create or edit rune pages and select available champion skins.
 - **Chat** — Read and send selection chat messages. The history refreshes automatically while open.
 - **Alerts** — Enable **Automatically accept matches** on the League screen to accept pending ready checks. The PC bridge retries while the option is enabled and League reports a pending check. If acceptance is delayed, the app offers manual controls. With it off, respond manually or from a notification. Allow notifications for background alerts. The original League-inspired sound can be muted on the mode screen.

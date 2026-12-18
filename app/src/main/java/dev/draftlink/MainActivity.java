@@ -513,7 +513,7 @@ public class MainActivity extends Activity {
         Bridge client = bridge;
         Demo preview=demo;
         boolean read = action.equals("state");
-        boolean query=action.equals("skins") || action.equals("catalog") || action.equals("pages") || action.equals("friends") || action.equals("chat");
+        boolean query=action.equals("skins") || action.equals("catalog") || action.equals("championFavorites") || action.equals("pages") || action.equals("friends") || action.equals("chat");
         if (!read) info.setText(Language.t(query?"Cargando…":"Enviando…"));
         worker.execute(() -> {
             JSONObject result;
@@ -556,7 +556,10 @@ public class MainActivity extends Activity {
                     stateFailures=0;
                     info.setText(Language.t(""));
                 }
-                if (data == null || data.has("error")) {
+                if(action.equals("championFavorites") && (data==null || data.has("error"))){
+                    info.setText("");
+                    showChampionPicker((String)a,(Integer)b);
+                } else if (data == null || data.has("error")) {
                     if((action.equals("accept")||action.equals("decline")) && ready!=null){
                         dismissReady();showReady();
                     }
@@ -571,6 +574,10 @@ public class MainActivity extends Activity {
                     if(action.equals("catalog")){
                         catalog=data;
                         if(latest!=null)render(latest);
+                    } else if(action.equals("championFavorites")){
+                        if(catalog!=null && data.optJSONObject("favorites")!=null)
+                            try{catalog.put("favorites",data.optJSONObject("favorites"));}catch(org.json.JSONException ignored){}
+                        showChampionPicker((String)a,(Integer)b);
                     } else if(action.equals("friends")){
                         JSONArray list=data.optJSONArray("friends");
                         if(list==null || (list.length()==0 && (data.optJSONArray("folders")==null || data.optJSONArray("folders").length()==0))) info.setText(Language.t("No hay amigos disponibles."));
@@ -1548,11 +1555,7 @@ public class MainActivity extends Activity {
             int hover=state.optInt("hover");
             LinearLayout buttons=new LinearLayout(this);
             TextView open=draftControl(hover>0?"⌄  Cambiar":ban?"⌄   Elegir campeón para banear":"⌄   Elegir campeón",Rift.GOLD,()->
-                Picker.show(this,ban?"Banear":"Elegir campeón",champs,true,ban,c->{
-                    if(latest!=null && latest.optInt("actionId")==id && turn.equals(latest.optString("turn")))
-                        request("hover",c.optInt("id"),id);
-                    else notice("Tu turno ha terminado");
-                }));
+                request("championFavorites",turn,id));
             if(hover>0){
                 ImageView portrait=Rift.image(this,"champion",hover%60000);
                 portrait.setContentDescription(Picker.name(champs,hover));
@@ -1584,6 +1587,19 @@ public class MainActivity extends Activity {
             bar.addView(image,dp(38),dp(38));
         }
         dock.addView(bar);
+    }
+
+    private void showChampionPicker(String turn,int id){
+        if(catalog==null || latest==null || latest.optInt("actionId")!=id || !turn.equals(latest.optString("turn"))){
+            notice("Tu turno ha terminado");return;
+        }
+        boolean ban=turn.equals("ban");
+        Picker.showChampions(this,ban?"Banear":"Elegir campeón",catalog.optJSONArray("champions"),
+            catalog.optJSONObject("favorites"),ban,c->{
+                if(latest!=null && latest.optInt("actionId")==id && turn.equals(latest.optString("turn")))
+                    request("hover",c.optInt("id"),id);
+                else notice("Tu turno ha terminado");
+            });
     }
     private void editPage(JSONObject p,JSONArray pages,boolean canCreate){
         if(catalog!=null)new Runes(this,catalog,p,pages,canCreate?this::newRunePage:null,

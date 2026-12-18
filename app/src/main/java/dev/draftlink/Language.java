@@ -15,6 +15,7 @@ final class Language {
     private static final Map<String,String> words=new HashMap<>();
     static {
         words.put("Duelista","Duelist");
+        words.put("Favorito","Favorite");
         words.put("Iniciador","Initiator");
         words.put("Controlador","Controller");
         words.put("Centinela","Sentinel");

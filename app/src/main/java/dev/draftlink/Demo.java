@@ -26,6 +26,8 @@ final class Demo {
 
     Demo(String sample,String roster) throws JSONException {
         catalog=new JSONObject(sample);skins=new JSONObject(roster);
+        catalog.put("favorites",new JSONObject().put("30",new JSONArray().put("BOTTOM").put("JUNGLE"))
+            .put("103",new JSONArray().put("MIDDLE")).put("222",new JSONArray().put("BOTTOM")));
         for(int i=1;i<=2;i++)pages.put(new JSONObject().put("id",i).put("name",Language.t(i==1?"Valor · Superior":"Precisión · ADC"))
             .put("editable",true).put("primaryStyleId",i==1?8400:8000).put("subStyleId",i==1?8000:8400)
             .put("selectedPerkIds",new JSONArray(i==1?"[8437,8446,8429,8451,8009,9104,5008,5010,5001]":"[8005,8009,9104,8014,8446,8429,5005,5008,5011]")));
@@ -65,6 +67,7 @@ final class Demo {
                 if("accept".equals(b)){phase="Lobby";queue=450;}
                 invites.remove(0);break;
             case "catalog":return catalog;
+            case "championFavorites":return new JSONObject().put("favorites",catalog.getJSONObject("favorites"));
             case "friends":return new JSONObject("{friends:[{name:'Luna#EUW',id:'1',online:true,folder:'General'},{name:'Draco#MID',id:'2',folder:'General'}]}");
             case "pages":return new JSONObject().put("pages",pages).put("canCreate",pages.length()<3)
                 .put("freeSlots",Math.max(0,3-pages.length()));
