@@ -298,7 +298,7 @@ partial class Tray {
         Rule(settingsPage,28,79,621);
         startupCheck=MakeCheck(settingsPage,"Iniciar con Windows",105);
         minimizeCheck=MakeCheck(settingsPage,"Minimizar a la bandeja al cerrar",153);
-        automaticCheck=MakeCheck(settingsPage,"Actualización automática",201);
+        automaticCheck=MakeCheck(settingsPage,"Actualizaciones automáticas",201);
         Rule(settingsPage,28,257,621);
         updateStatus.SetBounds(28,270,610,44);updateStatus.ForeColor=Muted;updateStatus.BackColor=Shell;
         updateStatus.TextAlign=ContentAlignment.MiddleLeft;settingsPage.Controls.Add(updateStatus);

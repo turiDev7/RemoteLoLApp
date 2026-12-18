@@ -22,6 +22,7 @@ Versión |Version~
 Abrir RemoteQueue|Open RemoteQueue
 Iniciar con Windows|Start with Windows
 Actualización automática|Automatic updates
+Actualizaciones automáticas|Automatic updates
 Minimizar a la bandeja|Minimize to tray
 Minimizar a la bandeja al cerrar|Minimize to tray on close
 Puente desconectado.|Bridge disconnected.
@@ -219,7 +220,7 @@ Esperando código QR…|Waiting for QR code…".Split(new[]{'\n'},StringSplitOpt
         var menu=new ContextMenuStrip();
         Bind(menu.Items.Add("Abrir RemoteQueue",null,(s,e)=>OpenPanel(false)),"Abrir RemoteQueue");
         var startup=new ToolStripMenuItem("Iniciar con Windows");
-        var automatic=new ToolStripMenuItem("Actualización automática");
+        var automatic=new ToolStripMenuItem("Actualizaciones automáticas");
         var minimize=new ToolStripMenuItem("Minimizar a la bandeja al cerrar");
         Bind(minimize,"Minimizar a la bandeja al cerrar");
         minimize.Checked=minimizeOnTray;
@@ -231,7 +232,7 @@ Esperando código QR…|Waiting for QR code…".Split(new[]{'\n'},StringSplitOpt
                 minimize.Checked=minimizeOnTray;
             }catch(Exception error){MessageBox.Show(T(error.Message),T("Ajustes"));}
         };
-        Bind(startup,"Iniciar con Windows");Bind(automatic,"Actualización automática");
+        Bind(startup,"Iniciar con Windows");Bind(automatic,"Actualizaciones automáticas");
         startup.Checked=StartupEnabled();
         automatic.Checked=AutoUpdateEnabled();
         startup.Click+=(s,e)=>{
