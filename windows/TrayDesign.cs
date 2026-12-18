@@ -159,9 +159,13 @@ partial class Tray {
             }else if(symbol=="copy"){
                 g.DrawRectangle(p,7,7,13,15);g.DrawLines(p,new[]{new Point(15,3),new Point(3,3),new Point(3,17)});
             }else if(symbol=="refresh"){
-                g.DrawArc(p,3,3,18,18,30,145);g.DrawArc(p,3,3,18,18,210,145);
-                g.DrawLines(p,new[]{new Point(2,8),new Point(3,13),new Point(8,12)});
-                g.DrawLines(p,new[]{new Point(22,16),new Point(21,11),new Point(16,12)});
+                g.DrawArc(p,3,3,18,18,195,145);g.DrawArc(p,3,3,18,18,15,145);
+                g.DrawLines(p,new[]{new Point(16,8),new Point(21,9),new Point(21,4)});
+                g.DrawLines(p,new[]{new Point(8,16),new Point(3,15),new Point(3,20)});
+            }else if(symbol=="disconnect"){
+                g.DrawLine(p,8,7,5,10);g.DrawLine(p,5,10,5,15);g.DrawLine(p,5,15,9,19);
+                g.DrawLine(p,16,5,20,9);g.DrawLine(p,20,9,20,14);g.DrawLine(p,20,14,17,17);
+                g.DrawLine(p,3,3,21,21);
             }else if(symbol=="lock"){
                 g.DrawRectangle(p,5,10,14,12);g.DrawArc(p,8,2,8,15,180,180);
             }else if(symbol=="phone"){
@@ -276,6 +280,9 @@ partial class Tray {
                 "RemoteQueue",MessageBoxButtons.OKCancel,MessageBoxIcon.Question)!=DialogResult.OK)return;
             OpenPanel(true);
         };
+        var disconnect=MakeButton(connectionPage,"Desconectar","disconnect",312,354,330,44,false);
+        disconnect.Name="disconnectBridge";
+        disconnect.Click+=(s,e)=>DisconnectBridge();
         caption.SetBounds(28,405,621,70);caption.ForeColor=Muted;caption.BackColor=Shell;
         caption.Anchor=AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
         caption.TextAlign=ContentAlignment.MiddleLeft;connectionPage.Controls.Add(caption);
@@ -290,7 +297,7 @@ partial class Tray {
         MakeLabel(settingsPage,"Ajustes",28,23,600,45,21,Color.White,true,true);
         Rule(settingsPage,28,79,621);
         startupCheck=MakeCheck(settingsPage,"Iniciar con Windows",105);
-        minimizeCheck=MakeCheck(settingsPage,"Minimizar a la bandeja",153);
+        minimizeCheck=MakeCheck(settingsPage,"Minimizar a la bandeja al cerrar",153);
         automaticCheck=MakeCheck(settingsPage,"Actualización automática",201);
         Rule(settingsPage,28,257,621);
         updateStatus.SetBounds(28,270,610,44);updateStatus.ForeColor=Muted;updateStatus.BackColor=Shell;
@@ -302,7 +309,7 @@ partial class Tray {
         MakeLabel(developerPage,"Desarrollador",28,23,600,45,21,Color.White,true,true);
         Rule(developerPage,28,79,621);
         MakeLabel(developerPage,"Desarrollado por",28,105,600,35,12,Muted,false,true);
-        MakeLabel(developerPage,"turidev7",28,143,600,48,20,Gold,true,false);
+        MakeLabel(developerPage,"turigar",28,143,600,48,20,Gold,true,false);
         var profile=MakeButton(developerPage,"Abrir perfil de GitHub","globe",28,210,270,44,true);
         profile.Click+=(s,e)=>OpenDeveloperProfile();
         SelectPage(0);RefreshConnectorView();
@@ -350,6 +357,8 @@ partial class Tray {
         if(badge==null || copyPin==null || qrPlaceholder==null)return;
         bool hasCode=image.Image!=null;
         bool running=child!=null;
+        var disconnect=connectionPage.Controls["disconnectBridge"];
+        if(disconnect!=null)disconnect.Enabled=running;
         badge.Text=T(paired?"Móvil conectado":running?"Puente activo":"Puente detenido");
         badge.ForeColor=running?Accent:Muted;badge.Invalidate();
         qrPlaceholder.Visible=!hasCode;image.Visible=hasCode;

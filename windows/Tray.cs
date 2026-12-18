@@ -23,6 +23,8 @@ Abrir RemoteQueue|Open RemoteQueue
 Iniciar con Windows|Start with Windows
 Actualización automática|Automatic updates
 Minimizar a la bandeja|Minimize to tray
+Minimizar a la bandeja al cerrar|Minimize to tray on close
+Puente desconectado.|Bridge disconnected.
 Desarrollador|Developer
 Desarrollado por|Developed by
 Abrir perfil de GitHub|Open GitHub profile
@@ -218,8 +220,8 @@ Esperando código QR…|Waiting for QR code…".Split(new[]{'\n'},StringSplitOpt
         Bind(menu.Items.Add("Abrir RemoteQueue",null,(s,e)=>OpenPanel(false)),"Abrir RemoteQueue");
         var startup=new ToolStripMenuItem("Iniciar con Windows");
         var automatic=new ToolStripMenuItem("Actualización automática");
-        var minimize=new ToolStripMenuItem("Minimizar a la bandeja");
-        Bind(minimize,"Minimizar a la bandeja");
+        var minimize=new ToolStripMenuItem("Minimizar a la bandeja al cerrar");
+        Bind(minimize,"Minimizar a la bandeja al cerrar");
         minimize.Checked=minimizeOnTray;
         minimize.Click+=(s,e)=>{
             try{
@@ -231,7 +233,7 @@ Esperando código QR…|Waiting for QR code…".Split(new[]{'\n'},StringSplitOpt
         };
         Bind(startup,"Iniciar con Windows");Bind(automatic,"Actualización automática");
         startup.Checked=StartupEnabled();
-        automatic.Checked=!devMode && AutoUpdateEnabled();
+        automatic.Checked=AutoUpdateEnabled();
         startup.Click+=(s,e)=>{
             try{
                 using(var key=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")){
@@ -243,21 +245,21 @@ Esperando código QR…|Waiting for QR code…".Split(new[]{'\n'},StringSplitOpt
         };
         automatic.Click+=(s,e)=>{
             try{
-                using(var key=Registry.CurrentUser.CreateSubKey(@"Software\DraftLink"))
+                using(var key=Registry.CurrentUser.CreateSubKey(SettingsKey))
                     key.SetValue("AutoUpdate",automatic.Checked?0:1,RegistryValueKind.DWord);
                 automatic.Checked=!automatic.Checked;
                 if(automatic.Checked)CheckUpdates(false,true);
             }catch(Exception error){MessageBox.Show(T(error.Message),T("Actualizaciones"));}
         };
         menu.Items.Add(startup);
-        if(!devMode)menu.Items.Add(automatic);
+        menu.Items.Add(automatic);
         menu.Items.Add(minimize);
-        ConnectSettings(startup,automatic,minimize,!devMode);
+        ConnectSettings(startup,automatic,minimize,true);
         Bind(menu.Items.Add("Buscar actualizaciones",null,(s,e)=>{
             Show();Activate();CheckUpdates(true);
         }),"Buscar actualizaciones");
         menu.Items.Add(new ToolStripSeparator());
-        Bind(menu.Items.Add("Desconectar",null,(s,e)=>{Stop();Hide();}),"Desconectar");
+        Bind(menu.Items.Add("Desconectar",null,(s,e)=>DisconnectBridge()),"Desconectar");
         Bind(menu.Items.Add("Salir",null,(s,e)=>{exiting=true;Stop();icon.Dispose();Application.Exit();}),"Salir");
         icon.ContextMenuStrip=menu;
         icon.Visible=true;
@@ -270,7 +272,11 @@ Esperando código QR…|Waiting for QR code…".Split(new[]{'\n'},StringSplitOpt
         startupRetry.Interval=15000;
         startupRetry.Tick+=(s,e)=>{if(child==null)OpenBridgeInBackground();else startupRetry.Stop();};
         startupRetry.Start();
-        FormClosing+=(s,e)=>{if(!exiting && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}};
+        FormClosing+=(s,e)=>{
+            if(exiting || e.CloseReason!=CloseReason.UserClosing)return;
+            if(minimizeOnTray){e.Cancel=true;Hide();return;}
+            exiting=true;Stop();icon.Dispose();Application.ExitThread();
+        };
         icon.ShowBalloonTip(3500,"RemoteQueue",T("Haz doble clic en el icono para mostrar el QR y el PIN."),ToolTipIcon.Info);
     }
 
@@ -283,7 +289,7 @@ Esperando código QR…|Waiting for QR code…".Split(new[]{'\n'},StringSplitOpt
     static string SettingsKey {get{return devMode?@"Software\DraftLink-Dev":@"Software\DraftLink";}}
     static bool ReadMinimizeOnTray(){
         using(var key=Registry.CurrentUser.OpenSubKey(SettingsKey))
-            return key!=null && Convert.ToInt32(key.GetValue("MinimizeToTray",0))==1;
+            return key==null || Convert.ToInt32(key.GetValue("MinimizeToTray",1))==1;
     }
     protected override void OnResize(EventArgs e){
         base.OnResize(e);
@@ -295,7 +301,7 @@ Esperando código QR…|Waiting for QR code…".Split(new[]{'\n'},StringSplitOpt
             return key!=null && key.GetValue(StartupName)!=null;
     }
     static bool AutoUpdateEnabled(){
-        using(var key=Registry.CurrentUser.OpenSubKey(@"Software\DraftLink"))
+        using(var key=Registry.CurrentUser.OpenSubKey(SettingsKey))
             return key==null || Convert.ToInt32(key.GetValue("AutoUpdate",1))==1;
     }
     void CheckUpdates(bool manual,bool automatic=false){
@@ -422,6 +428,12 @@ Esperando código QR…|Waiting for QR code…".Split(new[]{'\n'},StringSplitOpt
             try {p.StandardInput.Close();if(!p.WaitForExit(600)) p.Kill();} catch {}
             p.Dispose();
         }
+    }
+
+    void DisconnectBridge(){
+        startupRetry.Stop();
+        Stop();
+        Caption("Puente desconectado.");
     }
 
     void StartBridge(bool renew){

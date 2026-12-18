@@ -20,6 +20,13 @@ $windows = Join-Path $dev 'Windows'
 $stage = Join-Path $dev 'stage'
 New-Item -ItemType Directory -Force $dev,$stage | Out-Null
 
+function Test-DevAutomaticUpdates {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\DraftLink-Dev')
+    if (!$key) { return $true }
+    try { return [int]$key.GetValue('AutoUpdate', 1) -eq 1 }
+    finally { $key.Dispose() }
+}
+
 function Get-SourceStamp([string[]]$Paths) {
     $files = foreach ($path in $Paths) {
         $full = Join-Path $root $path
@@ -201,6 +208,10 @@ Push-Location $root
 try {
     Write-Host 'RemoteQueue Dev activo. Ctrl+C detiene la vigilancia.'
     do {
+        if (!$Once -and !$BuildOnly -and !(Test-DevAutomaticUpdates)) {
+            Start-Sleep -Seconds 5
+            continue
+        }
         if (!$SkipWindows) {
             $stamp = Get-SourceStamp $windowsPaths
             if ($stamp -ne $windowsStamp) {
