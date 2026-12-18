@@ -694,6 +694,7 @@ public class MainActivity extends Activity {
                     }
                 } else if(action.equals("accept")||action.equals("decline")){
                     if(action.equals("accept"))QueueAlerts.notifyAccepted(this);
+                    dismissReady();
                     readyWaiting=true;previous="";if(latest!=null)render(latest);
                     info.setText(Language.t(action.equals("accept")?"Esperando al resto de jugadores…":"Partida rechazada"));
                 } else if(action.equals("chatSend")){
@@ -733,12 +734,25 @@ public class MainActivity extends Activity {
 
     private void dismissReady(){
         readyWaiting=false;
+        if(readyDialog!=null){readyDialog.dismiss();readyDialog=null;readyRing=null;}
     }
+    private Dialog readyDialog;
+    private ReadyRing readyRing;
     private void showReady(){
         if(readyWaiting){status.setText(Language.t("Esperando al resto de jugadores…"));return;}
         status.setText(Language.t("Partida encontrada"));
+        if(readyDialog!=null){
+            if(readyRing!=null && latest!=null && latest.has("readyRemainingMs"))readyRing.update(latest.optLong("readyRemainingMs"));
+            return;
+        }
+        readyDialog=new Dialog(this);
         LinearLayout box=new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundColor(Rift.INK);
         box.setPadding(dp(16),dp(4),dp(16),dp(8));
+        readyRing=new ReadyRing(this);
+        if(latest!=null && latest.has("readyRemainingMs"))readyRing.update(latest.optLong("readyRemainingMs"));
+        box.addView(readyRing,-1,dp(280));
         for(String action:new String[]{"accept","decline"}){
             boolean yes=action.equals("accept");
             Button b=new Button(this);
@@ -746,7 +760,7 @@ public class MainActivity extends Activity {
             b.setTextColor(yes?Rift.BLUE:Rift.GOLD);
             b.setTypeface(android.graphics.Typeface.SERIF,1);
             Rift.buttonStyle(b,yes);
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(52),1);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(48));
             lp.leftMargin=dp(4);lp.rightMargin=dp(4);
             box.addView(b,lp);
             b.setOnClickListener(v->{
@@ -755,7 +769,10 @@ public class MainActivity extends Activity {
                 request(action,null,null);
             });
         }
-        dock.addView(box,-1,-2);
+        readyDialog.setContentView(box);
+        readyDialog.setCancelable(false);
+        readyDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        readyDialog.show();
     }
     private void spacer(){
         panel.addView(new View(this),new LinearLayout.LayoutParams(-1,dp(12),1));

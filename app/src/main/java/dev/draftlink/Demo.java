@@ -146,7 +146,7 @@ final class Demo {
                         swap(false,i);orderSwaps[i]="AVAILABLE";
                     }
                 }
-                if(phase.equals("Matchmaking") && System.nanoTime()/1000000L-started>3500)phase="ReadyCheck";
+                if(phase.equals("Matchmaking") && System.nanoTime()/1000000L-started>3500){phase="ReadyCheck";started=System.nanoTime()/1000000L;}
                 if(phase.equals("ReadyCheck") && autoAccept){phase="ChampSelect";started=System.nanoTime()/1000000L;}
                 if(phase.equals("ChampSelect") && turn.equals("intent") && System.nanoTime()/1000000L-started>15000){
                     turn="pick";started=System.nanoTime()/1000000L;
@@ -155,6 +155,7 @@ final class Demo {
                     enemyTurn=(enemyTurn+1)%3;started=System.nanoTime()/1000000L;
                 }
                 JSONObject state=new JSONObject().put("phase",phase).put("turn",turn).put("actionId",turn.equals("ban")?1:2);
+                if(phase.equals("ReadyCheck"))state.put("readyRemainingMs",Math.max(0,10000-(System.nanoTime()/1000000L-started)));
                 int penalty=(int)Math.max(0,(penaltyUntil-System.nanoTime()/1000000L+999)/1000);
                 state.put("penaltySeconds",penalty).put("dodgePenaltySeconds",penalty);
                 JSONArray members=new JSONArray().put(new JSONObject().put("name",Language.t("Tú"))

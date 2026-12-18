@@ -254,6 +254,10 @@ export async function execute(api,{action,a,b}) {
     !session.actions.flat().some(x=>x.type==='pick' && x.actorCellId===local.cellId))
   if(action==='state') {
     const state={phase,turn:intent?'intent':current?.type || '',actionId:intent?-1:current?.id ?? -1}
+    if(phase==='ReadyCheck'){
+      const ready=await get('/lol-matchmaking/v1/ready-check').catch(()=>null)
+      if(typeof ready?.timer==='number' && ready.timer>=0 && ready.timer<=60)state.readyRemainingMs=ready.timer*1000
+    }
     if(['None','Lobby'].includes(phase))state.invites=await pending(get).catch(()=>[])
     if(['None','Lobby','Matchmaking','ChampSelect'].includes(phase)){
       const search=await get('/lol-matchmaking/v1/search').catch(()=>null)
