@@ -23,6 +23,10 @@ Abrir RemoteQueue|Open RemoteQueue
 Iniciar con Windows|Start with Windows
 Actualización automática|Automatic updates
 Minimizar a la bandeja|Minimize to tray
+Desarrollador|Developer
+Desarrollado por|Developed by
+Abrir perfil de GitHub|Open GitHub profile
+No se pudo abrir el perfil de GitHub.|Could not open the GitHub profile.
 Las actualizaciones Dev se gestionan con el script local.|Dev updates are managed by the local script.
 Inicio de Windows|Windows startup
 Actualizaciones|Updates

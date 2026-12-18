@@ -94,8 +94,8 @@ partial class Tray {
     static readonly Color Shell=SettingsShell;
     static readonly Color Sidebar=Color.FromArgb(15,28,37);
     static readonly Color Muted=Color.FromArgb(163,181,195);
-    Panel content,connectionPage,settingsPage;
-    DesignButton connectionNav,settingsNav,copyPin;
+    Panel content,connectionPage,settingsPage,developerPage;
+    DesignButton connectionNav,settingsNav,developerNav,copyPin;
     DesignButton languageButton;
     ContextMenuStrip languageMenu;
     Label badge,qrPlaceholder;
@@ -169,6 +169,10 @@ partial class Tray {
             }else if(symbol=="globe"){
                 g.DrawEllipse(p,2,2,20,20);g.DrawEllipse(p,8,2,8,20);
                 g.DrawLine(p,3,9,21,9);g.DrawLine(p,3,15,21,15);
+            }else if(symbol=="code"){
+                g.DrawLines(p,new[]{new Point(8,6),new Point(2,12),new Point(8,18)});
+                g.DrawLines(p,new[]{new Point(16,6),new Point(22,12),new Point(16,18)});
+                g.DrawLine(p,14,4,10,20);
             }
         }
         g.Restore(state);
@@ -222,8 +226,10 @@ partial class Tray {
         Rule(side,16,145,188);
         connectionNav=MakeButton(side,"Conexión","link",12,160,196,44,true);
         settingsNav=MakeButton(side,"Ajustes","settings",12,211,196,44,false);
+        developerNav=MakeButton(side,"Desarrollador","code",12,262,196,44,false);
         connectionNav.Click+=(s,e)=>SelectPage(0);
         settingsNav.Click+=(s,e)=>SelectPage(1);
+        developerNav.Click+=(s,e)=>SelectPage(2);
         Rule(side,16,487,188);
         languageButton=new DesignButton {Symbol="globe",BackColor=Sidebar,ForeColor=Color.White};
         languageButton.Anchor=AnchorStyles.Bottom|AnchorStyles.Left;
@@ -241,7 +247,7 @@ partial class Tray {
         content=new Panel {BackColor=Shell};
         content.Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
         content.SetBounds(220,0,680,565);Controls.Add(content);
-        connectionPage=MakePage();settingsPage=MakePage();
+        connectionPage=MakePage();settingsPage=MakePage();developerPage=MakePage();
         MakeLabel(connectionPage,"Conectar un dispositivo",28,23,430,45,21,Color.White,true,true);
         badge=MakeLabel(connectionPage,"",485,28,164,34,10,Accent,true,false);
         badge.Anchor=AnchorStyles.Top|AnchorStyles.Right;
@@ -293,7 +299,22 @@ partial class Tray {
         search.Font=new Font("Segoe UI",10,FontStyle.Bold);search.SetBounds(28,326,260,44);
         Bind(search,"Buscar actualizaciones");settingsPage.Controls.Add(search);
         search.Click+=(s,e)=>CheckUpdates(true);
+        MakeLabel(developerPage,"Desarrollador",28,23,600,45,21,Color.White,true,true);
+        Rule(developerPage,28,79,621);
+        MakeLabel(developerPage,"Desarrollado por",28,105,600,35,12,Muted,false,true);
+        MakeLabel(developerPage,"turidev7",28,143,600,48,20,Gold,true,false);
+        var profile=MakeButton(developerPage,"Abrir perfil de GitHub","globe",28,210,270,44,true);
+        profile.Click+=(s,e)=>OpenDeveloperProfile();
         SelectPage(0);RefreshConnectorView();
+    }
+    void OpenDeveloperProfile(){
+        try{
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                "https://github.com/turidev7"){UseShellExecute=true});
+        }catch(Exception){
+            MessageBox.Show(this,T("No se pudo abrir el perfil de GitHub."),"RemoteQueue",
+                MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        }
     }
     void RefreshLanguageButton(){
         languageButton.Text=(english?"English":"Español")+"   ▾";
@@ -316,10 +337,10 @@ partial class Tray {
         minimizeCheck.Click+=(s,e)=>{minimize.PerformClick();minimizeCheck.Checked=minimize.Checked;};
     }
     void SelectPage(int page){
-        connectionPage.Visible=page==0;settingsPage.Visible=page==1;
-        connectionNav.Selected=page==0;settingsNav.Selected=page==1;
-        connectionNav.Primary=page==0;settingsNav.Primary=page==1;
-        connectionNav.Invalidate();settingsNav.Invalidate();
+        connectionPage.Visible=page==0;settingsPage.Visible=page==1;developerPage.Visible=page==2;
+        connectionNav.Selected=page==0;settingsNav.Selected=page==1;developerNav.Selected=page==2;
+        connectionNav.Primary=page==0;settingsNav.Primary=page==1;developerNav.Primary=page==2;
+        connectionNav.Invalidate();settingsNav.Invalidate();developerNav.Invalidate();
         if(startupSetting!=null){
             startupCheck.Checked=startupSetting.Checked;automaticCheck.Checked=automaticSetting.Checked;
             minimizeCheck.Checked=minimizeSetting.Checked;
