@@ -7,9 +7,11 @@ export async function renderMotion({ sharp, run, work, shots, out, score }) {
     { d: 2.5, kind:'hero', title:['Your lobby.','In your pocket.'], label:'REMOTEQUEUE', sub:'Android × Windows', shot:'league-lobby', alt:'valorant-lobby', c:'#56e5dc' },
     { d: 2, kind:'pair', title:['Pair in seconds.'], label:'01 / CONNECTION', sub:'Local network · QR or PIN', shot:'start', c:'#56e5dc' },
     { d: 2.5, kind:'league', title:['League of Legends'], label:'02 / LEAGUE', sub:'Lobby to Champ Select', shot:'league-draft-sequential', alt:'league-lobby', c:'#e9bf70' },
+    { d: 3.5, kind:'modes', title:['League game modes'], label:'LEAGUE OF LEGENDS', sub:'Swiftplay · Draft Pick · Ranked', shot:'league-modes', c:'#e9bf70' },
     { d: 2, kind:'macro', title:['Champ Select'], label:'PICKS / BANS / TEAM', sub:'', shot:'league-draft-sequential', c:'#e9bf70' },
     { d: 2, kind:'reverse', title:['Your rune page.'], label:'LEAGUE OF LEGENDS', sub:'Configure on Android', shot:'league-rune-editor', c:'#e9bf70' },
     { d: 2.5, kind:'league', title:['VALORANT'], label:'03 / VALORANT', sub:'Enter Agent Select', shot:'valorant-select', alt:'valorant-lobby', c:'#ff657b' },
+    { d: 3.5, kind:'modes', title:['VALORANT modes'], label:'VALORANT', sub:'Core · Warm Up · Arcade · Custom', shot:'valorant-modes', c:'#ff657b' },
     { d: 2, kind:'macro', title:['Agent Select'], label:'YOUR TEAM / YOUR AGENT', sub:'', shot:'valorant-select', c:'#ff657b' },
     { d: 2, kind:'reverse', title:['Your collection.'], label:'VALORANT', sub:'Explore available cosmetics', shot:'valorant-collection', c:'#ff657b' },
     { d: 3, kind:'end', title:['RemoteQueue'], label:'ANDROID × WINDOWS', sub:'App made by turigar', c:'#56e5dc' }
@@ -40,7 +42,7 @@ export async function renderMotion({ sharp, run, work, shots, out, score }) {
       .composite([{input:dark,left:margin,top:margin+14},{input:rotated,left:margin,top:margin}]).png().toBuffer();
   }
   for (let i=0;i<cuts.length;i++) {
-    const s=cuts[i], end=s.kind==='end', reverse=s.kind==='reverse', macro=s.kind==='macro';
+    const s=cuts[i], end=s.kind==='end', reverse=s.kind==='reverse', macro=s.kind==='macro', modes=s.kind==='modes';
     const warm=s.c==='#e9bf70', red=s.c==='#ff657b';
     const dark=red?'#180f1c':warm?'#151420':'#08131e';
     const bg=svg(`<defs>
@@ -78,7 +80,18 @@ export async function renderMotion({ sharp, run, work, shots, out, score }) {
     } else await sharp(bg).resize(1920,1080).png().toFile(file('bg',i));
     await sharp(text).resize(1920,1080).png().toFile(file('text',i));
     const assets=[];
-    if (!end && !macro) {
+    if (modes) {
+      const meta=await sharp(shotPath(s.shot)).metadata();
+      const league=s.shot==='league-modes';
+      const crop=await sharp(shotPath(s.shot)).extract({
+        left:42, top:league?270:180, width:meta.width-84, height:league?1180:2040
+      }).resize({height:880}).png().toBuffer();
+      const m=await sharp(crop).metadata(), pad=6;
+      const rim=svg(`<rect width="${m.width+pad*2}" height="${m.height+pad*2}" rx="15" fill="${s.c}"/>`,m.width+pad*2,m.height+pad*2);
+      const panel=await sharp(rim).composite([{input:crop,left:pad,top:pad}]).png().toBuffer();
+      await sharp(panel).png().toFile(file('modes',i));
+      assets.push({path:file('modes',i),x:league?1110:1180,y:95});
+    } else if (!end && !macro) {
       const primary=await phone(s.shot,900,reverse?4:-4,s.c);
       await sharp(primary).png().toFile(file('phone',i));
       assets.push({path:file('phone',i),x:reverse?70:1070,y:52});
@@ -111,6 +124,8 @@ export async function renderMotion({ sharp, run, work, shots, out, score }) {
   }
   await writeFile(join(work,'pro-list.txt'),cuts.map((_,i)=>`file 'pro-${i}.mp4'`).join('\n'));
   const duration=cuts.reduce((n,s)=>n+s.d,0);
-  await score(duration,[0,2.5,4.5,7,9,11,13.5,15.5,17.5]);
+  let time=0;
+  const cutTimes=cuts.map(s=>{ const start=time; time+=s.d; return start; });
+  await score(duration,cutTimes);
   run(['-f','concat','-safe','0','-i','pro-list.txt','-i','score.wav','-c:v','copy','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',out]);
 }
