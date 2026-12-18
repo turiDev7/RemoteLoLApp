@@ -1,12 +1,12 @@
 const games = {
   league: {
     title: "League of Legends",
-    desc: "Prepara la partida y sigue cada fase de la selección.",
+    desc: "Prepara la partida y sigue cada fase de la Selección de campeón.",
     image: "v084-es-league-draft-sequential.png",
     list: [
       "Modos, posiciones, invitaciones y confirmación de partida.",
       "Preselección, vetos, elección y confirmación de campeones con turnos y favoritos.",
-      "Chat de selección e intercambios de posición, orden o campeón cuando estén disponibles.",
+      "Chat durante la Selección de campeón e intercambios de posición, orden o campeón cuando estén disponibles.",
       "Runas, páginas editables, hechizos, aspectos y chromas disponibles.",
       "Swiftplay y Classic con sus opciones de sala. ARAM y ARAM Mayhem con reserva e intercambios.",
       "Avisos por fase, autoaceptación opcional y Dodge con confirmación. La demo permite saltar su penalización simulada."
@@ -41,7 +41,7 @@ const shots = {
     ["v084-es-valorant-lobby.png","Sala de VALORANT"],
     ["v084-es-valorant-modes.png","Modos de juego"],
     ["v084-es-valorant-queue.png","Búsqueda"],
-    ["v084-es-valorant-select.png","Selección de agentes"],
+    ["v084-es-valorant-select.png","Elección de agente"],
     ["v084-es-valorant-collection.png","Colección"],
     ["v084-es-valorant-skins.png","Aspectos de armas"]
   ],
@@ -82,7 +82,7 @@ function showGame(key) {
   }));
   const img = document.querySelector("#game-image");
   img.src = asset(game.image);
-  img.alt = "Selección de " + game.title;
+  img.alt = key === "league" ? "Selección de campeón" : "Elección de agente";
   document.querySelector(".text-link").onclick = () => showGallery(key);
 }
 function showGallery(key) {
