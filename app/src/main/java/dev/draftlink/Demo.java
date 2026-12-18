@@ -18,6 +18,8 @@ final class Demo {
     private int pickOrder=1;
     private int enemyTurn;
     private boolean autoAccept;
+    private final java.util.List<Integer> lobbyGuests=new java.util.ArrayList<>(java.util.Arrays.asList(0,1,2,3));
+    private int guestLeader=-1;
     private final JSONArray chat=new JSONArray();
     private final JSONObject catalog,skins;
     private final JSONArray pages=new JSONArray(),invites=new JSONArray();
@@ -29,6 +31,9 @@ final class Demo {
             .put("selectedPerkIds",new JSONArray(i==1?"[8437,8446,8429,8451,8009,9104,5008,5010,5001]":"[8005,8009,9104,8014,8446,8429,5005,5008,5011]")));
         chat.put(new JSONObject().put("name","Luna#EUW").put("body","¡Hola!"));
     }
+    private void resetLobbyMembers(){
+        lobbyGuests.clear();lobbyGuests.addAll(java.util.Arrays.asList(0,1,2,3));guestLeader=-1;
+    }
     synchronized void setAutoAccept(boolean enabled){autoAccept=enabled;}
     private void swap(boolean role,int target){
         if(role){String old=positions[0];positions[0]=positions[target];positions[target]=old;}
@@ -39,10 +44,21 @@ final class Demo {
         pages.getJSONObject(1).put("name",Language.t("Precisión · ADC"));
         switch(action){
             case "roles":first=(String)a;second=(String)b;break;
-            case "lobby":queue=(Integer)a;phase="Lobby";partyType="closed";break;
-            case "leave":phase="None";partyType="closed";break;
+            case "lobby":
+                if(!phase.equals("Lobby"))resetLobbyMembers();
+                queue=(Integer)a;phase="Lobby";partyType="closed";break;
+            case "leave":phase="None";partyType="closed";resetLobbyMembers();break;
+            case "kick":case "promote":
+                if(!phase.equals("Lobby") || guestLeader!=-1 || !(a instanceof String))
+                    return new JSONObject().put("error","Acción no disponible");
+                int guest=-1;
+                for(int index:lobbyGuests)if(("demo-"+index).equals(a))guest=index;
+                if(guest<0)return new JSONObject().put("error","Acción no disponible");
+                if(action.equals("kick"))lobbyGuests.remove(Integer.valueOf(guest));
+                else guestLeader=guest;
+                break;
             case "partyType":
-                if(!phase.equals("Lobby") || !("open".equals(a)||"closed".equals(a)))
+                if(!phase.equals("Lobby") || guestLeader!=-1 || !("open".equals(a)||"closed".equals(a)))
                     return new JSONObject().put("error","Acción no disponible");
                 partyType=(String)a;break;
             case "reply":
@@ -138,14 +154,17 @@ final class Demo {
                 int penalty=(int)Math.max(0,(penaltyUntil-System.nanoTime()/1000000L+999)/1000);
                 state.put("penaltySeconds",penalty).put("dodgePenaltySeconds",penalty);
                 JSONArray members=new JSONArray().put(new JSONObject().put("name",Language.t("Tú"))
-                    .put("leader",true).put("first",first).put("second",second).put("icon",29));
+                    .put("leader",guestLeader==-1).put("first",first).put("second",second).put("icon",29));
                 String[] names={"Luna#EUW","Draco#MID","Raptor","Scuttle Crab"};
                 String[] roles={"JUNGLE","TOP","BOTTOM","UTILITY"};
-                for(int i=0;i<((queue==400 || queue==420 || queue==440)?4:1);i++)
+                for(int i:lobbyGuests){
+                    if(!(queue==400 || queue==420 || queue==440) && i>0)continue;
                     members.put(new JSONObject().put("name",names[i]).put("first",roles[i])
-                        .put("second","FILL").put("icon",new int[]{7,12,16,29}[i]));
+                        .put("second","FILL").put("icon",new int[]{7,12,16,29}[i])
+                        .put("leader",guestLeader==i).put("manage",guestLeader==-1?"demo-"+i:""));
+                }
                 state.put("invites",invites).put("queue",queue).put("first",first).put("second",second).put("members",members);
-                if(phase.equals("Lobby"))state.put("partyType",partyType).put("canChangePrivacy",true);
+                if(phase.equals("Lobby"))state.put("partyType",partyType).put("canChangePrivacy",guestLeader==-1);
                 if(queue==400 || queue==420 || queue==440){
                     state.put("priorityRoles",new JSONArray().put("JUNGLE").put("UTILITY"));
                     state.put("autofill","possible");

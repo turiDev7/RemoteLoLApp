@@ -328,10 +328,22 @@ test('resolve lobby names and restrict management to the local leader',async()=>
   }
   const {members}=await execute(api,{action:'state'})
   assert.equal(members[1].name,'Luna')
+  assert.equal(await execute(api,{action:'kick',a:members[1].manage}),'/lol-lobby/v3/lobby/members/guest/kick')
   assert.equal(await execute(api,{action:'promote',a:members[1].manage}),'/lol-lobby/v3/lobby/members/guest/promote')
   await assert.rejects(execute(api,{action:'kick',a:'local'}))
   localMember.isLeader=false
   await assert.rejects(execute(api,{action:'kick',a:'guest'}))
+})
+
+test('use the legacy summoner endpoint for lobby members without a puuid',async()=>{
+  const localMember={summonerId:1,isLeader:true}
+  const api=async(method,path)=>{
+    if(method==='POST')return path
+    if(path.endsWith('phase'))return 'Lobby'
+    return {localMember,members:[localMember,{summonerId:2}]}
+  }
+  assert.equal(await execute(api,{action:'kick',a:'2'}),'/lol-lobby/v2/lobby/members/2/kick')
+  assert.equal(await execute(api,{action:'promote',a:'2'}),'/lol-lobby/v2/lobby/members/2/promote')
 })
 test('send chat only to the active champion select conversation',async()=>{
   const api=async(method,path,body)=>{

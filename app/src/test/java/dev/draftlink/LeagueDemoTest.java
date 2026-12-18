@@ -6,6 +6,25 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LeagueDemoTest {
+    @Test public void lobbyManagementRemovesGuestsAndTransfersLeadership() throws Exception {
+        Demo demo=new Demo("{}","{}");
+        JSONObject state=demo.send("state",null,null);
+        String first=state.getJSONArray("members").getJSONObject(1).getString("manage");
+        String second=state.getJSONArray("members").getJSONObject(2).getString("manage");
+        demo.send("kick",first,null);
+        assertEquals(4,demo.send("state",null,null).getJSONArray("members").length());
+        assertTrue(demo.send("kick",first,null).has("error"));
+        demo.send("promote",second,null);
+        state=demo.send("state",null,null);
+        assertFalse(state.getBoolean("canChangePrivacy"));
+        assertTrue(state.getJSONArray("members").getJSONObject(1).getBoolean("leader"));
+        assertFalse(state.getJSONArray("members").getJSONObject(1).has("manage") &&
+            !state.getJSONArray("members").getJSONObject(1).optString("manage").isEmpty());
+        assertTrue(demo.send("kick",second,null).has("error"));
+        demo.send("leave",null,null);
+        demo.send("lobby",420,null);
+        assertEquals(5,demo.send("state",null,null).getJSONArray("members").length());
+    }
     @Test public void dodgeSimulatesQueueWait() throws Exception {
         Demo demo=new Demo("{}","{}");
         demo.send("practice",null,null);
