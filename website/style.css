@@ -74,10 +74,10 @@ h3{font-size:22px;letter-spacing:-.025em;line-height:1.3}
 .playback svg{width:17px;height:17px;fill:currentColor}
 .playback .play-icon,.playback[data-state="paused"] .pause-icon{display:none}
 .playback[data-state="paused"] .play-icon{display:block}
-.gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
 .gallery button{padding:0;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);text-align:left}
 .gallery button:hover{border-color:var(--cyan)}
-.gallery img{width:100%;height:265px;object-fit:contain;display:block;background:#0a1422}
+.gallery img{width:100%;height:clamp(360px,38vw,480px);object-fit:contain;display:block;background:radial-gradient(ellipse at center,#1a3043,#0a1422 75%)}
 .gallery span{display:block;padding:12px 14px;font-weight:600}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:26px 0}
 .steps b{display:block;color:var(--gold);font-size:28px;margin-bottom:12px}
@@ -114,4 +114,12 @@ dialog p{margin-top:10px}
 @media(min-width:651px) and (max-width:850px){
   .game-panel{grid-template-columns: minmax(0,1fr) 340px;gap:18px}
   .slide-stage{height:440px}
+}
+@media(max-width:650px){
+  .gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .gallery img{height:clamp(250px,65vw,400px)}
+}
+@media(max-width:480px){
+  .gallery{grid-template-columns:1fr}
+  .gallery img{height:clamp(380px,115vw,480px)}
 }
