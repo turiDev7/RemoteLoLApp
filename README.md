@@ -40,7 +40,7 @@ See [Security](SECURITY.md) for pairing, update verification and antivirus guida
 
 | Selection | Champions | Rune pages |
 | --- | --- | --- |
-| <img src="docs/screenshots/v084-en-league-draft.png" width="230" alt="Selection"> | <img src="docs/screenshots/v084-en-league-champions.png" width="230" alt="Champions"> | <img src="docs/screenshots/v084-en-league-runes.png" width="230" alt="Rune pages"> |
+| <img src="docs/screenshots/v084-en-league-draft-sequential.png" width="230" alt="Selection"> | <img src="docs/screenshots/v084-en-league-champions.png" width="230" alt="Champions"> | <img src="docs/screenshots/v084-en-league-runes.png" width="230" alt="Rune pages"> |
 
 | Create page | Rune editor |
 | --- | --- |

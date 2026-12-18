@@ -6,6 +6,61 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LeagueDemoTest {
+    @Test public void demoPicksOnePlayerAtATimeWithLocalPlayerLast() throws Exception {
+        long[] time={1000};
+        Demo demo=new Demo("{}","{}","{}",()->time[0]);
+        demo.send("practice",null,null);
+        demo.send("ban",30,null);
+        assertEquals("planning",demo.send("state",null,null).getString("draftStage"));
+        time[0]+=6000;
+        int[] expectedCells={1,5,6,2,3,7,8,4,9};
+        int[] previous=new int[10];
+        for(int cell:expectedCells){
+            JSONObject state=demo.send("state",null,null);
+            assertEquals("waiting",state.getString("turn"));
+            JSONArray active=state.getJSONArray("activeActions");
+            assertEquals(1,active.length());
+            assertEquals(cell,active.getJSONObject(0).getInt("cellId"));
+            for(String side:new String[]{"team","enemy"}){
+                JSONArray players=state.getJSONArray(side);
+                for(int i=0;i<players.length();i++){
+                    JSONObject player=players.getJSONObject(i);
+                    assertEquals(previous[player.getInt("cellId")],player.getInt("championId"));
+                }
+            }
+            time[0]+=2500;
+            JSONObject next=demo.send("state",null,null);
+            for(String side:new String[]{"team","enemy"}){
+                JSONArray players=next.getJSONArray(side);
+                for(int i=0;i<players.length();i++){
+                    JSONObject player=players.getJSONObject(i);
+                    previous[player.getInt("cellId")]=player.getInt("championId");
+                }
+            }
+            assertTrue(previous[cell]>0);
+        }
+        JSONObject last=demo.send("state",null,null);
+        assertEquals("pick",last.getString("turn"));
+        assertEquals(0,last.getJSONArray("activeActions").getJSONObject(0).getInt("cellId"));
+        demo.send("pick",30,null);
+        assertEquals(30,demo.send("state",null,null).getInt("locked"));
+        assertEquals("finalization",demo.send("state",null,null).getString("draftStage"));
+    }
+    @Test public void aramKeepsInitialChoicesInsteadOfSequentialDraft() throws Exception {
+        for(int queue:new int[]{450,2400}){
+            long[] time={1000};
+            Demo demo=new Demo("{}","{}","{}",()->time[0]);
+            demo.send("lobby",queue,null);
+            demo.send("practice",null,null);
+            time[0]+=60000;
+            JSONObject state=demo.send("state",null,null);
+            assertTrue(state.getBoolean("benchEnabled"));
+            assertEquals(3,state.getJSONArray("choices").length());
+            assertEquals(0,state.getInt("locked"));
+            demo.send("pick",30,null);
+            assertEquals(30,demo.send("state",null,null).getInt("locked"));
+        }
+    }
     @Test public void demoReportsTheEquippedRunePage() throws Exception {
         Demo demo=new Demo("{}","{}");
         demo.send("practice",null,null);
