@@ -158,6 +158,20 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The Win
 
 ### Local development updates
 
+The production connector can also deliver a newer Android APK over the paired, certificate-pinned local connection. Android verifies the APK hash, package, version and signing certificate before opening the system installer. Both devices must be on the same network with the connector open. Android requires installation permission and system confirmation.
+
+To prepare a portable Windows build that also serves Android updates, sign the APK with the installed app's key and pass it to the build script.
+
+```powershell
+./windows/build.ps1 -AndroidApk <signed-apk-path>
+```
+
+For local Windows update testing, add `-StageLocalUpdate`. This stages the ZIP in `%LOCALAPPDATA%\DraftLink\updates\incoming` for the installed connector to check automatically. Increase the version first. The updater verifies the ZIP hash and executable version. GitHub updates require a published stable release.
+
+Android release signing can be configured through the environment variables `DRAFTLINK_KEYSTORE`, `DRAFTLINK_KEY_ALIAS`, `DRAFTLINK_STORE_PASSWORD` and `DRAFTLINK_KEY_PASSWORD`. Keep the keystore and passwords private.
+
+### Development watcher
+
 Run `./scripts/dev.ps1` from PowerShell in the repository root. It watches source changes, rebuilds and restarts Windows Dev, and installs Android Dev through ADB when an authorized USB or wireless debugging device is connected. Pair the two Dev apps once using QR or PIN.
 
 Close the production Windows app first to free the bridge ports. Android Dev uses `dev.draftlink.dev`, so it can coexist with the normal app. Windows Dev keeps separate pairing credentials. Ctrl+C stops the watcher and leaves the Windows app running.

@@ -7,9 +7,20 @@ android {
         applicationId 'dev.draftlink'
         minSdk 26
         targetSdk 36
-        versionCode 20
-        versionName '0.8.2'
+        versionCode 21
+        versionName '0.8.3'
         manifestPlaceholders = [appLabel: draftlinkDev ? 'RemoteQueue Dev' : 'RemoteQueue']
+    }
+    if (System.getenv('DRAFTLINK_KEYSTORE')) {
+        signingConfigs {
+            release {
+                storeFile file(System.getenv('DRAFTLINK_KEYSTORE'))
+                storePassword System.getenv('DRAFTLINK_STORE_PASSWORD')
+                keyAlias System.getenv('DRAFTLINK_KEY_ALIAS')
+                keyPassword System.getenv('DRAFTLINK_KEY_PASSWORD')
+            }
+        }
+        buildTypes { release { signingConfig signingConfigs.release } }
     }
     if (draftlinkDev) {
         buildTypes { debug { applicationIdSuffix '.dev' } }

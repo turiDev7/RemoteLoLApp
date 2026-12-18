@@ -158,6 +158,20 @@ El APK de depuración se guarda en `app/build/outputs/apk/debug/app-debug.apk` y
 
 ### Actualización local durante el desarrollo
 
+El conector de producción también puede entregar un APK más reciente por la conexión local vinculada y con certificado verificado. Android comprueba el hash, el paquete, la versión y la firma antes de abrir el instalador del sistema. Ambos dispositivos deben estar en la misma red y el conector debe estar abierto. Android solicita permiso y confirmación para instalar.
+
+Para preparar una versión portable de Windows que también entregue actualizaciones Android, firma el APK con la clave de la app instalada y pásalo al script.
+
+```powershell
+./windows/build.ps1 -AndroidApk <ruta-del-apk-firmado>
+```
+
+Para probar la actualización local de Windows, añade `-StageLocalUpdate`. El ZIP queda en `%LOCALAPPDATA%\DraftLink\updates\incoming` para que el conector instalado lo compruebe automáticamente. Incrementa primero la versión. El actualizador verifica el hash del ZIP y la versión del ejecutable. Las actualizaciones de GitHub requieren una release estable publicada.
+
+La firma de Android se configura mediante las variables de entorno `DRAFTLINK_KEYSTORE`, `DRAFTLINK_KEY_ALIAS`, `DRAFTLINK_STORE_PASSWORD` y `DRAFTLINK_KEY_PASSWORD`. Mantén privadas la clave y las contraseñas.
+
+### Vigilancia durante el desarrollo
+
 Desde PowerShell, en la raíz del proyecto:
 
 ```powershell

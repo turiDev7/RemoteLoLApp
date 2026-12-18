@@ -1,4 +1,4 @@
-param([string]$SigningThumbprint)
+param([string]$SigningThumbprint, [string]$AndroidApk, [switch]$StageLocalUpdate)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -22,6 +22,26 @@ Copy-Item "$build\qr\lib\net40\QRCoder.dll" $dist -Force
 foreach ($file in 'bridge.mjs','league.mjs','loadout.mjs','pairing.mjs','valorant.mjs') {
     Copy-Item (Join-Path $root $file) $dist -Force
 }
+$mobileFiles = 'DraftLink.apk','update-manifest.json'
+if ($AndroidApk) {
+    $apk = (Resolve-Path -LiteralPath $AndroidApk).Path
+    $aapt = Get-ChildItem "$env:LOCALAPPDATA\Android\Sdk\build-tools" -Filter aapt.exe -Recurse |
+        Sort-Object FullName -Descending | Select-Object -First 1
+    if (!$aapt) { throw 'No se encontró aapt.exe.' }
+    $badging = & $aapt.FullName dump badging $apk
+    if ($LASTEXITCODE -or $badging[0] -notmatch "package: name='dev.draftlink' versionCode='\d+' versionName='(\d+\.\d+\.\d+)'") {
+        throw 'El APK no corresponde a RemoteQueue.'
+    }
+    $tag = $Matches[1]
+    Copy-Item -LiteralPath $apk -Destination (Join-Path $dist 'DraftLink.apk') -Force
+    $info = @{tag=$tag;hash=(Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant();size=(Get-Item -LiteralPath $apk).Length}
+    [IO.File]::WriteAllText((Join-Path $dist 'update-manifest.json'),($info | ConvertTo-Json -Compress))
+} else {
+    foreach ($file in $mobileFiles) {
+        $path = Join-Path $dist $file
+        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path }
+    }
+}
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /codepage:65001 /optimize+ "/out:$dist\DraftLink.exe" "/r:$dist\QRCoder.dll" /r:System.Security.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "$PSScriptRoot\Tray.cs" "$PSScriptRoot\Updates.cs"
 if ($LASTEXITCODE) { throw 'Windows build failed' }
 if ($SigningThumbprint) {
@@ -35,6 +55,7 @@ $archive = Join-Path $build 'DraftLink-Windows.zip'
 $temporary = "$archive.tmp"
 $files = 'DraftLink.exe','node.exe','QRCoder.dll','bridge.mjs','league.mjs','loadout.mjs',
     'pairing.mjs','valorant.mjs','LICENSE-node.txt','LICENSE-QR.txt'
+if ($AndroidApk) { $files += $mobileFiles }
 try {
     $stream = [IO.File]::Open($temporary,[IO.FileMode]::Create)
     try {
@@ -49,4 +70,12 @@ try {
     Move-Item -LiteralPath $temporary -Destination $archive -Force
 } finally {
     if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary }
+}
+if ($StageLocalUpdate) {
+    $incoming = Join-Path $env:LOCALAPPDATA 'DraftLink\updates\incoming'
+    New-Item -ItemType Directory -Force $incoming | Out-Null
+    $version = (Get-Item (Join-Path $dist 'DraftLink.exe')).VersionInfo.FileVersion -replace '\.0$',''
+    $info = @{tag=$version;hash=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash;size=(Get-Item $archive).Length}
+    Copy-Item -LiteralPath $archive -Destination (Join-Path $incoming 'DraftLink-Windows.zip') -Force
+    [IO.File]::WriteAllText((Join-Path $incoming 'manifest.json'),($info | ConvertTo-Json -Compress))
 }

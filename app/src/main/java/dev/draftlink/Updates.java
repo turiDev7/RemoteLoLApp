@@ -25,6 +25,7 @@ final class Updates {
     static final class Release {
         String tag,url,hash;
         long size;
+        Bridge bridge;
     }
     static int compare(String a,String b){
         if(!a.matches("v?\\d+\\.\\d+(\\.\\d+)?") || !b.matches("v?\\d+\\.\\d+(\\.\\d+)?"))
@@ -86,6 +87,16 @@ final class Updates {
         }
         throw new IOException("La release no contiene DraftLink.apk");
     }
+    static Release local(Context c,Bridge bridge)throws Exception{
+        if(bridge==null)return null;
+        JSONObject data=bridge.send("updateInfo",null,null);
+        if(!data.has("tag"))return null;
+        Release r=new Release();
+        r.tag=data.getString("tag");r.hash=data.getString("hash");r.size=data.getLong("size");r.bridge=bridge;
+        if(!r.hash.matches("[a-f0-9]{64}") || r.size<=0 || r.size>150000000)
+            throw new IOException("Actualización local no válida");
+        return compare(r.tag,installed(c))>0?r:null;
+    }
     static boolean dismissed(Context c,String tag){
         return tag.equals(c.getSharedPreferences("updates",0).getString("dismissed",""));
     }
@@ -118,15 +129,22 @@ final class Updates {
     }
     static File download(Context c,Release r)throws Exception{
         File file=new File(c.getCacheDir(),"update.apk");
-        HttpURLConnection conn=connect(r.url);
         MessageDigest sha=MessageDigest.getInstance("SHA-256");long total=0;
-        try(InputStream in=conn.getInputStream();FileOutputStream out=new FileOutputStream(file)){
+        InputStream source;
+        if(r.bridge!=null)source=r.bridge.openUpdate();
+        else{
+            HttpURLConnection conn=connect(r.url);
+            source=new FilterInputStream(conn.getInputStream()){
+                @Override public void close()throws IOException{try{super.close();}finally{conn.disconnect();}}
+            };
+        }
+        try(InputStream in=source;FileOutputStream out=new FileOutputStream(file)){
             byte[] buf=new byte[16384];int n;
             while((n=in.read(buf))!=-1){
                 total+=n;if(total>r.size)throw new IOException("Tamaño incorrecto");
                 sha.update(buf,0,n);out.write(buf,0,n);
             }
-        }finally{conn.disconnect();}
+        }
         StringBuilder hex=new StringBuilder();for(byte b:sha.digest())hex.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
         if(total!=r.size || !hex.toString().equalsIgnoreCase(r.hash)){file.delete();throw new IOException("Verificación SHA-256 fallida");}
         PackageManager pm=c.getPackageManager();

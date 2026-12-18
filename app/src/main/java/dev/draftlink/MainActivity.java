@@ -213,6 +213,7 @@ public class MainActivity extends Activity {
             try{closing.send("disconnect",null,null);}catch(Exception ignored){}
         });
         bridge = null;
+        if(updates!=null)updates.disconnected();
         game="";
         demo=null;
         header.setText(Language.t("◆   R E M O T E Q U E U E     /     04"));
@@ -339,6 +340,7 @@ public class MainActivity extends Activity {
     private void connected(Bridge result){
                 timer.removeCallbacks(retryConnection);
                 bridge=result;
+                if(updates!=null)updates.connected(result);
                 QueueAlerts.connection=result;
                 game="";
                 chooseGame();

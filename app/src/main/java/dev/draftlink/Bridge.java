@@ -130,6 +130,23 @@ final class Bridge {
         }
     }
 
+    InputStream openUpdate() throws Exception {
+        HttpsURLConnection http=(HttpsURLConnection)new URL(endpoint,"/update.apk").openConnection(Proxy.NO_PROXY);
+        http.setSSLSocketFactory(sockets);
+        http.setHostnameVerifier((host,session)->true);
+        http.setInstanceFollowRedirects(false);
+        http.setConnectTimeout(5000);http.setReadTimeout(30000);
+        http.setRequestMethod("POST");http.setDoOutput(true);
+        http.setRequestProperty("Authorization","Bearer "+token);
+        try {
+            try(OutputStream out=http.getOutputStream()){out.write(0);}
+            if(http.getResponseCode()!=200)throw new IOException("No se pudo descargar desde el PC");
+            return new FilterInputStream(http.getInputStream()){
+                @Override public void close()throws IOException{try{super.close();}finally{http.disconnect();}}
+            };
+        }catch(Exception e){http.disconnect();throw e;}
+    }
+
     private JSONObject sendOnce(String action, Object a, Object b) throws Exception {
         HttpsURLConnection http = (HttpsURLConnection) endpoint.openConnection(Proxy.NO_PROXY);
         try {

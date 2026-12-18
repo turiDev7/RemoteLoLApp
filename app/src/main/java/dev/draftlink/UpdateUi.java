@@ -12,6 +12,7 @@ final class UpdateUi {
     private final MainActivity activity;
     private boolean resumed,checking,downloading,requested,manualCheck,settings;
     private Updates.Release pending;
+    private Bridge bridge;
     private AlertDialog dialog;
     private String noticeTitle,noticeMessage;
     private boolean devBuild(){return activity.getPackageName().endsWith(".dev");}
@@ -39,15 +40,36 @@ final class UpdateUi {
         }
         check(manual,false);
     }
+    void connected(Bridge connection){
+        if(devBuild())return;
+        bridge=connection;
+        Updates.worker.execute(()->{
+            Updates.Release release=null;
+            try{release=Updates.local(activity,connection);}catch(Exception ignored){}
+            Updates.Release result=release;
+            activity.runOnUiThread(()->{
+                if(bridge!=connection || result==null || downloading || activity.isFinishing() || activity.isDestroyed())return;
+                pending=result;
+                if(!Updates.dismissed(activity,result.tag)){Updates.notifyUpdate(activity,result);show();}
+            });
+        });
+    }
+    void disconnected(){bridge=null;if(pending!=null && pending.bridge!=null)pending=null;}
     private void check(boolean manual,boolean install){
         if(downloading)return;
         requested|=install;
         manualCheck|=manual;
         if(checking)return;
         checking=true;
+        Bridge connection=bridge;
         Updates.worker.execute(()->{
             Updates.Release release=null;String error=null;
-            try{release=Updates.latest(activity);}catch(Exception e){error=e.getMessage();}
+            try{
+                if(connection!=null){
+                    try{release=Updates.local(activity,connection);}catch(Exception ignored){}
+                }
+                if(release==null)release=Updates.latest(activity);
+            }catch(Exception e){error=e.getMessage();}
             Updates.Release result=release;String failure=error;
             activity.runOnUiThread(()->{
                 checking=false;

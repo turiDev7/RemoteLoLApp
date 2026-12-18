@@ -11,17 +11,18 @@ using System.Text;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("0.8.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.8.2.0")]
+[assembly: System.Reflection.AssemblyVersion("0.8.3.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.8.3.0")]
 
 static class Updates {
-    public const string Version = "0.8.2";
+    public const string Version = "0.8.3";
     const string Api = "https://api.github.com/repos/turiDev7/RemoteQueue/releases/latest";
     const string Prefix = "https://github.com/turiDev7/RemoteQueue/releases/download/";
     static readonly string[] Files = {"DraftLink.exe","node.exe","QRCoder.dll","bridge.mjs",
         "league.mjs","loadout.mjs","pairing.mjs","valorant.mjs","LICENSE-node.txt","LICENSE-QR.txt"};
+    static readonly string[] MobileFiles = {"DraftLink.apk","update-manifest.json"};
     public class Release {
-        public string Tag, Url, Hash;
+        public string Tag, Url, Hash, LocalPath;
         public long Size;
     }
     static Version Parse(string value){
@@ -60,6 +61,19 @@ static class Updates {
         throw new IOException("Demasiadas redirecciones");
     }
     public static Release Latest(){
+        // A locally staged build can be installed without publishing a GitHub release.
+        string incoming=Path.Combine(UpdatesRoot(),"incoming");
+        string manifest=Path.Combine(incoming,"manifest.json"),zip=Path.Combine(incoming,"DraftLink-Windows.zip");
+        if(File.Exists(manifest) && File.Exists(zip)){
+            var data=(Dictionary<string,object>)new JavaScriptSerializer().DeserializeObject(File.ReadAllText(manifest));
+            string tag=(string)data["tag"],hash=(string)data["hash"];
+            long size=Convert.ToInt64(data["size"]);
+            if(!System.Text.RegularExpressions.Regex.IsMatch(hash,@"^[0-9a-fA-F]{64}$") ||
+                size<=0 || size>200000000 || new FileInfo(zip).Length!=size)
+                throw new IOException("La actualización local no es válida");
+            if(Parse(tag).CompareTo(Parse(Version))>0)
+                return new Release{Tag=tag,Hash=hash,Size=size,LocalPath=zip};
+        }
         using(var response=Open(Api)){
             if(response==null)return null;
             string json;
@@ -135,8 +149,7 @@ static class Updates {
         string payload=Path.Combine(stage,"payload");
         Directory.CreateDirectory(payload);
         string zip=Path.Combine(stage,"update.zip");
-        using(var response=Open(release.Url))
-        using(var input=response.GetResponseStream())
+        using(var input=release.LocalPath!=null?File.OpenRead(release.LocalPath):Open(release.Url).GetResponseStream())
         using(var output=File.Create(zip)){
             var buf=new byte[16384];int n;long total=0;
             while((n=input.Read(buf,0,buf.Length))>0){
@@ -158,7 +171,8 @@ static class Updates {
                 if(name=="Windows/" && entry.Length==0)continue;
                 if(!name.StartsWith("Windows/",StringComparison.Ordinal))throw new IOException("Ruta inválida");
                 string file=name.Substring(8);
-                if(Array.IndexOf(Files,file)<0 || !seen.Add(file))throw new IOException("Archivo inesperado");
+                if((Array.IndexOf(Files,file)<0 && Array.IndexOf(MobileFiles,file)<0) || !seen.Add(file))
+                    throw new IOException("Archivo inesperado");
                 total+=entry.Length;
                 if(total>220000000)throw new IOException("ZIP demasiado grande");
                 using(var input=entry.Open())
@@ -171,7 +185,8 @@ static class Updates {
                     if(written!=entry.Length)throw new IOException("Archivo incompleto");
                 }
             }
-            if(seen.Count!=Files.Length)throw new IOException("ZIP incompleto");
+            foreach(string file in Files)if(!seen.Contains(file))throw new IOException("ZIP incompleto");
+            if(seen.Contains(MobileFiles[0])!=seen.Contains(MobileFiles[1]))throw new IOException("APK incompleto");
         }
         string exe=Path.Combine(payload,"DraftLink.exe");
         VerifyPublisher(exe);
@@ -196,7 +211,9 @@ static class Updates {
             string backup=Path.Combine(stage,"backup"),payload=Path.Combine(stage,"payload");
             Directory.CreateDirectory(backup);
             var existing=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach(string file in Files){
+            var files=new List<string>(Files);
+            foreach(string file in MobileFiles)if(File.Exists(Path.Combine(payload,file)))files.Add(file);
+            foreach(string file in files){
                 string original=Path.Combine(root,file);
                 if(File.Exists(original)){
                     File.Copy(original,Path.Combine(backup,file));
@@ -205,7 +222,7 @@ static class Updates {
             }
             var changed=new List<string>();
             try{
-                foreach(string file in Files){
+                foreach(string file in files){
                     changed.Add(file);
                     File.Copy(Path.Combine(payload,file),Path.Combine(root,file),true);
                 }

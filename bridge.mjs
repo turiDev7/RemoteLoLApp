@@ -2,6 +2,9 @@ import {createServer} from 'node:https'
 import {createSocket} from 'node:dgram'
 import {randomBytes,randomInt,timingSafeEqual} from 'node:crypto'
 import {createInterface} from 'node:readline'
+import {createReadStream,readFileSync,statSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import {pipeline} from 'node:stream/promises'
 import {league,execute,createAutoAccept} from './league.mjs'
 import {connectionSession,pairing,pairingLimiter} from './pairing.mjs'
 import {executeValorant} from './valorant.mjs'
@@ -13,6 +16,16 @@ const allowPair=pairingLimiter()
 const matches=(actual,expected)=>{
   const a=Buffer.from(actual || ''),b=Buffer.from('Bearer '+expected)
   return a.length===b.length && timingSafeEqual(a,b)
+}
+const apk=fileURLToPath(new URL('./DraftLink.apk',import.meta.url))
+function updateInfo(){
+  try{
+    const info=JSON.parse(readFileSync(new URL('./update-manifest.json',import.meta.url),'utf8'))
+    if(!/^\d+\.\d+\.\d+$/.test(info.tag) || !/^[a-f0-9]{64}$/.test(info.hash) ||
+       !Number.isSafeInteger(info.size) || info.size<=0 || info.size>150000000 ||
+       statSync(apk).size!==info.size)return null
+    return {tag:info.tag,hash:info.hash,size:info.size}
+  }catch{return null}
 }
 input.on('close',()=>process.exit())
 input.once('line',line=>{
@@ -46,9 +59,18 @@ input.once('line',line=>{
       res.end(JSON.stringify(value),done)
     }
     const denied=()=>send(403,{error:'Código incorrecto, agotado o caducado'})
-    if(session.revoked || !privateAddress(req.socket.remoteAddress) || req.method!=='POST'||req.url!=='/') return denied()
+    if(session.revoked || !privateAddress(req.socket.remoteAddress) || req.method!=='POST' ||
+       !['/','/update.apk'].includes(req.url)) return denied()
     const auth=req.headers.authorization
     if(!active() && !matches(auth,token)) return denied()
+    if(req.url==='/update.apk'){
+      const info=updateInfo()
+      if(!matches(auth,token) || !info)return denied()
+      res.writeHead(200,{'Content-Type':'application/vnd.android.package-archive',
+        'Content-Length':info.size,'Cache-Control':'no-store'})
+      try{await pipeline(createReadStream(apk),res)}catch{res.destroy()}
+      return
+    }
     let locked=false
     try {
       let raw=''
@@ -81,6 +103,7 @@ input.once('line',line=>{
         return
       }
       if(command.action==='ping')return send(200,{ok:true})
+      if(command.action==='updateInfo')return send(200,updateInfo() || {})
       if(command.action==='autoAcceptMode'){
         if(typeof command.a!=='boolean')return send(400,{error:'Acción no válida'})
         autoAccept.setEnabled(command.a)

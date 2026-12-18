@@ -252,7 +252,7 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
     }
     static bool AutoUpdateEnabled(){
         using(var key=Registry.CurrentUser.OpenSubKey(@"Software\DraftLink"))
-            return key!=null && Convert.ToInt32(key.GetValue("AutoUpdate",0))==1;
+            return key==null || Convert.ToInt32(key.GetValue("AutoUpdate",1))==1;
     }
     void CheckUpdates(bool manual,bool automatic=false){
         if(devMode){
