@@ -14,9 +14,17 @@ See [Security](SECURITY.md) for pairing, update verification and antivirus guida
 
 ### Windows
 
-| Connection | Settings | Developer |
-| --- | --- | --- |
-| <img src="docs/screenshots/v084-windows-en-connection.png" width="400" alt="Connection"> | <img src="docs/screenshots/v084-windows-en-settings.png" width="400" alt="Settings"> | <img src="docs/screenshots/v084-windows-en-developer.png" width="400" alt="Developer"> |
+#### Connection
+
+<img src="docs/screenshots/v084-windows-en-connection.png" width="850" alt="Connection">
+
+#### Settings
+
+<img src="docs/screenshots/v084-windows-en-settings.png" width="850" alt="Settings">
+
+#### Developer
+
+<img src="docs/screenshots/v084-windows-en-developer.png" width="850" alt="Developer">
 
 ### Android
 

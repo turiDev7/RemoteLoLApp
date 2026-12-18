@@ -14,9 +14,17 @@ La aplicación está diseñada para la fase previa a la partida. El cliente del 
 
 ### Windows
 
-| Conexión | Ajustes | Desarrollador |
-| --- | --- | --- |
-| <img src="docs/screenshots/v084-windows-es-connection.png" width="400" alt="Conexión"> | <img src="docs/screenshots/v084-windows-es-settings.png" width="400" alt="Ajustes"> | <img src="docs/screenshots/v084-windows-es-developer.png" width="400" alt="Desarrollador"> |
+#### Conexión
+
+<img src="docs/screenshots/v084-windows-es-connection.png" width="850" alt="Conexión">
+
+#### Ajustes
+
+<img src="docs/screenshots/v084-windows-es-settings.png" width="850" alt="Ajustes">
+
+#### Desarrollador
+
+<img src="docs/screenshots/v084-windows-es-developer.png" width="850" alt="Desarrollador">
 
 ### Android
 
