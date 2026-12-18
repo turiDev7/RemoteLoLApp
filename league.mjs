@@ -256,6 +256,10 @@ export async function execute(api,{action,a,b}) {
       const room=await get(lobby)
       state.queue=room.gameConfig?.gameMode==='PRACTICETOOL' ? -1 : room.gameConfig?.queueId
       const localMember=room.localMember || (room.members||[]).find(p=>p.isLocalPlayer)
+      if(['open','closed'].includes(room.partyType)){
+        state.partyType=room.partyType
+        state.canChangePrivacy=localMember?.isLeader===true
+      }
       state.first=localMember?.firstPositionPreference || ''
       state.second=localMember?.secondPositionPreference || ''
       state.priorityRoles=Array.isArray(room.scarcePositions)?room.scarcePositions.filter(p=>roles.slice(0,5).includes(p)):[]
@@ -310,6 +314,13 @@ export async function execute(api,{action,a,b}) {
   if(action==='lobby' && ['None','Lobby'].includes(phase) && [480,400,420,440,4310,2400,450,1700,1750].includes(a))
     return post(lobby,{queueId:a})
   if(phase==='Lobby') {
+    if(action==='partyType' && ['open','closed'].includes(a)){
+      const room=await get(lobby)
+      const local=room.localMember || (room.members||[]).find(p=>p.isLocalPlayer)
+      if(local?.isLeader===true && ['open','closed'].includes(room.partyType))
+        return api('PUT',lobby+'/partyType',a)
+      throw Error('Solo el líder puede cambiar la privacidad de la sala')
+    }
     if(['kick','promote'].includes(action) && typeof a==='string'){
       const target=memberAction(await get(lobby),a)
       if(target)return post(target+'/'+action)

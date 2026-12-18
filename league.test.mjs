@@ -102,6 +102,27 @@ test('reject invalid lobby and ready check commands',async()=>{
   await assert.rejects(execute(fake('Lobby'),{action:'roles',a:'TOP',b:'TOP'}))
   assert.equal((await execute(fake('ReadyCheck'),{action:'accept'})).method,'POST')
 })
+
+test('read lobby privacy and allow only the leader to change it',async()=>{
+  const room={partyType:'closed',localMember:{isLeader:true,firstPositionPreference:'BOTTOM',
+    secondPositionPreference:'MIDDLE'},members:[]}
+  const api=async(method,path,body)=>{
+    if(method==='PUT')return {method,path,body}
+    if(path.endsWith('gameflow-phase'))return 'Lobby'
+    if(path==='/lol-lobby/v2/lobby')return room
+    return []
+  }
+  const state=await execute(api,{action:'state'})
+  assert.equal(state.partyType,'closed')
+  assert.equal(state.canChangePrivacy,true)
+  assert.equal(state.first,'BOTTOM')
+  assert.equal(state.second,'MIDDLE')
+  assert.deepEqual(await execute(api,{action:'partyType',a:'open'}),
+    {method:'PUT',path:'/lol-lobby/v2/lobby/partyType',body:'open'})
+  room.localMember.isLeader=false
+  await assert.rejects(execute(api,{action:'partyType',a:'open'}))
+  await assert.rejects(execute(api,{action:'partyType',a:'public'}))
+})
 test('report phase and only offer unanswered ready checks to the monitor',async()=>{
   const calls=[]
   const api=(phase,response='None')=>async(method,path)=>{
