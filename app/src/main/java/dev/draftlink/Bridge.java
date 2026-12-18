@@ -8,12 +8,16 @@ import javax.net.ssl.*;
 import org.json.JSONObject;
 
 final class Bridge {
+    static final int RESULT_PC_REVOKED=16;
     private static final int BRIDGE_PORT=BuildConfig.REMOTEQUEUE_DEV?18787:8787;
     private static final int DISCOVERY_PORT=BuildConfig.REMOTEQUEUE_DEV?18788:8788;
     private final URL endpoint;
     private String token;
     private final String fingerprint;
     private final SSLSocketFactory sockets;
+    private volatile boolean revoked;
+    static final class RevokedException extends IOException {}
+    boolean isRevoked(){return revoked;}
 
     Bridge(String code) throws Exception {
         String[] parts = code.trim().split("\\s+");
@@ -50,6 +54,7 @@ final class Bridge {
         String[] parts=code.trim().split("\\s+");
         Bridge saved=new Bridge(code);
         try{if(saved.send("ping",null,null).optBoolean("ok"))return saved;}catch(Exception ignored){}
+        if(saved.isRevoked())throw new RevokedException();
         java.util.Set<InetAddress> destinations=new java.util.LinkedHashSet<>();
         destinations.add(InetAddress.getByName("255.255.255.255"));
         try{
@@ -81,7 +86,8 @@ final class Bridge {
                             try{
                                 Bridge candidate=new Bridge(address+" "+parts[1]+" "+parts[2]);
                                 if(candidate.send("ping",null,null).optBoolean("ok"))return candidate;
-                            }catch(Exception ignored){}
+                                if(candidate.isRevoked())throw new RevokedException();
+                            }catch(RevokedException e){throw e;}catch(Exception ignored){}
                         }
                     }
                   }catch(SocketTimeoutException ignored){break;}
@@ -131,6 +137,8 @@ final class Bridge {
         // command was not executed, so it is safe to retry it.
         for(int attempt=0;;attempt++){
             JSONObject result=sendOnce(action,a,b);
+            if(!action.equals("claim") && !action.equals("pair") &&
+                result.optString("error").contains("Código incorrecto"))revoked=true;
             if(!"Ocupado".equals(result.optString("error")) || attempt>=3)return result;
             Thread.sleep(150L << attempt);
         }

@@ -280,7 +280,7 @@ partial class Tray {
                 "RemoteQueue",MessageBoxButtons.OKCancel,MessageBoxIcon.Question)!=DialogResult.OK)return;
             OpenPanel(true);
         };
-        var disconnect=MakeButton(connectionPage,"Desconectar","disconnect",312,354,330,44,false);
+        var disconnect=MakeButton(connectionPage,"Desconectar y generar códigos","disconnect",312,354,330,44,false);
         disconnect.Name="disconnectBridge";
         disconnect.Click+=(s,e)=>DisconnectBridge();
         caption.SetBounds(28,405,621,70);caption.ForeColor=Muted;caption.BackColor=Shell;

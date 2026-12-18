@@ -171,6 +171,9 @@ public final class ValorantActivity extends Activity {
             runOnUiThread(()->{
                 if(isFinishing() || isDestroyed())return;
                 busy=false;
+                if(bridge!=null && bridge.isRevoked()){
+                    setResult(Bridge.RESULT_PC_REVOKED);finish();return;
+                }
                 if(callback!=null)callback.accept(data);
                 else if(data.has("error"))Toast.makeText(this,data.optString("error"),Toast.LENGTH_LONG).show();
                 if(!busy && !pending.isEmpty())pending.remove().run();

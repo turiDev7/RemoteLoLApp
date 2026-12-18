@@ -278,6 +278,10 @@ public final class QueueAlerts extends Service {
                 polling=false;
                 if(!running || (!inApp && !foreground))return;
                 if(connection!=client){timer.post(tick);return;}
+                if(client.isRevoked()){
+                    revokeConnection(this,client);
+                    return;
+                }
                 if(result!=null && result.has("phase")){
                     String phase=result.optString("phase");
                     if(result.optBoolean("pending") && autoAccept(this))kickAutoAccept(this);
@@ -295,6 +299,15 @@ public final class QueueAlerts extends Service {
                 timer.postDelayed(tick,1200);
             });
         });
+    }
+
+    static void revokeConnection(Context context,Bridge client){
+        if(connection!=client)return;
+        connection=null;
+        new PairStore(context).clear();
+        stopBackground(context);
+        ValorantAlerts.stop(context);
+        hideBackgroundNotices(context);
     }
 
     static void notifyAccepted(Context context){

@@ -399,7 +399,8 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int n,int result,android.content.Intent data){
         super.onActivityResult(n,result,data);
         if(n==8 && result==RESULT_OK && data!=null) connect(data.getStringExtra("code"));
-        if(n==14 && result==RESULT_FIRST_USER)pairing();
+        if(n==14 && result==Bridge.RESULT_PC_REVOKED)forgetRevoked();
+        else if(n==14 && result==RESULT_FIRST_USER)pairing();
         if(n==15){
             valorantPreview=false;
             showDemoGames();
@@ -442,8 +443,11 @@ public class MainActivity extends Activity {
         int session=generation;
         worker.execute(()->{
             Bridge candidate;
-            try{candidate=Bridge.reconnect(code);}catch(Exception e){candidate=null;}
+            boolean revoked=false;
+            try{candidate=Bridge.reconnect(code);}catch(Bridge.RevokedException e){candidate=null;revoked=true;}
+            catch(Exception e){candidate=null;}
             Bridge result=candidate;
+            boolean expired=revoked;
             runOnUiThread(()->{
                 if(session!=generation)return;
                 busy=false;
@@ -452,6 +456,9 @@ public class MainActivity extends Activity {
                     manualReconnectOnly=false;
                     new PairStore(this).save(result.savedCode());
                     connected(result);
+                }else if(expired){
+                    new PairStore(this).clear();
+                    connectionStatus("El PC generó códigos nuevos. Vincula el móvil de nuevo.");
                 }else if(manualReconnect)connectionStatus("No se pudo conectar al PC guardado. Comprueba que RemoteQueue esté abierto y ambos dispositivos estén en la misma red.");
                 manualReconnect=false;
             });
@@ -497,6 +504,34 @@ public class MainActivity extends Activity {
             startActivityForResult(new android.content.Intent(this,ValorantActivity.class),14);
         });
         button("Desconectar",this::pairing);
+        timer.removeCallbacks(checkConnection);
+        if(visible && bridge!=null)timer.postDelayed(checkConnection,1500);
+    }
+    private final Runnable checkConnection=new Runnable(){
+        public void run(){
+            Bridge client=bridge;
+            if(!visible || client==null || demo!=null || !game.isEmpty())return;
+            if(client.isRevoked()){forgetRevoked();return;}
+            if(busy){timer.postDelayed(this,1500);return;}
+            worker.execute(()->{
+                try{client.send("ping",null,null);}catch(Exception ignored){}
+                runOnUiThread(()->{
+                    if(!visible || bridge!=client || !game.isEmpty())return;
+                    if(client.isRevoked())forgetRevoked();
+                    else timer.postDelayed(checkConnection,1500);
+                });
+            });
+        }
+    };
+    private void forgetRevoked(){
+        new PairStore(this).clear();
+        getPreferences(MODE_PRIVATE).edit().putBoolean("resumeLeague",false).apply();
+        QueueAlerts.connection=null;
+        QueueAlerts.stopBackground(this);
+        ValorantAlerts.stop(this);
+        bridge=null;
+        pairing();
+        connectionStatus("El PC generó códigos nuevos. Vincula el móvil de nuevo.");
     }
     private void startAlerts(){
         if(!alertsBound)alertsBound=bindService(new android.content.Intent(this,QueueAlerts.class),alertsConnection,BIND_AUTO_CREATE);
@@ -539,6 +574,7 @@ public class MainActivity extends Activity {
     }
     public void onResume() {
         super.onResume();visible=true;QueueAlerts.inApp=true;
+        if(bridge!=null && bridge.isRevoked()){forgetRevoked();return;}
         if(game.equals("lol"))previous="";
         QueueAlerts.resumeMonitoring();
         if(updates!=null)updates.resume();
@@ -554,9 +590,10 @@ public class MainActivity extends Activity {
         if(bridge==null && demo==null)timer.post(retryConnection);
         if(demo!=null || game.equals("lol"))poll.run();
         else if(bridge!=null && game.equals("valorant"))chooseGame();
+        else if(bridge!=null)timer.post(checkConnection);
         if(chatDialog!=null && chatDialog.isShowing())timer.post(chatPoll);
     }
-    public void onPause() { visible=false; QueueAlerts.inApp=false; if(updates!=null)updates.pause(); timer.removeCallbacks(poll);timer.removeCallbacks(chatPoll);timer.removeCallbacks(retryConnection);timer.removeCallbacks(tickDraftClock);timer.removeCallbacks(tickPenalty); super.onPause(); }
+    public void onPause() { visible=false; QueueAlerts.inApp=false; if(updates!=null)updates.pause(); timer.removeCallbacks(checkConnection);timer.removeCallbacks(poll);timer.removeCallbacks(chatPoll);timer.removeCallbacks(retryConnection);timer.removeCallbacks(tickDraftClock);timer.removeCallbacks(tickPenalty); super.onPause(); }
     public void onDestroy() { stopAlerts(); timer.removeCallbacks(chatPoll); timer.removeCallbacks(tickPenalty); if(chatDialog!=null)chatDialog.dismiss(); if(penaltyDialog!=null)penaltyDialog.dismiss(); generation++; if(updates!=null)updates.close(); worker.shutdownNow(); super.onDestroy(); }
 
     private void request(String action, Object a, Object b) {
@@ -593,12 +630,7 @@ public class MainActivity extends Activity {
                 if(read && (data==null || data.has("error"))){
                     String error=data==null?"":data.optString("error");
                     if(client!=null && error.contains("Código incorrecto")){
-                        QueueAlerts.connection=null;
-                        QueueAlerts.stopBackground(this);
-                        stopAlerts();
-                        bridge=null;
-                        pairing();
-                        timer.removeCallbacks(retryConnection);
+                        forgetRevoked();
                         return;
                     }
                     // Keep the last valid screen through temporary PC or League errors.

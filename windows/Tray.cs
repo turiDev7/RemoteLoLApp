@@ -260,7 +260,7 @@ Esperando código QR…|Waiting for QR code…".Split(new[]{'\n'},StringSplitOpt
             Show();Activate();CheckUpdates(true);
         }),"Buscar actualizaciones");
         menu.Items.Add(new ToolStripSeparator());
-        Bind(menu.Items.Add("Desconectar",null,(s,e)=>DisconnectBridge()),"Desconectar");
+        Bind(menu.Items.Add("Desconectar y generar códigos",null,(s,e)=>DisconnectBridge()),"Desconectar y generar códigos");
         Bind(menu.Items.Add("Salir",null,(s,e)=>{exiting=true;Stop();icon.Dispose();Application.Exit();}),"Salir");
         icon.ContextMenuStrip=menu;
         icon.Visible=true;
@@ -398,8 +398,27 @@ Esperando código QR…|Waiting for QR code…".Split(new[]{'\n'},StringSplitOpt
                 }
             }
         }
-        if(localIp==null){Stop();Caption("Conecta el PC a una red privada y vuelve a intentarlo.");return;}
+        if(localIp==null){
+            Stop();
+            if(renew && !RevokeStoredToken())return;
+            Caption("Conecta el PC a una red privada y vuelve a intentarlo.");return;
+        }
         StartBridge(renew);
+    }
+
+    bool RevokeStoredToken(){
+        string store=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            devMode?"DraftLink-Dev":"DraftLink","pairing.dat");
+        if(!File.Exists(store))return true;
+        try{
+            var serializer=new JavaScriptSerializer();
+            var bytes=ProtectedData.Unprotect(File.ReadAllBytes(store),null,DataProtectionScope.CurrentUser);
+            var saved=serializer.Deserialize<System.Collections.Generic.Dictionary<string,string>>(System.Text.Encoding.UTF8.GetString(bytes));
+            saved["token"]=Guid.NewGuid().ToString("N")+Guid.NewGuid().ToString("N");
+            var data=System.Text.Encoding.UTF8.GetBytes(serializer.Serialize(saved));
+            File.WriteAllBytes(store,ProtectedData.Protect(data,null,DataProtectionScope.CurrentUser));
+            return true;
+        }catch(Exception e){Caption("No se pudo renovar la vinculación: "+e.Message);return false;}
     }
 
     void OpenBridgeInBackground(){
@@ -429,8 +448,7 @@ Esperando código QR…|Waiting for QR code…".Split(new[]{'\n'},StringSplitOpt
 
     void DisconnectBridge(){
         startupRetry.Stop();
-        Stop();
-        Caption("Puente desconectado.");
+        OpenPanel(true);
     }
 
     void StartBridge(bool renew){
@@ -446,14 +464,15 @@ Esperando código QR…|Waiting for QR code…".Split(new[]{'\n'},StringSplitOpt
             string store=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 devMode?"DraftLink-Dev":"DraftLink","pairing.dat");
             System.Collections.Generic.Dictionary<string,string> saved=null;
-            if(!renew && File.Exists(store)){
+            if(File.Exists(store)){
                 try{
                     var bytes=ProtectedData.Unprotect(File.ReadAllBytes(store),null,DataProtectionScope.CurrentUser);
                     saved=serializer.Deserialize<System.Collections.Generic.Dictionary<string,string>>(System.Text.Encoding.UTF8.GetString(bytes));
                 }catch{}
             }
             if(saved!=null && saved.ContainsKey("token") && saved.ContainsKey("pfx")){
-                passphrase=saved["passphrase"];fingerprint=saved["fingerprint"];pfx=saved["pfx"];token=saved["token"];
+                passphrase=saved["passphrase"];fingerprint=saved["fingerprint"];pfx=saved["pfx"];
+                token=renew ? Guid.NewGuid().ToString("N")+Guid.NewGuid().ToString("N") : saved["token"];
             }else{
             passphrase=Guid.NewGuid().ToString("N");
             token=Guid.NewGuid().ToString("N")+Guid.NewGuid().ToString("N");
@@ -469,6 +488,8 @@ Esperando código QR…|Waiting for QR code…".Split(new[]{'\n'},StringSplitOpt
                     pfx=Convert.ToBase64String(cert.Export(X509ContentType.Pfx,passphrase));
                 }
             }
+            }
+            if(renew || saved==null || !saved.ContainsKey("token") || !saved.ContainsKey("pfx")){
             Directory.CreateDirectory(Path.GetDirectoryName(store));
             var data=System.Text.Encoding.UTF8.GetBytes(serializer.Serialize(new {passphrase,fingerprint,pfx,token}));
             File.WriteAllBytes(store,ProtectedData.Protect(data,null,DataProtectionScope.CurrentUser));

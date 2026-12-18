@@ -14,6 +14,7 @@ final class Language {
     private static org.json.JSONObject runeNames;
     private static final Map<String,String> words=new HashMap<>();
     static {
+        words.put("El PC generó códigos nuevos. Vincula el móvil de nuevo.","The PC generated new codes. Pair the phone again.");
         words.put("Selecciones de Swiftplay","Swiftplay selections");
         words.put("Elige campeón y posición antes de buscar partida.","Choose your champion and position before queueing.");
         words.put("Configura los campeones en el cliente de League.","Configure champions in the League client.");
