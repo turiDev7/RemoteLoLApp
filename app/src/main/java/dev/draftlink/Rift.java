@@ -130,7 +130,19 @@ final class Rift extends Drawable {
             for(int which:new int[]{-1,-2,-3}){
                 Button b=alert.getButton(which);
                 if(b!=null && b.getVisibility()==View.VISIBLE){
-                    buttonStyle(b,which==-1);b.setTextColor(which==-1?BLUE:GOLD);
+                    b.setBackground(ConnectionStyle.background(dialog.getContext(),which==-1));
+                    b.setBackgroundTintList(null);
+                    b.setAllCaps(false);b.setTextSize(14);
+                    float density=dialog.getContext().getResources().getDisplayMetrics().density;
+                    int height=Math.round(40*density),gap=Math.round(4*density),padding=Math.round(12*density);
+                    b.setMinHeight(height);b.setMinimumHeight(height);
+                    b.setMinWidth(Math.round(72*density));b.setPadding(padding,0,padding,0);
+                    ViewGroup.LayoutParams lp=b.getLayoutParams();
+                    if(lp instanceof ViewGroup.MarginLayoutParams){
+                        ((ViewGroup.MarginLayoutParams)lp).setMargins(gap,gap,gap,gap);
+                        lp.height=height;b.setLayoutParams(lp);
+                    }
+                    b.setTextColor(which==-1?IVORY:GOLD);
                 }
             }
         }
