@@ -58,6 +58,23 @@ let slidePaused = reducedMotion.matches;
 const slideOpen = document.querySelector("#slide-open");
 const slideImage = document.querySelector("#game-image");
 const pauseButton = document.querySelector("#slide-pause");
+let slideAnimations = [], outgoingImage;
+const cachedSlides = new Map();
+function preloadSlides() {
+  currentSlides().forEach(([file]) => {
+    if (!cachedSlides.has(file)) {
+      const image = new Image();
+      image.src = asset(file);
+      cachedSlides.set(file, image);
+    }
+  });
+}
+function clearSlideAnimation() {
+  slideAnimations.forEach(animation => animation.cancel());
+  slideAnimations = [];
+  outgoingImage?.remove();
+  outgoingImage = null;
+}
 function currentSlides() {
   return slideOrder[slideGame].map(index => shots[slideGame][index]);
 }
@@ -65,17 +82,37 @@ function renderSlide(animate = false) {
   const slides = currentSlides();
   const [file, label] = slides[slideIndex];
   const next = slides[(slideIndex + 1) % slides.length];
+  clearSlideAnimation();
+  const canAnimate = animate && !reducedMotion.matches && slideImage.complete && slideImage.naturalWidth;
+  if (canAnimate) {
+    outgoingImage = slideImage.cloneNode();
+    outgoingImage.removeAttribute("id");
+    outgoingImage.alt = "";
+    outgoingImage.className = "slide-outgoing";
+    outgoingImage.setAttribute("aria-hidden", "true");
+    slideOpen.append(outgoingImage);
+  }
   slideImage.src = asset(file);
   slideImage.alt = label;
   document.querySelector("#slide-next-image").src = asset(next[0]);
   document.querySelector("#slide-caption").textContent = label;
   document.querySelector("#slide-count").textContent = (slideIndex + 1) + " / " + slides.length;
   slideOpen.setAttribute("aria-label", "Ampliar " + label);
-  pauseButton.textContent = slidePaused ? "▶" : "Ⅱ";
+  pauseButton.querySelector("span").textContent = slidePaused ? "Reproducir" : "Pausar";
+  pauseButton.dataset.state = slidePaused ? "paused" : "playing";
   pauseButton.setAttribute("aria-label", slidePaused ? "Reanudar presentación" : "Pausar presentación");
   pauseButton.setAttribute("aria-pressed", String(slidePaused));
-  if (animate && !reducedMotion.matches) {
-    slideOpen.animate([{opacity: 0, transform: "translateX(12px)"}, {opacity: 1, transform: "translateX(0)"}], {duration: 350, easing: "ease-out"});
+  if (canAnimate) {
+    const timing = {duration: 650, easing: "cubic-bezier(.22,.7,.2,1)"};
+    const old = outgoingImage;
+    slideAnimations = [
+      old.animate([{opacity: 1, transform: "translateX(0)"}, {opacity: 0, transform: "translateX(-22px) scale(.98)"}], timing),
+      slideImage.animate([{opacity: 0, transform: "translateX(22px) scale(.98)"}, {opacity: 1, transform: "translateX(0) scale(1)"}], timing)
+    ];
+    slideAnimations[0].finished.then(() => {
+      old.remove();
+      if (outgoingImage === old) outgoingImage = null;
+    }).catch(() => {});
   }
 }
 function scheduleSlide() {
@@ -143,6 +180,7 @@ function showGame(key) {
   }));
   slideGame = key;
   slideIndex = 0;
+  preloadSlides();
   renderSlide();
   scheduleSlide();
   document.querySelector(".text-link").onclick = () => showGallery(key);

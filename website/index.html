@@ -73,7 +73,11 @@
               <button id="slide-prev" aria-label="Captura anterior">‹</button>
               <span id="slide-count"></span>
               <button id="slide-next" aria-label="Captura siguiente">›</button>
-              <button id="slide-pause" aria-label="Pausar presentación" aria-pressed="false">Ⅱ</button>
+              <button id="slide-pause" class="playback" aria-label="Pausar presentación" aria-pressed="false">
+                <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM14 5h4v14h-4z"/></svg>
+                <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+                <span>Pausar</span>
+              </button>
             </div>
           </div>
         </div>
