@@ -173,8 +173,9 @@ final class Demo {
                     state.put("autofill","possible");
                 }
                 state.put("enemy",new JSONArray("[{cellId:5,championId:103},{cellId:6,championId:22},{cellId:7,championId:0},{cellId:8,championId:0},{cellId:9,championId:0}]"));
-                if(ban>0)state.put("banTeams",new JSONObject().put("ally",new JSONArray().put(
-                    new JSONObject().put("cellId",0).put("championId",ban))));
+                JSONArray allyBans=new JSONArray(),enemyBans=new JSONArray();
+                if(ban>0)allyBans.put(new JSONObject().put("cellId",0).put("championId",ban));
+                state.put("banTeams",new JSONObject().put("ally",allyBans).put("enemy",enemyBans));
                 state.put("locked",champion).put("skin",skin).put("page",pages.getJSONObject(pageId-1))
                     .put("spells",new JSONArray().put(spells[0]).put(spells[1])).put("hover",hover);
                 int duration=turn.equals("intent")?15000:30000;

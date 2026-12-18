@@ -16,6 +16,8 @@ final class Language {
     static {
         words.put("Organiza tu equipo y busca partida.","Organize your team and find a match.");
         words.put("Tu equipo","Your team");
+        words.put("Intercambios","Swaps");
+        words.put("No se pudieron cargar los campeones y runas. Inténtalo de nuevo.","Could not load champions and runes. Try again.");
         words.put("Espacio libre","Empty slot");
         words.put("Listo","Ready");
         words.put("Aliado","Ally");

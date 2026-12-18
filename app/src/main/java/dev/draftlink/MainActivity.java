@@ -36,6 +36,10 @@ public class MainActivity extends Activity {
     private boolean demoMenu, valorantPreview;
     private boolean demoBackgroundAlerts;
     private JSONObject catalog;
+    private JSONObject referenceCatalog=new JSONObject();
+    private long catalogRetryAt;
+    private String pendingPickerTurn;
+    private int pendingPickerId;
     private JSONObject latest,artwork;
     private boolean busy, visible;
     private String previous = "";
@@ -100,6 +104,9 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         Language.init(this);
         try{artwork=new JSONObject(skinData());}catch(Exception e){artwork=new JSONObject();}
+        try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("demo.json"),"UTF-8"))){
+            referenceCatalog=new JSONObject(in.readLine());
+        }catch(Exception ignored){}
         ScrollView scroll = new ScrollView(this);
         scroll.setBackground(new Rift(this));
         scroll.setFillViewport(true);
@@ -601,7 +608,14 @@ public class MainActivity extends Activity {
                     stateFailures=0;
                     info.setText(Language.t(""));
                 }
-                if(action.equals("championFavorites") && (data==null || data.has("error"))){
+                if(action.equals("catalog") && (data==null || data.has("error"))){
+                    info.setText("");
+                    catalogRetryAt=SystemClock.elapsedRealtime()+5000;
+                    if(pendingPickerTurn!=null){
+                        pendingPickerTurn=null;
+                        Toast.makeText(this,Language.t("No se pudieron cargar los campeones y runas. Inténtalo de nuevo."),Toast.LENGTH_LONG).show();
+                    }
+                } else if(action.equals("championFavorites") && (data==null || data.has("error"))){
                     info.setText("");
                     showChampionPicker((String)a,(Integer)b);
                 } else if (data == null || data.has("error")) {
@@ -618,7 +632,15 @@ public class MainActivity extends Activity {
                     info.setText(Language.t(""));
                     if(action.equals("catalog")){
                         catalog=data;
+                        catalogRetryAt=0;
                         if(latest!=null)render(latest);
+                        if(pendingPickerTurn!=null){
+                            String turn=pendingPickerTurn;int id=pendingPickerId;pendingPickerTurn=null;
+                            if(latest!=null && turn.equals(latest.optString("turn")) && id==latest.optInt("actionId")){
+                                request("championFavorites",turn,id);
+                                return;
+                            }
+                        }
                     } else if(action.equals("championFavorites")){
                         if(catalog!=null && data.optJSONObject("favorites")!=null)
                             try{catalog.put("favorites",data.optJSONObject("favorites"));}catch(org.json.JSONException ignored){}
@@ -661,10 +683,11 @@ public class MainActivity extends Activity {
                         info.setText(Language.t(""));
                         latest=data;
                         render(data);
-                        if(data.optString("phase").equals("ChampSelect") && catalog==null){
-                            request("catalog",null,null);
-                            return;
-                        }
+                    }
+                    if(data.optString("phase").equals("ChampSelect") && catalog==null &&
+                        SystemClock.elapsedRealtime()>=catalogRetryAt){
+                        request("catalog",null,null);
+                        return;
                     }
                 } else if(action.equals("accept")||action.equals("decline")){
                     if(action.equals("accept"))QueueAlerts.notifyAccepted(this);
@@ -1191,7 +1214,9 @@ public class MainActivity extends Activity {
         String phase=state.optString("phase");
         if(!phase.equals(currentPhase))((ScrollView)panel.getParent()).scrollTo(0,0);
         currentPhase=phase;
-        if(!phase.equals("ChampSelect"))catalog=null;
+        if(!phase.equals("ChampSelect")){
+            catalog=null;catalogRetryAt=0;pendingPickerTurn=null;
+        }
         boolean selecting=phase.equals("ChampSelect");
         headerRow.setVisibility(View.VISIBLE);
         headerRow.setCompact(selecting);
@@ -1278,8 +1303,7 @@ public class MainActivity extends Activity {
                     .setNegativeButton(Language.t("Volver"),null).show());
                 LinearLayout tools=new LinearLayout(this);
                 tools.addView(draftControl("Champ Select Chat",Rift.GOLD,this::showChat),new LinearLayout.LayoutParams(0,dp(36),1));
-                if(demo==null && state.optJSONObject("banTeams")!=null)
-                    tools.addView(draftControl(Language.t("Vetos"),Rift.GOLD,()->showDraftBans(state)),new LinearLayout.LayoutParams(0,dp(36),1));
+                tools.addView(draftControl(Language.t("Vetos"),Rift.GOLD,()->showDraftBans(state)),new LinearLayout.LayoutParams(0,dp(36),1));
                 tools.addView(draftControl("Dodge",Rift.GOLD,dodge),new LinearLayout.LayoutParams(0,dp(36),1));
                 add(tools);
                 draft(state);
@@ -1305,14 +1329,11 @@ public class MainActivity extends Activity {
         row.setBackground(Rift.frame(Rift.INK,0xff397680,dp(1)));
         row.setPadding(dp(12),dp(4),dp(12),dp(4));
         row.addView(Rift.text(this,label,16,Rift.GOLD),new LinearLayout.LayoutParams(0,-2,1));
-        if(demo!=null){
+        if(state.has("positionSwaps") || state.has("pickOrderSwaps")){
             TextView simulate=Rift.text(this,"⇄",24,Rift.BLUE);
             simulate.setGravity(Gravity.CENTER);
-            simulate.setContentDescription(Language.t("Simular solicitud de intercambio"));
-            simulate.setOnClickListener(v->new AlertDialog.Builder(this)
-                .setTitle(Language.t("Simular solicitud de intercambio"))
-                .setItems(new String[]{Language.t("Cambiar pick order"),Language.t("Cambiar de rol")},
-                    (d,i)->request("demoSwap",i==0?"order":"position",null)).show());
+            simulate.setContentDescription(Language.t("Intercambios"));
+            simulate.setOnClickListener(v->draftSwaps(state));
             row.addView(simulate,dp(44),dp(40));
         }
         if(draftDeadline>0){
@@ -1353,11 +1374,7 @@ public class MainActivity extends Activity {
     private void draft(JSONObject state) {
         String turn=state.optString("turn");
         int id=state.optInt("actionId");
-        if(catalog==null){
-            button("Cargar campeones y runas",()->request("catalog",null,null));
-            return;
-        }
-        JSONArray champs=catalog.optJSONArray("champions");
+        JSONArray champs=draftCatalog().optJSONArray("champions");
         draftDock(state,champs,turn,id);
         int locked=state.optInt("locked");
         if(locked>0){
@@ -1365,6 +1382,35 @@ public class MainActivity extends Activity {
             button("Aspectos · "+(name.startsWith("#")?Picker.name(champs,locked):name),()->request("skins",locked,null));
         }
         draftRoster(state,champs);
+    }
+    private JSONObject draftCatalog(){return catalog!=null?catalog:referenceCatalog;}
+    private void openDraftPicker(String turn,int id){
+        if(catalog!=null){request("championFavorites",turn,id);return;}
+        pendingPickerTurn=turn;pendingPickerId=id;
+        if(!busy)request("catalog",null,null);
+    }
+    private void draftSwaps(JSONObject state){
+        JSONArray team=state.optJSONArray("team");
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
+        for(int i=0;team!=null && i<team.length();i++){
+            JSONObject player=team.optJSONObject(i);
+            if(player==null)continue;
+            int cell=player.optInt("cellId",-1);
+            if(cell<0 || cell==state.optInt("localCell",-1))continue;
+            String name=player.optString("name",Language.t("Aliado")+" "+(i+1));
+            labels.add(name);actions.add(()->swapMenu(state,cell,name));
+        }
+        if(demo!=null){
+            labels.add(Language.t("Simular solicitud de intercambio"));
+            actions.add(()->new AlertDialog.Builder(this).setTitle(Language.t("Simular solicitud de intercambio"))
+                .setItems(new String[]{Language.t("Cambiar pick order"),Language.t("Cambiar de rol")},
+                    (d,i)->request("demoSwap",i==0?"order":"position",null)).show());
+        }
+        if(labels.isEmpty()){notice("No hay intercambios disponibles con este jugador.");return;}
+        Rift.skin(new AlertDialog.Builder(this).setTitle(Language.t("Intercambios"))
+            .setItems(labels.toArray(new String[0]),(d,i)->actions.get(i).run())
+            .setNegativeButton(Language.t("Cancelar"),null).show());
     }
 
     private void draftRoster(JSONObject state,JSONArray champs){
@@ -1605,7 +1651,7 @@ public class MainActivity extends Activity {
             int hover=state.optInt("hover");
             LinearLayout buttons=new LinearLayout(this);
             TextView open=draftControl(hover>0?"⌄  Cambiar":ban?"⌄   Elegir campeón para banear":"⌄   Elegir campeón",Rift.GOLD,()->
-                request("championFavorites",turn,id));
+                openDraftPicker(turn,id));
             if(hover>0){
                 ImageView portrait=Rift.image(this,"champion",hover%60000);
                 portrait.setContentDescription(Picker.name(champs,hover));
@@ -1626,7 +1672,7 @@ public class MainActivity extends Activity {
         TextView pencil=draftControl("✎",Rift.GOLD,()->request("pages",true,null));
         pencil.setTextSize(25);pencil.setContentDescription(Language.t("Editar página de runas"));
         bar.addView(pencil,dp(38),dp(38));
-        JSONArray choices=catalog.optJSONArray("spells"), active=state.optJSONArray("spells");
+        JSONArray choices=draftCatalog().optJSONArray("spells"), active=state.optJSONArray("spells");
         for(int i=0;i<2;i++){
             int slot=i,spell=active==null?0:active.optInt(i);
             ImageView image=Rift.image(this,"summoner",spell);

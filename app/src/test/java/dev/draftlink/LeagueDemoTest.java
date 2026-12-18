@@ -51,6 +51,8 @@ public class LeagueDemoTest {
         assertEquals(5,state.getJSONArray("enemy").length());
         assertEquals(4,state.getJSONArray("positionSwaps").length());
         assertEquals(4,state.getJSONArray("pickOrderSwaps").length());
+        assertEquals(0,state.getJSONObject("banTeams").getJSONArray("ally").length());
+        assertEquals(0,state.getJSONObject("banTeams").getJSONArray("enemy").length());
 
         demo.send("ban",103,null);
         demo.send("hover",64,null);
