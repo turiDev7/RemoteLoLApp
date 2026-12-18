@@ -116,14 +116,39 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
         if(args.Length>0 && args[0]=="--apply-update"){Updates.Apply(args);return;}
         bool first;
         using(var mutex = new System.Threading.Mutex(true,@"Local\DraftLinkTray",out first)){
-            if(!first) return;
+            if(!first){
+                if(Array.IndexOf(args,"--background")>=0)return;
+                for(int attempt=0;attempt<20;attempt++){
+                    try{
+                        using(var open=System.Threading.EventWaitHandle.OpenExisting(@"Local\RemoteQueueShow"))open.Set();
+                        break;
+                    }catch(System.Threading.WaitHandleCannotBeOpenedException){System.Threading.Thread.Sleep(100);}
+                }
+                return;
+            }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             using(var t=new Tray()){
+                t.WatchOpen();
                 if(devMode)t.WatchDevShutdown();
+                if(Array.IndexOf(args,"--background")<0)t.BeginInvoke((Action)(()=>t.OpenPanel(false)));
                 Application.Run();
             }
         }
+    }
+
+    void WatchOpen(){
+        var signal=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,@"Local\RemoteQueueShow");
+        var thread=new System.Threading.Thread(()=>{
+            using(signal){
+                while(signal.WaitOne()){
+                    if(exiting || IsDisposed)return;
+                    try{BeginInvoke((Action)(()=>OpenPanel(false)));}catch(InvalidOperationException){return;}
+                }
+            }
+        });
+        thread.IsBackground=true;
+        thread.Start();
     }
 
     void WatchDevShutdown(){
@@ -202,7 +227,7 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
             try{
                 using(var key=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")){
                     if(startup.Checked)key.DeleteValue("DraftLink",false);
-                    else key.SetValue("DraftLink","\""+Application.ExecutablePath+"\"");
+                    else key.SetValue("DraftLink","\""+Application.ExecutablePath+"\" --background");
                 }
                 startup.Checked=!startup.Checked;
             }catch(Exception error){MessageBox.Show(T(error.Message),T("Inicio de Windows"));}
