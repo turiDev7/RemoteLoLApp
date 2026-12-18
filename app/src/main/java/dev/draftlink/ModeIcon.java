@@ -13,7 +13,7 @@ final class ModeIcon extends View {
     // Interior glass and enamel areas in the emblem sprite.
     private static final int[][] INLAYS={
         {},
-        {764,230,850,230,831,263,831,432,906,432,925,419,913,459,763,459,780,434,780,262},
+        {740,217,881,217,858,238,846,260,846,425,878,424,910,417,940,400,965,383,935,480,732,480,757,456,770,433,770,269,762,246},
         {1230,374,1388,223,1462,223,1462,315,1300,466,1230,466},
         {1824,229,1878,229,1878,278,1950,423,1942,444,1758,444,1749,424,1824,278}
     };
@@ -48,7 +48,8 @@ final class ModeIcon extends View {
             if(!selected && index==0 && g>r+15 && b>r+15){
                 int shade=Math.min(32,(g+b)/18);
                 pixels[n]=Color.argb(a,5+shade/4,13+shade/2,24+shade);
-            }else if(interior!=null && interior.contains(x,y) && r<100 && r<g+20 && r<b+20){
+            }else if(interior!=null && interior.contains(x,y) &&
+                (index==1?!(r>65 && r>g+12 && g>b+8):r<100 && r<g+20 && r<b+20)){
                 float shine=Math.max(0,1-Math.abs(x+y-w*.85f)/(w*.7f));
                 int light=(int)(shine*75);
                 pixels[n]=Color.argb(a,4+light/8,89+light*3/2,112+light*3/2);
