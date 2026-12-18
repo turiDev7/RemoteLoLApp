@@ -38,6 +38,18 @@ public class ValorantDemoTest {
         assertEquals("lobby",lobby.getString("phase"));
         assertEquals("swiftplay",lobby.getString("queue"));
     }
+    @Test public void selectionIncludesMapProfilesAndCountdown()throws Exception{
+        assertEquals(3,demo.send("valState",null,null).getJSONArray("members").length());
+        demo.send("valQueue",null,null);
+        time.addAndGet(4000);
+        JSONObject selection=demo.send("valState",null,null);
+        assertEquals("Ascent",selection.getJSONObject("map").getString("name"));
+        assertEquals(5,selection.getJSONArray("team").length());
+        assertFalse(selection.getJSONArray("team").getJSONObject(1).getString("cardImage").isEmpty());
+        long remaining=selection.getLong("remaining");
+        time.addAndGet(1000);
+        assertEquals(remaining-1000000000L,demo.send("valState",null,null).getLong("remaining"));
+    }
     @Test public void simulatesInvitesAndEquippingOwnedSkins()throws Exception{
         assertEquals(2,demo.send("valFriends",null,null).getJSONArray("friends").length());
         demo.send("valInvite","friend1",null);

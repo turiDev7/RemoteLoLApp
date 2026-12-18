@@ -99,6 +99,25 @@ export async function riotSession(){
 }
 
 const catalogCache=new Map()
+const profileCache=new Map()
+export function valorantMember(player,names={}){
+  const identity=player.PlayerIdentity || player.Identity || {}
+  const id=player.Subject
+  const hidden=!!identity.Incognito
+  const name=hidden?'':names[id] || (identity.GameName?
+    identity.GameName+(identity.TagLine?'#'+identity.TagLine:''):'')
+  const card=hidden?'':identity.PlayerCardID
+  return {id,agent:player.CharacterID || '',state:player.CharacterSelectionState || '',
+    ready:!!player.IsReady,name,cardImage:typeof card==='string' && uuid.test(card)?
+      'https://media.valorant-api.com/playercards/'+card+'/wideart.png':'',
+    cardIcon:typeof card==='string' && uuid.test(card)?
+      'https://media.valorant-api.com/playercards/'+card+'/smallart.png':''}
+}
+export function valorantMap(maps,id){
+  const key=String(id || '').toLowerCase()
+  const map=(maps || []).find(m=>[m.uuid,m.mapUrl].some(v=>typeof v==='string' && v.toLowerCase()===key))
+  return map?{name:map.displayName,image:map.splash || map.listViewIcon || ''}:null
+}
 const agentType='01bb38e1-da47-4e6a-9b3d-945fe4655707'
 const skinType='e7c63390-eda7-46e0-bb7a-a6abdacd2433'
 const chromaType='3ad1b2b2-acdb-4524-852f-954a76ddae0a'
@@ -172,6 +191,33 @@ export async function executeValorant(command,sessionFactory=riotSession){
     if(!safeId(p?.CurrentPartyID))fail('Abre VALORANT para gestionar la sala')
     return glz('/parties/v1/parties/'+p.CurrentPartyID)
   }
+  const memberDetails=async players=>{
+    const ids=players.filter(p=>safeId(p.Subject) && !(p.PlayerIdentity || p.Identity)?.Incognito)
+      .map(p=>p.Subject).sort()
+    let names={}
+    if(ids.length){
+      const key=id+':'+ids.join(',')
+      const cached=profileCache.get(key)
+      if(cached && Date.now()-cached.time<60000)names=cached.names
+      else try{
+        const result=await pd('/name-service/v2/players','PUT',ids)
+        for(const p of Array.isArray(result)?result:[]){
+          if(p.Subject && p.GameName)names[p.Subject]=p.GameName+(p.TagLine?'#'+p.TagLine:'')
+        }
+        if(profileCache.size>100)profileCache.clear()
+        profileCache.set(key,{names,time:Date.now()})
+      }catch{}
+    }
+    return players.map(p=>valorantMember(p,names))
+  }
+  if(action==='valAlertState'){
+    const current=await missing(glz('/core-game/v1/players/'+id))
+    if(safeId(current?.MatchID))return {phase:'game'}
+    const p=await preg()
+    if(safeId(p?.MatchID))return {phase:'select',match:p.MatchID}
+    const pty=await party()
+    return {phase:pty.State==='MATCHMAKING'?'queue':'lobby'}
+  }
   const loadPath='/personalization/v2/players/'+id+'/playerloadout'
   if(action==='valState'){
     const current=await missing(glz('/core-game/v1/players/'+id))
@@ -181,13 +227,15 @@ export async function executeValorant(command,sessionFactory=riotSession){
       const match=await glz('/pregame/v1/matches/'+p.MatchID)
       const team=match.AllyTeam || match.Teams?.find(t=>t.Players?.some(x=>x.Subject===id))
       const agents=await agentsWithOwnership()
-      return {phase:'select',match:match.ID,agents,self:id,remaining:match.PhaseTimeRemainingNS,
-        team:(team?.Players || []).map(x=>({id:x.Subject,agent:x.CharacterID,state:x.CharacterSelectionState}))}
+      let map=null
+      try{map=valorantMap(await catalog('maps'),match.MapID)}catch{}
+      return {phase:'select',match:match.ID,agents,self:id,remaining:match.PhaseTimeRemainingNS,map,
+        team:await memberDetails(team?.Players || [])}
     }
     const pty=await party()
     return {phase:pty.State==='MATCHMAKING'?'queue':'lobby',self:id,queue:pty.MatchmakingData?.QueueID,
       queues:pty.EligibleQueues || [],owner:pty.Members?.some(x=>x.Subject===id && x.IsOwner),
-      members:(pty.Members || []).map(x=>({id:x.Subject,ready:x.IsReady}))}
+      members:await memberDetails(pty.Members || [])}
   }
   if(action==='valSelect' || action==='valLock'){
     if(!safeId(a))fail('Agente inválido')

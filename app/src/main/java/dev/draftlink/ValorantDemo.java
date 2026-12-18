@@ -8,7 +8,7 @@ final class ValorantDemo {
     private final JSONArray agents,skins,weapons;
     private final JSONArray queues=new JSONArray();
     private String phase="lobby",queue="unrated",selected="",invited="";
-    private long transition;
+    private long transition,selectedAt;
     private boolean locked;
     private final LongSupplier clock;
 
@@ -77,7 +77,7 @@ final class ValorantDemo {
     private void update(){
         if(transition==0 || clock.getAsLong()<transition)return;
         transition=0;
-        if(phase.equals("queue")){phase="select";selected="";locked=false;}
+        if(phase.equals("queue")){phase="select";selected="";locked=false;selectedAt=clock.getAsLong();}
         else if(phase.equals("select") && locked)phase="game";
     }
     synchronized JSONObject send(String action,Object a,Object b)throws JSONException{
@@ -87,14 +87,25 @@ final class ValorantDemo {
             case "valState":{
                 JSONObject state=new JSONObject().put("phase",phase).put("self","self").put("queue",queue)
                     .put("queues",queues).put("owner",true);
+                JSONArray members=new JSONArray();
+                String[] players={"Tú","Luna#EUW","Draco#MID"};
+                for(int i=0;i<players.length;i++)members.put(new JSONObject()
+                    .put("id",i==0?"self":"ally"+(i-1)).put("name",players[i])
+                    .put("cardImage","valorant/card-"+(i+1)+".png").put("ready",true));
+                state.put("members",members);
                 if(phase.equals("select")){
                     JSONArray team=new JSONArray();
                     team.put(new JSONObject().put("id","self").put("agent",selected)
+                        .put("name","Tú").put("cardImage","valorant/card-1.png")
                         .put("state",locked?"locked":selected.isEmpty()?"empty":"selected"));
                     String[] names={"Sage","Sova","Phoenix","Omen"};
                     for(int i=0;i<names.length;i++)team.put(new JSONObject().put("id","ally"+i)
+                        .put("name",i<2?players[i+1]:"Aliado "+(i+2))
+                        .put("cardImage","valorant/card-"+(i%3+1)+".png")
                         .put("agent",agent(names[i])).put("state","locked"));
-                    state.put("team",team).put("agents",agents);
+                    state.put("team",team).put("agents",agents)
+                        .put("map",new JSONObject().put("name","Ascent").put("image","valorant/map-ascent.png"))
+                        .put("remaining",Math.max(0,60000-(clock.getAsLong()-selectedAt))*1000000L);
                 }
                 if(!invited.isEmpty())state.put("invited",invited);
                 return state;

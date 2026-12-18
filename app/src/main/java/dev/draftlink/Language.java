@@ -14,6 +14,18 @@ final class Language {
     private static org.json.JSONObject runeNames;
     private static final Map<String,String> words=new HashMap<>();
     static {
+        words.put("Organiza tu equipo y busca partida.","Organize your team and find a match.");
+        words.put("Tu equipo","Your team");
+        words.put("Espacio libre","Empty slot");
+        words.put("Listo","Ready");
+        words.put("Aliado","Ally");
+        words.put("Mapa","Map");
+        words.put("Desconocido","Unknown");
+        words.put("Filtrar por rol","Filter by role");
+        words.put("Modo de juego","Game mode");
+        words.put("Jugar de nuevo","Play again");
+        words.put("Selecciona tu agente.","Select your agent.");
+        words.put("Búsqueda de partida","Match search");
         words.put("Duelista","Duelist");
         words.put("Favorito","Favorite");
         words.put("Avisos en segundo plano","Background alerts");

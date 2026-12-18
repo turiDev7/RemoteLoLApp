@@ -25,6 +25,26 @@ public final class ValorantActivity extends Activity {
     private ValorantDemo demo;
     private boolean active,busy;
     private boolean played;
+    private boolean alertStarted,permissionAsked;
+    private String phaseSeen="",agentRole="";
+    private long queueSince,selectDeadline;
+    private TextView clockText;
+    private TextView lockFooter;
+    private final DraftCountdown selectClock=new DraftCountdown();
+    private final Runnable clockTick=new Runnable(){
+        public void run(){
+            if(!active)return;
+            if(clockText!=null){
+                long ms=phaseSeen.equals("queue")?SystemClock.elapsedRealtime()-queueSince:
+                    Math.max(0,selectDeadline-SystemClock.elapsedRealtime());
+                long seconds=phaseSeen.equals("queue")?ms/1000:(ms+999)/1000;
+                clockText.setText(phaseSeen.equals("queue")?
+                    String.format(java.util.Locale.ROOT,"%02d:%02d",seconds/60,seconds%60):
+                    String.format(java.util.Locale.ROOT,"%d s",seconds));
+            }
+            timer.postDelayed(this,250);
+        }
+    };
     private final java.util.ArrayDeque<Runnable> pending=new java.util.ArrayDeque<>();
     private String previous="";
     private JSONObject last;
@@ -46,20 +66,25 @@ public final class ValorantActivity extends Activity {
             }
         }else bridge=QueueAlerts.connection;
         ScrollView scroll=new ScrollView(this);
-        scroll.setBackground(new Rift(this));
+        scroll.setBackground(new ValorantStyle.Backdrop());
         panel=new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(16),dp(20),dp(16),dp(20));
         scroll.addView(panel);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Rift.INK);
-        AppHeader bar=new AppHeader(this,()->{if(last!=null)render(last);});
+        AppHeader bar=new AppHeader(this,()->{if(last!=null)render(last);},true);
         root.addView(bar,-1,-2);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        lockFooter=tileText(Language.t("Fijar agente"),16,ValorantStyle.BASE);
+        lockFooter.setGravity(Gravity.CENTER);lockFooter.setBackground(ValorantStyle.frame(ValorantStyle.RED,ValorantStyle.RED,dp(8)));
+        LinearLayout.LayoutParams footer=new LinearLayout.LayoutParams(-1,dp(48));
+        footer.setMargins(dp(16),dp(6),dp(16),dp(10));root.addView(lockFooter,footer);
+        lockFooter.setVisibility(View.GONE);
         setContentView(root);
     }
-    @Override public void onResume(){super.onResume();active=true;timer.post(tick);}
-    @Override public void onPause(){active=false;timer.removeCallbacks(tick);super.onPause();}
-    @Override public void onDestroy(){timer.removeCallbacks(tick);worker.shutdownNow();images.shutdownNow();super.onDestroy();}
+    @Override public void onResume(){super.onResume();active=true;timer.post(tick);timer.post(clockTick);}
+    @Override public void onPause(){active=false;timer.removeCallbacks(tick);timer.removeCallbacks(clockTick);super.onPause();}
+    @Override public void onDestroy(){timer.removeCallbacks(tick);timer.removeCallbacks(clockTick);worker.shutdownNow();images.shutdownNow();super.onDestroy();}
     private TextView label(String s,int size,int color){
         TextView t=Rift.text(this,s,size,color);t.setPadding(0,dp(8),0,dp(8));panel.addView(t);return t;
     }
@@ -74,12 +99,48 @@ public final class ValorantActivity extends Activity {
         if(bridge==null && demo==null){finish();return;}
         if(!busy)send("valState",null,null,data->{
             if(data.has("error")){if(info!=null)info.setText(data.optString("error"));else{
-                panel.removeAllViews();label("VALORANT",30,Rift.GOLD);
+                panel.removeAllViews();label("REMOTEQUEUE",30,Rift.GOLD);
                 info=label(data.optString("error"),16,Rift.IVORY);
                 button("Volver a juegos",this::finish);
-            }}else if(!previous.equals(data.toString())){previous=data.toString();render(data);}
+            }}else{
+                String phase=data.optString("phase");
+                if(!phase.equals(phaseSeen)){
+                    if(phase.equals("queue"))queueSince=SystemClock.elapsedRealtime();
+                    if(phase.equals("select")){
+                        if(demo!=null)Toast.makeText(this,Language.t("¡Partida encontrada!"),Toast.LENGTH_SHORT).show();
+                        else ValorantAlerts.found(this,data.optString("match"));
+                    }
+                    if(!phase.equals("select"))selectClock.clear();
+                    if(!phase.equals("queue") && alertStarted){
+                        ValorantAlerts.stop(this);alertStarted=false;
+                    }
+                    phaseSeen=phase;
+                }
+                long ns=data.optLong("remaining",-1);
+                selectDeadline=phase.equals("select")?selectClock.update(data.optString("match","select"),
+                    ns<0?-1:ns/1000000,SystemClock.elapsedRealtime()):0;
+                if(demo==null && phase.equals("queue"))ensureQueueAlerts();
+                JSONObject signature;
+                try{signature=new JSONObject(data.toString());signature.remove("remaining");}
+                catch(JSONException e){signature=data;}
+                if(!previous.equals(signature.toString())){previous=signature.toString();render(data);}
+            }
         });
         timer.removeCallbacks(tick);timer.postDelayed(tick,1800);
+    }
+    private void ensureQueueAlerts(){
+        if(alertStarted || !active)return;
+        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
+            if(!permissionAsked){
+                permissionAsked=true;requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},83);
+            }
+            return;
+        }
+        alertStarted=ValorantAlerts.start(this);
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code==83 && results.length>0 && results[0]==0 && phaseSeen.equals("queue"))ensureQueueAlerts();
     }
     private void send(String action,Object a,Object b,Consumer<JSONObject> callback){
         if(bridge==null && demo==null)return;
@@ -105,67 +166,237 @@ public final class ValorantActivity extends Activity {
             });
         });
     }
-    private void render(JSONObject data){
-        last=data;
-        panel.removeAllViews();
-        label(demo!=null?"REMOTEQUEUE  /  VALORANT  /  DEMO":"REMOTEQUEUE  /  VALORANT",14,Rift.GOLD);
-        String phase=data.optString("phase");
-        status=label(phase.equals("game")?"En partida":phase.equals("select")?"Selección de agente":phase.equals("queue")?"En cola":"Sala",28,Rift.IVORY);
-        status.setText(Language.t(status.getText().toString()));
-        info=label("",15,Rift.GOLD);
-        if(phase.equals("game")){
-            played=true;
-            label(Language.t("Partida en curso"),18,Rift.GOLD);
-            if(demo!=null){
-                button("Finalizar partida de prueba",()->send("valDemoFinish",null,null,null));
-                button("Salir de la demo",this::finish);
-            }else button("Desconectar",this::disconnect);
-            return;
-        }else if(phase.equals("select")){
-            JSONArray team=data.optJSONArray("team"),agents=data.optJSONArray("agents");
-            for(int i=0;team!=null && i<team.length();i++){
-                JSONObject p=team.optJSONObject(i),agent=find(agents,p.optString("agent"));
-                label((p.optString("id").equals(data.optString("self"))?"Tú":"Aliado "+(i+1))+
-                    " · "+(agent==null?Language.t("Sin elegir"):agent.optString("name"))+" · "+selectionState(p.optString("state")),16,Rift.IVORY);
-                if(agent!=null){ImageView icon=new ImageView(this);panel.addView(icon,dp(48),dp(48));load(icon,agent.optString("image"));}
-            }
-            button("Elegir agente",()->agentPicker(agents,item->send("valSelect",item.optString("id"),null,null)));
-            JSONObject self=null;
-            for(int i=0;team!=null && i<team.length();i++)if(team.optJSONObject(i).optString("id").equals(data.optString("self")))self=team.optJSONObject(i);
-            if(self!=null && self.optString("state").equals("selected")){
-                String agent=self.optString("agent");
-                button("Fijar agente",()->send("valLock",agent,null,null));
-            }
-        }else{
-            label(Language.t("Cola: ")+modeName(data.optString("queue")),16,Rift.IVORY);
-            if(demo!=null && data.has("invited"))
-                label(Language.t("Invitación de ")+data.optString("invited"),14,Rift.GOLD);
-            if(phase.equals("queue")){
-                played=false;
-                button("Cancelar búsqueda",()->send("valCancel",null,null,null));
-            }
-            else{
-                JSONArray queues=data.optJSONArray("queues");
-                if(queues!=null && data.optBoolean("owner")){
-                    button("Modos de juego",()->showModes(queues,data.optString("queue")));
-                }
-                if(played)button("Play again · Jugar de nuevo",()->{
-                    played=false;send("valQueue",null,null,null);
-                });
-                else button("Buscar partida",()->send("valQueue",null,null,null));
-                button("Invitar amigos",()->send("valFriends",null,null,r->{
-                    if(r.has("error")){Toast.makeText(this,r.optString("error"),1).show();return;}
-                    JSONArray friends=r.optJSONArray("friends");
-                    if(friends!=null)Picker.show(this,"Invitar a la sala",friends,false,f->send("valInvite",f.optString("id"),null,null));
-                }));
-            }
-            button("Colección de aspectos",()->send("valCollection",null,null,r->{
-                if(r.has("error")){Toast.makeText(this,r.optString("error"),1).show();return;}
-                skinCollection(r.optJSONArray("weapons"));
-            }));
+    private TextView heading(String text,int size,int color){
+        TextView t=Rift.text(this,Language.t(text),size,color);
+        t.setTypeface(Typeface.create("sans-serif",size>=22?Typeface.BOLD:Typeface.NORMAL));
+        t.setPadding(0,dp(5),0,dp(5));panel.addView(t);return t;
+    }
+    private void gap(int height){panel.addView(new View(this),-1,dp(height));}
+    private void action(String text,boolean primary,Runnable run){
+        TextView t=Rift.text(this,Language.t(text),16,primary?ValorantStyle.BASE:ValorantStyle.WHITE);
+        t.setTypeface(Typeface.DEFAULT_BOLD);t.setGravity(Gravity.CENTER);
+        t.setBackground(ValorantStyle.frame(primary?ValorantStyle.RED:ValorantStyle.PANEL,
+            primary?ValorantStyle.RED:ValorantStyle.LINE,dp(8)));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(48));lp.topMargin=dp(8);
+        panel.addView(t,lp);t.setOnClickListener(v->run.run());
+    }
+    private void secondaryPair(String first,Runnable a,String second,Runnable b){
+        LinearLayout row=new LinearLayout(this);panel.addView(row);
+        String[] names={first,second};Runnable[] actions={a,b};
+        for(int i=0;i<2;i++){
+            TextView t=tileText(Language.t(names[i]),14,ValorantStyle.WHITE);
+            t.setGravity(Gravity.CENTER);t.setBackground(ValorantStyle.frame(ValorantStyle.PANEL,ValorantStyle.LINE,dp(8)));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(46),1);
+            lp.setMargins(i==0?0:dp(4),dp(8),i==0?dp(4):0,0);row.addView(t,lp);
+            Runnable run=actions[i];t.setOnClickListener(v->run.run());
         }
-        button(demo!=null?"Salir de la demo":"Volver a juegos",this::finish);
-        if(demo==null)button("Desconectar",this::disconnect);
+    }
+    private void backLink(){
+        TextView t=tileText(Language.t(demo!=null?"Salir de la demo":"Volver a juegos"),13,ValorantStyle.MUTED);
+        t.setGravity(Gravity.CENTER);panel.addView(t,-1,dp(42));t.setOnClickListener(v->finish());
+    }
+    private void invite(){
+        send("valFriends",null,null,r->{
+            if(r.has("error")){Toast.makeText(this,r.optString("error"),1).show();return;}
+            JSONArray friends=r.optJSONArray("friends");
+            if(friends!=null)Picker.show(this,"Invitar a la sala",friends,false,f->send("valInvite",f.optString("id"),null,null));
+        });
+    }
+    private void collection(){
+        send("valCollection",null,null,r->{
+            if(r.has("error")){Toast.makeText(this,r.optString("error"),1).show();return;}
+            skinCollection(r.optJSONArray("weapons"));
+        });
+    }
+    private TextView tileText(String text,int size,int color){
+        TextView t=Rift.text(this,text,size,color);
+        t.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));return t;
+    }
+    private View memberCard(JSONObject p,boolean self,JSONObject agent){
+        FrameLayout card=new FrameLayout(this);
+        card.setBackground(ValorantStyle.frame(ValorantStyle.PANEL,self?ValorantStyle.RED:ValorantStyle.LINE,dp(8)));
+        card.setClipToOutline(true);
+        if(p!=null && !p.optString("cardImage").isEmpty()){
+            ImageView banner=new ImageView(this);banner.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            banner.setAlpha(.32f);card.addView(banner,new FrameLayout.LayoutParams(-1,-1));load(banner,p.optString("cardImage"));
+        }
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(8),dp(6),dp(8),dp(6));
+        card.addView(row,new FrameLayout.LayoutParams(-1,-1));
+        ImageView icon=new ImageView(this);icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        icon.setBackground(ValorantStyle.frame(ValorantStyle.BASE,ValorantStyle.LINE,dp(5)));icon.setClipToOutline(true);
+        row.addView(icon,dp(38),dp(42));
+        if(p!=null){
+            if(agent!=null)load(icon,agent.optString("image"));
+            else if(!p.optString("cardIcon").isEmpty())load(icon,p.optString("cardIcon"));
+            else if(!p.optString("cardImage").isEmpty())load(icon,p.optString("cardImage"));
+        }
+        LinearLayout text=new LinearLayout(this);text.setOrientation(LinearLayout.VERTICAL);
+        text.setPadding(dp(7),0,0,0);row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
+        String name=p==null?Language.t("Espacio libre"):p.optString("name");
+        if(name.isEmpty())name=Language.t(self?"Tú":"Aliado");
+        TextView title=tileText(name,14,ValorantStyle.WHITE);title.setSingleLine();title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        text.addView(title);
+        String sub=p==null?"+":agent!=null?agent.optString("name")+" · "+selectionState(p.optString("state")):
+            p.optString("state").isEmpty()?Language.t("Listo"):selectionState(p.optString("state"));
+        TextView detail=Rift.text(this,sub,11,self?ValorantStyle.RED:ValorantStyle.MUTED);
+        detail.setTypeface(Typeface.DEFAULT);
+        detail.setSingleLine();detail.setEllipsize(android.text.TextUtils.TruncateAt.END);text.addView(detail);
+        return card;
+    }
+    private void roster(JSONArray members,String self,JSONArray agents){
+        LinearLayout row=null;
+        int count=agents==null?5:Math.min(5,members==null?0:members.length());
+        for(int i=0;i<count;i++){
+            if(i%2==0){row=new LinearLayout(this);panel.addView(row);}
+            JSONObject p=members==null?null:members.optJSONObject(i);
+            JSONObject agent=p==null?null:find(agents,p.optString("agent"));
+            View card=memberCard(p,p!=null && self.equals(p.optString("id")),agent);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(68),1);
+            lp.setMargins(0,dp(4),dp(6),dp(4));row.addView(card,lp);
+            if(i==count-1 && i%2==0)row.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+        }
+    }
+    private void render(JSONObject data){
+        last=data;panel.removeAllViews();clockText=null;
+        if(lockFooter!=null){lockFooter.setVisibility(View.GONE);lockFooter.setOnClickListener(null);}
+        String phase=data.optString("phase");
+        status=heading(phase.equals("game")?"En partida":phase.equals("select")?"Selección de agente":
+            phase.equals("queue")?"En cola":"Sala",28,ValorantStyle.WHITE);
+        View accent=new View(this);accent.setBackgroundColor(ValorantStyle.RED);panel.addView(accent,dp(42),dp(3));
+        gap(8);info=heading("",14,ValorantStyle.MUTED);
+        if(phase.equals("game")){
+            played=true;info.setText(Language.t("Partida en curso"));
+            if(demo!=null)action("Finalizar partida de prueba",true,()->send("valDemoFinish",null,null,null));
+            else action("Desconectar",false,this::disconnect);
+        }else if(phase.equals("select")){
+            renderSelection(data);
+        }else if(phase.equals("queue")){
+            info.setText(Language.t("Buscando partida"));
+            heading(modeName(data.optString("queue")),18,ValorantStyle.WHITE);
+            FrameLayout radar=new FrameLayout(this);panel.addView(radar,-1,dp(240));
+            radar.addView(new ValorantStyle.Radar(this),new FrameLayout.LayoutParams(-1,-1));
+            clockText=tileText("00:00",38,ValorantStyle.WHITE);clockText.setGravity(Gravity.CENTER);
+            radar.addView(clockText,new FrameLayout.LayoutParams(-1,dp(62),Gravity.CENTER));
+            action("Cancelar búsqueda",false,()->send("valCancel",null,null,null));
+            action("Colección de aspectos",false,this::collection);
+        }else{
+            info.setText(Language.t("Organiza tu equipo y busca partida."));
+            JSONArray queues=data.optJSONArray("queues");
+            TextView mode=tileText(Language.t("Modo de juego")+"  ·  "+modeName(data.optString("queue"))+"  ▾",16,ValorantStyle.WHITE);
+            mode.setPadding(dp(12),0,dp(12),0);mode.setGravity(Gravity.CENTER_VERTICAL);
+            mode.setBackground(ValorantStyle.frame(ValorantStyle.PANEL,ValorantStyle.LINE,dp(8)));
+            panel.addView(mode,-1,dp(54));
+            if(queues!=null && data.optBoolean("owner"))mode.setOnClickListener(v->showModes(queues,data.optString("queue")));
+            JSONArray members=data.optJSONArray("members");
+            heading(Language.t("Tu equipo")+"  ("+(members==null?0:members.length())+"/5)",18,ValorantStyle.WHITE);
+            roster(members,data.optString("self"),null);
+            if(demo!=null && data.has("invited"))heading(Language.t("Invitación de ")+data.optString("invited"),14,ValorantStyle.MUTED);
+            action(played?"Jugar de nuevo":"Buscar partida",true,()->{played=false;send("valQueue",null,null,null);});
+            secondaryPair("Invitar amigos",this::invite,"Colección de aspectos",this::collection);
+        }
+        backLink();
+        if(demo==null && phase.equals("lobby"))action("Desconectar",false,this::disconnect);
+    }
+    private void renderSelection(JSONObject data){
+        JSONObject map=data.optJSONObject("map");
+        FrameLayout banner=new FrameLayout(this);
+        banner.setBackground(ValorantStyle.frame(ValorantStyle.PANEL,ValorantStyle.LINE,dp(8)));
+        banner.setClipToOutline(true);panel.addView(banner,-1,dp(115));
+        if(map!=null){
+            ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            banner.addView(image,new FrameLayout.LayoutParams(-1,-1));load(image,map.optString("image"));
+        }
+        LinearLayout overlay=new LinearLayout(this);overlay.setGravity(Gravity.CENTER_VERTICAL);
+        overlay.setPadding(dp(10),0,dp(10),0);overlay.setBackgroundColor(0xb5101319);
+        banner.addView(overlay,new FrameLayout.LayoutParams(-1,dp(36),Gravity.BOTTOM));
+        TextView mapName=tileText(Language.t("Mapa")+" · "+(map==null?Language.t("Desconocido"):map.optString("name")),16,ValorantStyle.WHITE);
+        overlay.addView(mapName,new LinearLayout.LayoutParams(0,-2,1));
+        if(data.has("remaining") && !data.isNull("remaining")){
+            clockText=tileText("",18,ValorantStyle.RED);overlay.addView(clockText);
+        }
+        JSONArray team=data.optJSONArray("team"),agents=data.optJSONArray("agents");
+        heading("Tu equipo",18,ValorantStyle.WHITE);
+        compactRoster(team,data.optString("self"),agents);
+        heading("Filtrar por rol",16,ValorantStyle.MUTED);
+        HorizontalScrollView strip=new HorizontalScrollView(this);
+        strip.setHorizontalScrollBarEnabled(false);
+        LinearLayout tabs=new LinearLayout(this);strip.addView(tabs);panel.addView(strip);
+        for(String role:ValorantAgents.ROLES){
+            TextView tab=tileText(Language.t(agentRoleLabel(role)),13,role.equals(agentRole)?ValorantStyle.BASE:ValorantStyle.WHITE);
+            tab.setGravity(Gravity.CENTER);tab.setPadding(dp(12),0,dp(12),0);
+            tab.setBackground(ValorantStyle.frame(role.equals(agentRole)?ValorantStyle.RED:ValorantStyle.PANEL,
+                role.equals(agentRole)?ValorantStyle.RED:ValorantStyle.LINE,dp(18)));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(36));lp.rightMargin=dp(6);
+            tabs.addView(tab,lp);
+            tab.setOnClickListener(v->{agentRole=role;render(data);});
+        }
+        java.util.Set<String> occupied=new java.util.HashSet<>();
+        JSONObject self=null;
+        for(int i=0;team!=null && i<team.length();i++){
+            JSONObject player=team.optJSONObject(i);
+            if(data.optString("self").equals(player.optString("id")))self=player;
+            else if("locked".equals(player.optString("state")))occupied.add(player.optString("agent"));
+        }
+        java.util.List<JSONObject> items=ValorantAgents.filter(agents,agentRole);
+        LinearLayout row=null;
+        for(int i=0;i<items.size();i++){
+            if(i%4==0){row=new LinearLayout(this);panel.addView(row);}
+            JSONObject item=items.get(i);
+            boolean available=item.optBoolean("available",true) && !occupied.contains(item.optString("id"));
+            boolean selected=self!=null && self.optString("agent").equals(item.optString("id"));
+            LinearLayout tile=new LinearLayout(this);tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER);tile.setPadding(dp(3),dp(4),dp(3),dp(4));
+            tile.setBackground(ValorantStyle.frame(selected?ValorantStyle.DARK_RED:ValorantStyle.PANEL,
+                selected?ValorantStyle.RED:ValorantStyle.LINE,dp(7)));
+            ImageView icon=new ImageView(this);icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            icon.setAlpha(available?1f:.38f);tile.addView(icon,-1,dp(54));load(icon,item.optString("image"));
+            TextView name=tileText(item.optString("name")+(available?"":" 🔒"),12,ValorantStyle.WHITE);
+            name.setGravity(Gravity.CENTER);name.setSingleLine();tile.addView(name);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(87),1);
+            lp.setMargins(dp(2),dp(4),dp(2),dp(4));row.addView(tile,lp);
+            if(available && (self==null || !"locked".equals(self.optString("state"))))
+                tile.setOnClickListener(v->send("valSelect",item.optString("id"),null,null));
+        }
+        if(items.size()%4!=0 && row!=null)for(int j=items.size()%4;j<4;j++){
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(87),1);
+            lp.setMargins(dp(2),dp(4),dp(2),dp(4));row.addView(new View(this),lp);
+        }
+        if(self!=null && "selected".equals(self.optString("state")) && lockFooter!=null){
+            String agent=self.optString("agent");lockFooter.setVisibility(View.VISIBLE);
+            lockFooter.setText(Language.t("Fijar agente"));
+            lockFooter.setOnClickListener(v->send("valLock",agent,null,null));
+        }
+    }
+    private void compactRoster(JSONArray team,String self,JSONArray agents){
+        LinearLayout row=new LinearLayout(this);panel.addView(row);
+        for(int i=0;team!=null && i<Math.min(5,team.length());i++){
+            JSONObject player=team.optJSONObject(i),agent=find(agents,player.optString("agent"));
+            boolean mine=self.equals(player.optString("id"));
+            FrameLayout card=new FrameLayout(this);
+            card.setBackground(ValorantStyle.frame(ValorantStyle.PANEL,mine?ValorantStyle.RED:ValorantStyle.LINE,dp(6)));
+            card.setClipToOutline(true);
+            if(!player.optString("cardImage").isEmpty()){
+                ImageView banner=new ImageView(this);banner.setAlpha(.3f);
+                banner.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                card.addView(banner,new FrameLayout.LayoutParams(-1,-1));load(banner,player.optString("cardImage"));
+            }
+            LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);col.setGravity(Gravity.CENTER);
+            card.addView(col,new FrameLayout.LayoutParams(-1,-1));
+            ImageView icon=new ImageView(this);col.addView(icon,dp(38),dp(38));
+            if(agent!=null)load(icon,agent.optString("image"));
+            else if(!player.optString("cardIcon").isEmpty())load(icon,player.optString("cardIcon"));
+            TextView name=tileText(mine?Language.t("Tú"):player.optString("name",Language.t("Aliado")),10,
+                mine?ValorantStyle.RED:ValorantStyle.WHITE);
+            name.setGravity(Gravity.CENTER);name.setSingleLine();name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            col.addView(name,-1,-2);
+            if(agent!=null){
+                TextView selected=Rift.text(this,agent.optString("name"),10,ValorantStyle.MUTED);
+                selected.setTypeface(Typeface.DEFAULT);selected.setGravity(Gravity.CENTER);selected.setSingleLine();col.addView(selected);
+            }
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(78),1);
+            lp.setMargins(0,dp(4),dp(4),dp(4));row.addView(card,lp);
+        }
     }
     private void disconnect(){
         setResult(RESULT_FIRST_USER);finish();

@@ -16,10 +16,13 @@ final class AppHeader extends LinearLayout {
     private final android.view.View flag;
     private boolean compact;
     AppHeader(Context context,Runnable languageChanged){
+        this(context,languageChanged,false);
+    }
+    AppHeader(Context context,Runnable languageChanged,boolean tactical){
         super(context);
         setGravity(Gravity.CENTER_VERTICAL);
         setPadding(dp(16),dp(10),dp(16),dp(8));
-        setBackgroundColor(Rift.INK);
+        setBackgroundColor(tactical?ValorantStyle.BASE:Rift.INK);
         github=new ImageButton(context);
         github.setImageResource(R.drawable.ic_github);
         github.setScaleType(android.widget.ImageView.ScaleType.CENTER);
@@ -33,15 +36,21 @@ final class AppHeader extends LinearLayout {
             }
         });
         addView(github,dp(48),dp(48));
-        addView(new MenuAccent(context,Rift.GOLD,false),new LayoutParams(0,dp(8),1));
+        addView(new MenuAccent(context,tactical?ValorantStyle.RED:Rift.GOLD,false),new LayoutParams(0,dp(8),1));
         brand=new LinearLayout(context);
         brand.setOrientation(VERTICAL);brand.setGravity(Gravity.CENTER);
-        brand.addView(new MenuAccent(context,Rift.BLUE,true),dp(20),dp(20));
-        title=Rift.text(context,"REMOTEQUEUE",21,Rift.GOLD);
+        if(tactical){
+            android.widget.ImageView logo=new android.widget.ImageView(context);
+            logo.setImageResource(R.drawable.riftbeacon);
+            logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            brand.addView(logo,dp(26),dp(26));
+        }else brand.addView(new MenuAccent(context,Rift.BLUE,true),dp(20),dp(20));
+        title=Rift.text(context,"REMOTEQUEUE",21,tactical?ValorantStyle.WHITE:Rift.GOLD);
+        if(tactical)title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         title.setLetterSpacing(.10f);title.setGravity(Gravity.CENTER);
         title.setPadding(dp(3),0,dp(3),0);brand.addView(title,-2,-2);
         addView(brand,-2,-2);
-        addView(new MenuAccent(context,Rift.GOLD,false),new LayoutParams(0,dp(8),1));
+        addView(new MenuAccent(context,tactical?ValorantStyle.RED:Rift.GOLD,false),new LayoutParams(0,dp(8),1));
         flag=Language.flagButton(context,languageChanged);
         addView(flag,dp(48),dp(38));
     }

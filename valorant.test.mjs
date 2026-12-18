@@ -1,9 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {executeValorant,ownedSkinOptions,weaponCollection,agentRole} from './valorant.mjs'
+import {executeValorant,ownedSkinOptions,weaponCollection,agentRole,valorantMember,valorantMap} from './valorant.mjs'
 
 const id='11111111-1111-1111-1111-111111111111'
 const partyId='22222222-2222-2222-2222-222222222222'
+test('shows available player cards and map metadata without exposing incognito identities',()=>{
+  const member=valorantMember({Subject:id,PlayerIdentity:{PlayerCardID:partyId}},{[id]:'Luna#EUW'})
+  assert.equal(member.name,'Luna#EUW')
+  assert.match(member.cardImage,/wideart\.png$/)
+  assert.match(member.cardIcon,/smallart\.png$/)
+  const hidden=valorantMember({Subject:id,PlayerIdentity:{Incognito:true,PlayerCardID:partyId}},{[id]:'Luna'})
+  assert.equal(hidden.name,'')
+  assert.equal(hidden.cardImage,'')
+  assert.deepEqual(valorantMap([{uuid:partyId,mapUrl:'/Game/Maps/Ascent/Ascent',
+    displayName:'Ascent',splash:'image'}],'/game/maps/ascent/ascent'),{name:'Ascent',image:'image'})
+  assert.equal(valorantMap([],null),null)
+})
+test('reports match found for background search without loading the catalog',async()=>{
+  const session=async()=>({id,remote:async(host,path)=>{
+    if(path.startsWith('/core-game/'))throw Error('Valorant HTTP 404')
+    if(path.startsWith('/pregame/'))return {MatchID:partyId}
+    throw Error('Unexpected request')
+  }})
+  assert.deepEqual(await executeValorant({action:'valAlertState'},session),{phase:'select',match:partyId})
+})
 test('maps agent roles independently of the catalog language',()=>{
   assert.equal(agentRole({uuid:'DBE8757E-9E92-4ED4-B39F-9DFC589691D4',displayName:'Duelista'}),'Duelist')
   assert.equal(agentRole({uuid:'1b47567f-8f7b-444b-aae3-b0c634622d10'}),'Initiator')
