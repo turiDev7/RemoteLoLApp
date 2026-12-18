@@ -16,7 +16,7 @@ public class MainActivity extends Activity {
     };
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler timer = new Handler(Looper.getMainLooper());
-    private LinearLayout panel,dock;
+    private LinearLayout panel,dock,root;
     private CheckBox autoAccept;
     private final java.util.ArrayDeque<Runnable> waiting=new java.util.ArrayDeque<>();
     private TextView status, info;
@@ -106,7 +106,7 @@ public class MainActivity extends Activity {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(16), dp(20), dp(16), dp(14));
         scroll.addView(panel);
-        LinearLayout root=new LinearLayout(this);
+        root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Rift.INK);
         autoAccept=new CheckBox(this);
@@ -200,28 +200,54 @@ public class MainActivity extends Activity {
         return b;
     }
     private void connectionButton(String title,int icon,boolean accent,Runnable action){
-        Button b=button(title,action);
-        b.setAllCaps(false);
-        b.setBackground(ConnectionStyle.background(this,accent));
-        b.setTextColor(accent?Rift.IVORY:Rift.GOLD);
-        b.setPadding(dp(18),0,dp(18),0);
+        LinearLayout b=new LinearLayout(this);
         b.setGravity(Gravity.CENTER);
+        b.setMinimumHeight(dp(54));
+        b.setPadding(dp(12),0,dp(12),0);
+        b.setBackground(ConnectionStyle.background(this,accent));
+        b.setFocusable(true);
+        b.setContentDescription(Language.t(title));
+        b.setOnClickListener(v->action.run());
+        b.setAccessibilityDelegate(new View.AccessibilityDelegate(){
+            @Override public void onInitializeAccessibilityNodeInfo(View host,android.view.accessibility.AccessibilityNodeInfo info){
+                super.onInitializeAccessibilityNodeInfo(host,info);
+                info.setClassName("android.widget.Button");
+            }
+        });
         if(icon!=0){
-            b.setCompoundDrawablesWithIntrinsicBounds(icon,0,0,0);
-            b.setCompoundDrawablePadding(dp(8));
+            ImageView image=new ImageView(this);
+            image.setImageResource(icon);
+            if(accent)image.setColorFilter(Rift.IVORY);
+            image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            b.addView(image,dp(24),dp(24));
+            View separator=new View(this);separator.setBackgroundColor(0x887db7b7);
+            LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),dp(23));
+            line.setMargins(dp(10),0,dp(10),0);b.addView(separator,line);
         }
+        TextView text=new TextView(this);
+        text.setText(Language.t(title));text.setTextColor(accent?Rift.IVORY:Rift.GOLD);
+        text.setTextSize(17);text.setTypeface(android.graphics.Typeface.SERIF,accent?1:0);
+        text.setGravity(Gravity.CENTER);
+        text.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        b.addView(text,-2,-2);add(b);
     }
     private void connectionCaption(String text){
-        TextView caption=label(text,16,Rift.IVORY);
+        TextView caption=label(Language.t(text).replace(". ",".\n"),text.startsWith("Haz doble")?14:16,Rift.IVORY);
         caption.setGravity(Gravity.CENTER);
         caption.setTypeface(android.graphics.Typeface.SERIF);
         caption.setPadding(dp(8),dp(8),dp(8),dp(8));
     }
     private void clear() {
         placeAutoAccept(false);
+        root.setBackgroundColor(Rift.INK);
+        headerRow.setBackgroundColor(Rift.INK);
         headerRow.setVisibility(View.VISIBLE);
         status.setVisibility(View.VISIBLE);
         status.setGravity(Gravity.START);
+        status.setTextSize(34);
+        LinearLayout.LayoutParams statusParams=(LinearLayout.LayoutParams)status.getLayoutParams();
+        statusParams.topMargin=0;status.setLayoutParams(statusParams);
+        info.setVisibility(View.VISIBLE);
         dock.setBackgroundColor(0xff020a13);
         dock.removeAllViews();panel.removeViews(2,panel.getChildCount()-2);
         View scroll=(View)panel.getParent();
@@ -272,17 +298,31 @@ public class MainActivity extends Activity {
         busy = false;
         previous = "";
         clear();
+        root.setBackground(new HomeBackdrop(this));
+        headerRow.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        ((View)panel.getParent()).setBackgroundColor(android.graphics.Color.TRANSPARENT);
         status.setText(Language.t("Conecta tu PC"));
         status.setGravity(Gravity.CENTER);
+        status.setTextSize(36);
+        LinearLayout.LayoutParams statusParams=(LinearLayout.LayoutParams)status.getLayoutParams();
+        statusParams.topMargin=dp(36);status.setLayoutParams(statusParams);
         info.setText(Language.t(""));
+        info.setVisibility(View.GONE);
         connectionCaption("Haz doble clic en la D de la bandeja de Windows. Usa la misma red que tu PC.");
         connectionButton("Escanear código QR",R.drawable.ic_qr,true, () -> {
             if (checkSelfPermission(android.Manifest.permission.CAMERA)!=0)
                 requestPermissions(new String[]{android.Manifest.permission.CAMERA},7);
             else scan();
         });
+        LinearLayout divider=new LinearLayout(this);divider.setGravity(Gravity.CENTER_VERTICAL);
+        divider.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
+        divider.addView(new MenuAccent(this,Rift.GOLD,true),dp(12),dp(12));
+        divider.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
+        add(divider);
         connectionCaption("O introduce el PIN de 8 cifras");
         EditText code = field("0000 0000",false);
+        LinearLayout.LayoutParams codeParams=(LinearLayout.LayoutParams)code.getLayoutParams();
+        codeParams.setMargins(dp(10),0,dp(10),dp(10));code.setLayoutParams(codeParams);
         code.setBackground(ConnectionStyle.background(this,false));
         code.setMinHeight(dp(54));
         code.setTextColor(Rift.IVORY);code.setHintTextColor(0xff9db7c2);
@@ -296,7 +336,7 @@ public class MainActivity extends Activity {
             code.setText(Language.t(""));
             connect(pin);
         });
-        if(new PairStore(this).load()!=null)button("Reconectar PC guardado",()->reconnectSaved(true));
+        if(new PairStore(this).load()!=null)connectionButton("Reconectar PC guardado",0,false,()->reconnectSaved(true));
         connectionButton("Probar sin PC (Demo)",R.drawable.ic_gamepad,false,()->{if(!busy)showDemoGames();});
         connectionButton("Buscar actualizaciones",R.drawable.ic_refresh,false,()->{if(updates!=null)updates.check(true);});
     }
