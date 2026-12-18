@@ -54,7 +54,8 @@ final class Language {
             "Probar sin PC|Try without a PC\nProbar sin PC (Demo)|Try without a PC (Demo)\nNo se pudo abrir GitHub.|Could not open GitHub.\nBuscar actualizaciones|Check for updates\nDesconectar|Disconnect\n"+
             "Elige un juego|Choose a game\nPC conectado|PC connected\nCambiar juego|Change game\n"+
             "Autoaceptar partidas|Automatically accept matches\nAutoaceptando partida…|Automatically accepting match…\n"+
-            "¡Partida encontrada!|Match found!\nHay una confirmación de partida disponible.|A match confirmation is available.\n"+
+            "¡Partida encontrada!|Match found!\nPartida encontrada|Match found\nAcepta o rechaza desde aquí|Accept or decline here\nNo se pudo responder a la partida|Could not respond to the match\n"+
+            "Hay una confirmación de partida disponible.|A match confirmation is available.\n"+
             "Partida aceptada|Match accepted\nLa confirmación se ha enviado.|The confirmation was sent.\n"+
             "Selección de campeón|Champ Select\nHas entrado en la selección de campeón.|You have entered champion select.\n"+
             "En partida|In game\nPartida en curso|Match in progress\nModos de juego|Game modes\nCompetitivo|Competitive\n"+
@@ -162,6 +163,7 @@ final class Language {
             .setSingleChoiceItems(new String[]{"English","Español"},english?0:1,(d,i)->{
                 english=i==0;
                 c.getSharedPreferences("language",0).edit().putBoolean("english",english).apply();
+                QueueAlerts.languageChanged(c);
                 d.dismiss();changed.run();
             }).setNegativeButton(t("Cancelar"),null).show();
     }

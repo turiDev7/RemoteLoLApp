@@ -155,8 +155,9 @@ final class Bridge {
             http.setSSLSocketFactory(sockets);
             http.setHostnameVerifier((host,session)->true); // Certificate identity is verified by its pinned SHA-256.
             http.setInstanceFollowRedirects(false);
-            http.setConnectTimeout(action.equals("ping")?1500:3500);
-            http.setReadTimeout(action.equals("ping")?2500:action.startsWith("val")?22000:6500);
+            boolean notification="notification".equals(b);
+            http.setConnectTimeout(notification?2000:action.equals("ping")?1500:3500);
+            http.setReadTimeout(notification?3500:action.equals("ping")?2500:action.startsWith("val")?22000:6500);
             http.setRequestMethod("POST");
             http.setDoOutput(true);
             http.setRequestProperty("Authorization", "Bearer " + token);

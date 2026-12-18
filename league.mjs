@@ -346,7 +346,7 @@ export async function execute(api,{action,a,b}) {
   if(phase==='ReadyCheck' && ['accept','decline'].includes(action)){
     if(b==='notification'){
       const check=await get('/lol-matchmaking/v1/ready-check')
-      if(check.state!=='InProgress'||(check.playerResponse && check.playerResponse!=='None'))
+      if(check?.state!=='InProgress'||(check.playerResponse && !['None','Pending'].includes(check.playerResponse)))
         throw Error('Acción caducada')
     }
     return post('/lol-matchmaking/v1/ready-check/'+action)

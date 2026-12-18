@@ -136,6 +136,17 @@ test('report phase and only offer unanswered ready checks to the monitor',async(
   assert.deepEqual(await execute(api('ReadyCheck'),{action:'readyStatus'}),{phase:'ReadyCheck',pending:true})
   assert.deepEqual(await execute(api('ReadyCheck','Accepted'),{action:'readyStatus'}),{phase:'ReadyCheck',pending:false,accepted:true})
   await assert.rejects(execute(api('ReadyCheck','Accepted'),{action:'accept',b:'notification'}))
+  for(const action of ['accept','decline']){
+    const requests=[]
+    const pending=async(method,path)=>{
+      requests.push([method,path])
+      if(path.endsWith('gameflow-phase'))return 'ReadyCheck'
+      if(method==='GET')return {state:'InProgress',playerResponse:'Pending'}
+      return null
+    }
+    await execute(pending,{action,b:'notification'})
+    assert.deepEqual(requests.at(-1),['POST','/lol-matchmaking/v1/ready-check/'+action])
+  }
 })
 test('auto-accepts a pending ready check once across concurrent requests and retries failures',async()=>{
   let response='None',fail=true,posts=0

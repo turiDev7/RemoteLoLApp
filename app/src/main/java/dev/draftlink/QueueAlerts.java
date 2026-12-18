@@ -10,6 +10,7 @@ public final class QueueAlerts extends Service {
     static volatile boolean inApp;
     private static final String CHAMP="riftbeacon-champ";
     private static QueueAlerts active;
+    private static final java.util.concurrent.ExecutorService offerWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private String previousPhase="";
     private volatile boolean accepted;
     private Bridge lastClient;
@@ -19,6 +20,8 @@ public final class QueueAlerts extends Service {
     private NotificationManager notifications;
     private boolean running;
     private int offer;
+    private boolean responding;
+    private boolean handled;
     private final Runnable tick=this::poll;
 
     @Override public IBinder onBind(Intent intent){return new Binder();}
@@ -106,36 +109,60 @@ public final class QueueAlerts extends Service {
         notifications=getSystemService(NotificationManager.class);
         Language.init(this);
         notifications.cancel(40);
-        NotificationChannel matchChannel=new NotificationChannel("riftbeacon-match","Partida encontrada",NotificationManager.IMPORTANCE_HIGH);
-        matchChannel.setSound(null,null);
-        notifications.createNotificationChannel(matchChannel);
-        notifications.createNotificationChannel(new NotificationChannel(CHAMP,Language.t("Selección de campeón"),NotificationManager.IMPORTANCE_HIGH));
+        ensureChannels(this);
         if(!running){running=true;timer.post(tick);}
+    }
+
+    private static void ensureChannels(Context context){
+        NotificationManager manager=context.getSystemService(NotificationManager.class);
+        NotificationChannel matchChannel=new NotificationChannel("riftbeacon-match",Language.t("Partida encontrada"),NotificationManager.IMPORTANCE_HIGH);
+        matchChannel.setSound(null,null);
+        manager.createNotificationChannel(matchChannel);
+        manager.createNotificationChannel(new NotificationChannel(CHAMP,Language.t("Selección de campeón"),NotificationManager.IMPORTANCE_HIGH));
+    }
+
+    static void languageChanged(Context context){
+        ensureChannels(context);
+        QueueAlerts service=active;
+        if(service!=null && service.offer!=0)service.postOffer();
     }
 
     public static final class OfferReceiver extends BroadcastReceiver {
         @Override public void onReceive(Context context,Intent intent){
-            if(active!=null)active.respond(intent);
+            QueueAlerts service=active;
+            if(service==null){
+                context.getSystemService(NotificationManager.class).cancel(41);
+                return;
+            }
+            service.respond(intent,goAsync());
         }
     }
 
-    private void respond(Intent intent){
+    private void respond(Intent intent,BroadcastReceiver.PendingResult pending){
         String action=intent==null?null:intent.getAction();
         if(("accept".equals(action)||"decline".equals(action)) && offer!=0 && intent.getIntExtra("offer",0)==offer){
+            responding=true;
             clearOffer();
             Bridge client=connection;
-            worker.execute(()->{
+            offerWorker.execute(()->{
+                boolean success=false;
                 try{
-                    if(connection!=client)return;
-                    JSONObject result=client.send(action,null,"notification");
-                    if(result.optBoolean("ok")){
-                        if(action.equals("accept"))timer.post(()->notifyAccepted(this));
-                        return;
-                    }
-                }catch(Exception ignored){}
-                timer.post(()->android.widget.Toast.makeText(this,"No se pudo responder a la partida",0).show());
+                    if(client!=null && connection==client)
+                        success=client.send(action,null,"notification").optBoolean("ok");
+                }catch(Exception ignored){}finally{
+                    boolean result=success;
+                    new Handler(Looper.getMainLooper()).post(()->{
+                        responding=false;
+                        handled=result;
+                        if(!running)return;
+                        if(result && action.equals("accept"))notifyAccepted(this);
+                        else if(result)notice(46,"Partida rechazada","La confirmación se ha enviado.");
+                        else notice(46,"No se pudo responder a la partida","");
+                    });
+                    pending.finish();
+                }
             });
-        }
+        }else pending.finish();
     }
 
     private void poll(){
@@ -164,7 +191,8 @@ public final class QueueAlerts extends Service {
                     if(phase.equals("ChampSelect") && !previousPhase.equals(phase))showChampSelect();
                     if(!phase.equals("ChampSelect") && previousPhase.equals("ChampSelect"))notifications.cancel(43);
                     previousPhase=phase;
-                    if(result.optBoolean("pending") && !inApp && !autoAccept(this)){
+                    if(!result.optBoolean("pending"))handled=false;
+                    if(result.optBoolean("pending") && !autoAccept(this) && !responding && !handled){
                         if(offer==0)showOffer();
                     }else clearOffer();
                 }
@@ -190,7 +218,6 @@ public final class QueueAlerts extends Service {
 
     private void showFound(){
         MatchSound.play(this);
-        notice(44,"¡Partida encontrada!","Hay una confirmación de partida disponible.");
     }
 
     private void showChampSelect(){
@@ -205,10 +232,16 @@ public final class QueueAlerts extends Service {
     }
 
     private void showOffer(){
+        if(!notifications.areNotificationsEnabled())return;
         offer=(int)(SystemClock.elapsedRealtime() & 0x7fffffff)+1;
+        postOffer();
+    }
+
+    private void postOffer(){
+        if(!notifications.areNotificationsEnabled())return;
         Notification.Builder alert=new Notification.Builder(this,"riftbeacon-match")
             .setSmallIcon(android.R.drawable.stat_notify_more)
-            .setContentTitle("¡Partida encontrada!").setContentText("Acepta o rechaza desde aquí")
+            .setContentTitle(Language.t("¡Partida encontrada!")).setContentText(Language.t("Acepta o rechaza desde aquí"))
             .setContentIntent(PendingIntent.getActivity(this,42,new Intent(this,MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_IMMUTABLE))
             .setCategory(Notification.CATEGORY_EVENT).setVisibility(Notification.VISIBILITY_PRIVATE)
@@ -217,7 +250,7 @@ public final class QueueAlerts extends Service {
             Intent command=new Intent(this,OfferReceiver.class).setAction(action).putExtra("offer",offer);
             PendingIntent tap=PendingIntent.getBroadcast(this,offer,command,
                 PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-            alert.addAction(new Notification.Action.Builder(null,action.equals("accept")?"Aceptar":"Rechazar",tap).build());
+            alert.addAction(new Notification.Action.Builder(null,Language.t(action.equals("accept")?"Aceptar":"Rechazar"),tap).build());
         }
         notifications.notify(41,alert.build());
     }
