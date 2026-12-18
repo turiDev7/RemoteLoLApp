@@ -1,104 +1,116 @@
 import { join } from 'node:path';
+import { writeFile } from 'node:fs/promises';
 
-// Each cut is timed in seconds. Detail shots move through the real screenshots.
+// Coordinates use a 1280 × 720 design grid, rendered at 1920 × 1080.
 export async function renderMotion({ sharp, run, work, shots, out, score }) {
   const cuts = [
-    { d: 3, title: 'Your lobby.', line: 'In your pocket.', shot: 'league-lobby', alt: 'valorant-lobby', c: '#5ce4de', mode: 'hero' },
-    { d: 2, title: 'Connect', line: 'QR / PIN', shot: 'start', c: '#5ce4de', mode: 'detail' },
-    { d: 3, title: 'Link to your PC.', line: 'Pair over your local network.', shot: 'start', c: '#5ce4de', mode: 'hero' },
-    { d: 3, title: 'League of Legends', line: 'From lobby to Champ Select.', shot: 'league-lobby', alt: 'league-draft-sequential', c: '#eac477', mode: 'hero' },
-    { d: 2, title: 'Champ Select', line: 'Picks / Bans / Team', shot: 'league-draft-sequential', c: '#eac477', mode: 'detail' },
-    { d: 2.5, title: 'Your runes.', line: 'Configure your page.', shot: 'league-rune-editor', c: '#eac477', mode: 'hero' },
-    { d: 3, title: 'VALORANT', line: 'Enter Agent Select.', shot: 'valorant-select', alt: 'valorant-lobby', c: '#ff647b', mode: 'hero' },
-    { d: 2, title: 'Agent Select', line: 'Your team / Your agent', shot: 'valorant-select', c: '#ff647b', mode: 'detail' },
-    { d: 2.5, title: 'Your collection.', line: 'Explore available cosmetics.', shot: 'valorant-collection', c: '#ff647b', mode: 'hero' },
-    { d: 3, title: 'RemoteQueue', line: 'Android + Windows', shot: 'league-draft-sequential', alt: 'valorant-select', c: '#5ce4de', mode: 'hero' },
-    { d: 4, title: 'RemoteQueue', line: 'App made by turigar', c: '#5ce4de', mode: 'credit' }
+    { d: 2.5, kind:'hero', title:['Your lobby.','In your pocket.'], label:'REMOTEQUEUE', sub:'Android × Windows', shot:'league-lobby', alt:'valorant-lobby', c:'#56e5dc' },
+    { d: 2, kind:'pair', title:['Pair in seconds.'], label:'01 / CONNECTION', sub:'Local network · QR or PIN', shot:'start', c:'#56e5dc' },
+    { d: 2.5, kind:'league', title:['League of Legends'], label:'02 / LEAGUE', sub:'Lobby to Champ Select', shot:'league-draft-sequential', alt:'league-lobby', c:'#e9bf70' },
+    { d: 2, kind:'macro', title:['Champ Select'], label:'PICKS / BANS / TEAM', sub:'', shot:'league-draft-sequential', c:'#e9bf70' },
+    { d: 2, kind:'reverse', title:['Your rune page.'], label:'LEAGUE OF LEGENDS', sub:'Configure on Android', shot:'league-rune-editor', c:'#e9bf70' },
+    { d: 2.5, kind:'league', title:['VALORANT'], label:'03 / VALORANT', sub:'Enter Agent Select', shot:'valorant-select', alt:'valorant-lobby', c:'#ff657b' },
+    { d: 2, kind:'macro', title:['Agent Select'], label:'YOUR TEAM / YOUR AGENT', sub:'', shot:'valorant-select', c:'#ff657b' },
+    { d: 2, kind:'reverse', title:['Your collection.'], label:'VALORANT', sub:'Explore available cosmetics', shot:'valorant-collection', c:'#ff657b' },
+    { d: 3, kind:'end', title:['RemoteQueue'], label:'ANDROID × WINDOWS', sub:'App made by turigar', c:'#56e5dc' }
   ];
-  const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;');
-  const svg = (body, w=1280, h=720) => Buffer.from(`<svg width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`);
-  const transparent = () => sharp({create:{width:1280,height:720,channels:4,background:{r:0,g:0,b:0,alpha:0}}});
-  const imagePath = name => join(shots, `v084-en-${name}.png`);
-  async function phone(name, height, angle, color) {
-    const width = Math.round(height * 1080/2400);
-    const shot = await sharp(imagePath(name)).resize(width,height,{fit:'fill'}).png().toBuffer();
-    const mask = svg(`<rect width="${width}" height="${height}" rx="18" fill="white"/>`,width,height);
-    const rounded = await sharp(shot).ensureAlpha().composite([{input:mask,blend:'dest-in'}]).png().toBuffer();
-    const rim = svg(`<rect x="1" y="1" width="${width+10}" height="${height+10}" rx="23" fill="#08111c" stroke="${color}" stroke-width="2"/>`,width+12,height+12);
-    const card = await sharp(rim).composite([{input:rounded,left:6,top:6}]).png().toBuffer();
-    return sharp(card).rotate(angle,{background:{r:0,g:0,b:0,alpha:0}}).png().toBuffer();
+  const esc = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;');
+  const svg = (body,w=1280,h=720) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body}</svg>`);
+  const shotPath = name => join(shots,`v084-en-${name}.png`);
+  const file = (name,i) => join(work,`pro-${name}-${i}.png`);
+  const mark = (x,y,size,c) => `<g transform="translate(${x} ${y}) scale(${size/48})" fill="none" stroke="${c}" stroke-width="2.5">
+    <path d="M24 2 46 24 24 46 2 24Z"/><path d="M24 12 36 24 24 36 12 24Z" fill="${c}" fill-opacity=".85" stroke="none"/>
+    <path d="M0 24h8 M40 24h8"/></g>`;
+  async function phone(name,height,angle,c) {
+    const w=Math.round(height*1080/2400), pad=12;
+    const screen=await sharp(shotPath(name)).resize(w,height,{fit:'fill'}).png().toBuffer();
+    const mask=svg(`<rect width="${w}" height="${height}" rx="25" fill="white"/>`,w,height);
+    const rounded=await sharp(screen).ensureAlpha().composite([{input:mask,blend:'dest-in'}]).png().toBuffer();
+    const rim=svg(`<defs><linearGradient id="r" x2="1" y2="1"><stop stop-color="#b2c5d2"/><stop offset=".25" stop-color="#334959"/><stop offset=".7" stop-color="#07111c"/><stop offset="1" stop-color="${c}"/></linearGradient></defs>
+      <rect x="1" y="1" width="${w+pad-2}" height="${height+pad-2}" rx="31" fill="url(#r)"/>
+      <rect x="4" y="4" width="${w+pad-8}" height="${height+pad-8}" rx="28" fill="#080d15"/>`,w+pad,height+pad);
+    const body=await sharp(rim).composite([{input:rounded,left:6,top:6}]).png().toBuffer();
+    const rotated=await sharp(body).rotate(angle,{background:{r:0,g:0,b:0,alpha:0}}).png().toBuffer();
+    // Include soft shadows in the moving asset.
+    const m=await sharp(rotated).metadata(), margin=42;
+    const shadow=await sharp(rotated).extractChannel('alpha').blur(18).linear(.65,0).png().toBuffer();
+    const dark=await sharp({create:{width:m.width,height:m.height,channels:3,background:'#00040a'}})
+      .joinChannel(shadow).png().toBuffer();
+    return sharp({create:{width:m.width+margin*2,height:m.height+margin*2,channels:4,background:{r:0,g:0,b:0,alpha:0}}})
+      .composite([{input:dark,left:margin,top:margin+14},{input:rotated,left:margin,top:margin}]).png().toBuffer();
   }
   for (let i=0;i<cuts.length;i++) {
-    const s=cuts[i], detail=s.mode==='detail', credit=s.mode==='credit';
-    const lines = Array.from({length:24},(_,n)=>{
-      const x=(n*173+i*67)%1450-80, y=(n*97+i*43)%720;
-      return `<path d="M${x} ${y} l${15+n%5*9} -${8+n%4*4}" opacity="${.12+n%4*.06}"/>`;
-    }).join('');
-    const bg = svg(`<defs>
-      <radialGradient id="light" cx="${credit?'50%':'75%'}" cy="48%" r="70%"><stop stop-color="${s.c}" stop-opacity=".4"/><stop offset=".5" stop-color="#142637"/><stop offset="1" stop-color="#070d18"/></radialGradient>
-      <linearGradient id="edge"><stop stop-color="#070d18"/><stop offset=".55" stop-color="#070d18" stop-opacity=".12"/><stop offset="1" stop-color="#070d18" stop-opacity=".4"/></linearGradient>
-      </defs><rect width="1280" height="720" fill="#080e18"/><rect width="1280" height="720" fill="url(#light)"/>
-      <g fill="none" stroke="${s.c}"><g stroke-width="2">${lines}</g>
-      <g opacity=".17" stroke-width="1.5" transform="rotate(-16 920 360)">
-      <ellipse cx="920" cy="360" rx="340" ry="265"/><ellipse cx="920" cy="360" rx="395" ry="300"/>
-      <ellipse cx="920" cy="360" rx="450" ry="335" stroke-dasharray="4 14"/></g></g>
-      <rect width="1280" height="720" fill="url(#edge)"/> `);
-    const layers=[];
-    let backdrop=await sharp(bg).png().toBuffer();
-    if (detail) {
-      const blur = await sharp(imagePath(s.shot)).resize(1280,720,{fit:'cover',position:'centre'}).blur(28).modulate({brightness:.45}).png().toBuffer();
-      backdrop=await sharp(backdrop).composite([{input:blur,blend:'screen'}]).png().toBuffer();
-      const meta=await sharp(imagePath(s.shot)).metadata();
-      const crop=await sharp(imagePath(s.shot)).extract({left:35,top:Math.round(meta.height*.13),width:meta.width-70,height:Math.round(meta.height*.42)}).resize(800,510,{fit:'cover'}).png().toBuffer();
-      layers.push({input:crop,left:445,top:92});
-      layers.push({input:svg(`<rect x="444" y="91" width="802" height="512" fill="none" stroke="${s.c}" stroke-width="2"/>`),left:0,top:0});
-      layers.push({input:svg('<rect width="410" height="720" fill="#0b1521" fill-opacity=".92"/>'),left:0,top:0});
-    } else if (!credit) {
-      if (s.alt) {
-        const second=await phone(s.alt,440,9,s.c);
-        const m=await sharp(second).metadata();
-        layers.push({input:second,left:Math.min(1270-m.width,1000),top:175});
-      }
-      const primary=await phone(s.shot,570,-5,s.c);
-      layers.push({input:primary,left:s.alt?730:850,top:55});
-    }
-    const base=await sharp(backdrop).composite(layers).png().toBuffer();
-    const x=credit?640:detail?42:66, anchor=credit?'middle':'start';
-    const size=credit?82:detail?42:s.title.length>15?49:66;
-    const lineSize=credit?32:detail?20:27;
-    const type=svg(`<g font-family="Segoe UI, Arial, sans-serif" text-anchor="${anchor}">
-      <text x="${x}" y="${credit?260:220}" font-size="16" font-weight="600" letter-spacing="3" fill="${s.c}">${credit?'CREDITS':'REMOTEQUEUE'}</text>
-      <path d="M${credit?600:x} ${credit?278:240} h80" stroke="${s.c}" stroke-width="3"/>
-      <text x="${x}" y="${credit?365:detail?310:325}" font-size="${size}" font-weight="700" fill="#f3f6fa">${escape(s.title)}</text>
-      <text x="${x}" y="${credit?424:detail?355:382}" font-size="${lineSize}" fill="${s.c}">${escape(s.line)}</text>
+    const s=cuts[i], end=s.kind==='end', reverse=s.kind==='reverse', macro=s.kind==='macro';
+    const warm=s.c==='#e9bf70', red=s.c==='#ff657b';
+    const dark=red?'#180f1c':warm?'#151420':'#08131e';
+    const bg=svg(`<defs>
+      <radialGradient id="a" cx="${reverse?'23%':end?'50%':'75%'}" cy="48%" r="67%">
+        <stop stop-color="${s.c}" stop-opacity=".37"/><stop offset=".48" stop-color="${dark}"/><stop offset="1" stop-color="#060b13"/>
+      </radialGradient>
+      <linearGradient id="beam" x1="0" x2="1" y1="0" y2="1"><stop stop-color="${s.c}" stop-opacity="0"/>
+        <stop offset=".5" stop-color="${s.c}" stop-opacity=".12"/><stop offset="1" stop-color="${s.c}" stop-opacity="0"/></linearGradient>
+      </defs><rect width="1280" height="720" fill="#060b13"/><rect width="1280" height="720" fill="url(#a)"/>
+      <g transform="translate(${reverse?280:end?640:955} 360) rotate(-24)" fill="none" stroke="${s.c}">
+      ${[240,300,370,450,535].map((r,n)=>`<ellipse rx="${r}" ry="${r*.73}" opacity="${.19-n*.025}" stroke-width="${n===1?2:1}"/>`).join('')}
+      <ellipse rx="407" ry="298" stroke-dasharray="2 12" opacity=".22"/></g>
+      <path d="M550 0 H810 L1280 470 V650Z" fill="url(#beam)" opacity=".7"/>
+      <path d="M0 660 H430 l52 -52 H650" fill="none" stroke="${s.c}" opacity=".28"/>
+      `);
+    const x=reverse?670:68, anchor=end?'middle':'start';
+    const text=svg(`<g font-family="Segoe UI, Arial, sans-serif" text-anchor="${anchor}">
+      ${end?mark(612,178,56,s.c):mark(x,132,27,s.c)}
+      <text x="${end?640:x+39}" y="${end?280:153}" font-size="16" font-weight="600" letter-spacing="3.5" fill="${s.c}">${esc(s.label)}</text>
+      ${s.title.map((t,n)=>`<text x="${end?640:x}" y="${end?380:300+n*77}" font-size="${end?90:macro?56:s.title.length>1?70: s.title[0].length>15?49:62}" font-weight="700" fill="#f3f6fa">${esc(t)}</text>`).join('')}
+      <text x="${end?640:x}" y="${end?438:s.title.length>1?445:374}" font-size="${end?30:25}" fill="${end?s.c:'#c4d2dc'}">${esc(s.sub)}</text>
       </g>`);
-    const motes = svg(`<defs><linearGradient id="streak"><stop stop-color="${s.c}" stop-opacity="0"/>
-      <stop offset=".8" stop-color="${s.c}" stop-opacity=".48"/><stop offset="1" stop-color="#fff" stop-opacity=".55"/>
-      </linearGradient></defs>` + Array.from({length:34},(_,n)=>{
-      const x=520+(n*137+i*71)%1080, y=(n*89+i*53)%800, len=8+n%5*7;
-      return `<path d="M${x} ${y} l${len} -${len*.36}" stroke="url(#streak)" stroke-width="${n%3===0?2:1}"/>`;
-    }).join(''),1600,800);
-    await sharp(base).png().toFile(join(work,`motion-bg-${i}.png`));
-    await transparent().composite([{input:type}]).png().toFile(join(work,`motion-type-${i}.png`));
-    await sharp(motes).png().toFile(join(work,`motion-motes-${i}.png`));
-    const frames=Math.round(s.d*24);
-    const reverse=detail || i%3===2;
-    const zoom=reverse?`1.11-0.09*on/${frames}`:`1.015+0.10*on/${frames}`;
-    // The camera moves through each cut while titles arrive independently.
-    run(['-framerate','24','-loop','1','-i',join(work,`motion-bg-${i}.png`),
-      '-framerate','24','-loop','1','-i',join(work,`motion-type-${i}.png`),
-      '-framerate','24','-loop','1','-i',join(work,`motion-motes-${i}.png`),
-      '-filter_complex_threads','1','-filter_complex',
-      `[0:v]scale=2560:1440,zoompan=z='${zoom}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=1280x720:fps=24,format=yuv420p[b];`+
-      "[1:v]format=rgba,fade=t=in:st=0.08:d=0.35:alpha=1[t];"+
-      "[b][2:v]overlay=x='-80-48*t':y='-40+6*sin(2*t)'[lit];"+
-      "[lit][t]overlay=x='-38*exp(-7*t)':y=0,format=yuv420p"+
-      (i===0?',fade=t=in:st=0:d=0.2':'')+
-      (credit?`,fade=t=out:st=${s.d-.4}:d=0.4`:''),
-      '-frames:v',String(frames),'-c:v','libx264','-preset','veryfast','-crf','19','-threads','3',join(work,`motion-${i}.mp4`)]);
+    if (macro) {
+      const meta=await sharp(shotPath(s.shot)).metadata();
+      const crop=await sharp(shotPath(s.shot)).extract({
+        left:0,top:Math.round(meta.height*.19),width:meta.width,height:Math.round(meta.width*9/16)
+      }).resize(1920,1080,{fit:'cover'}).png().toBuffer();
+      const shade=svg(`<defs><linearGradient id="shade">
+        <stop stop-color="#060b13" stop-opacity=".98"/><stop offset=".34" stop-color="#060b13" stop-opacity=".9"/>
+        <stop offset=".65" stop-color="#060b13" stop-opacity=".12"/><stop offset="1" stop-color="#060b13" stop-opacity=".08"/>
+        </linearGradient></defs><rect width="1280" height="720" fill="url(#shade)"/>
+        <path d="M66 415 h90" stroke="${s.c}" stroke-width="2"/>`,1280,720);
+      const overlay=await sharp(shade).resize(1920,1080).png().toBuffer();
+      await sharp(crop).composite([{input:overlay}]).png().toFile(file('bg',i));
+    } else await sharp(bg).resize(1920,1080).png().toFile(file('bg',i));
+    await sharp(text).resize(1920,1080).png().toFile(file('text',i));
+    const assets=[];
+    if (!end && !macro) {
+      const primary=await phone(s.shot,900,reverse?4:-4,s.c);
+      await sharp(primary).png().toFile(file('phone',i));
+      assets.push({path:file('phone',i),x:reverse?70:1070,y:52});
+      if (s.alt) {
+        const secondary=await phone(s.alt,680,8,s.c);
+        await sharp(secondary).png().toFile(file('second',i));
+        assets.push({path:file('second',i),x:1515,y:235});
+      }
+    }
+    const args=['-framerate','30','-loop','1','-i',file('bg',i)];
+    for (const a of assets) args.push('-framerate','30','-loop','1','-i',a.path);
+    args.push('-framerate','30','-loop','1','-i',file('text',i));
+    let filters=macro
+      ? `[0:v]scale=2020:1136,crop=1920:1080:x='100*t/${s.d}':y=28,format=rgba[b0];`
+      : '[0:v]format=rgba[b0];';
+    assets.forEach((a,n)=>{
+      const idx=n+1, delay=n*.12;
+      // Smooth easing brings each product layer into position independently.
+      const progress=`min(1,max(0,(t-${delay})/0.55))`;
+      const ease=`(1-pow(1-${progress},3))`;
+      filters+=`[${idx}:v]format=rgba,fade=t=in:st=${delay}:d=0.25:alpha=1[p${idx}];`;
+      filters+=`[b${n}][p${idx}]overlay=x='${a.x}+(${reverse?-90:90})*(1-${ease})+5*sin(2*t)':y='${a.y}+14*(1-${ease})+3*sin(2*t)':format=auto[b${idx}];`;
+    });
+    const ti=assets.length+1;
+    filters+=`[${ti}:v]format=rgba,fade=t=in:st=0.12:d=0.35:alpha=1[t];[b${assets.length}][t]overlay=x='-24*exp(-8*t)':y=0:format=auto,format=yuv420p`;
+    if (end) filters+=',fade=t=out:st=2.7:d=0.3';
+    args.push('-filter_complex_threads','1','-filter_complex',filters,'-frames:v',String(Math.round(s.d*30)),
+      '-c:v','libx264','-preset','veryfast','-crf','20','-threads','4',join(work,`pro-${i}.mp4`));
+    run(args);
   }
-  await import('node:fs/promises').then(fs=>fs.writeFile(join(work,'motion.txt'),cuts.map((_,i)=>`file 'motion-${i}.mp4'`).join('\n')));
+  await writeFile(join(work,'pro-list.txt'),cuts.map((_,i)=>`file 'pro-${i}.mp4'`).join('\n'));
   const duration=cuts.reduce((n,s)=>n+s.d,0);
-  await score(duration);
-  run(['-f','concat','-safe','0','-i','motion.txt','-i','score.wav','-c:v','copy','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',out]);
+  await score(duration,[0,2.5,4.5,7,9,11,13.5,15.5,17.5]);
+  run(['-f','concat','-safe','0','-i','pro-list.txt','-i','score.wav','-c:v','copy','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',out]);
 }
