@@ -317,6 +317,11 @@ export async function execute(api,{action,a,b}) {
         if(side)state.banTeams[side].push({cellId:ban.actorCellId,championId:ban.championId})
       }
       state.team=await Promise.all(session.myTeam.map(p=>draftMember(get,p,actions)))
+      if(session.benchEnabled){
+        state.benchEnabled=true
+        state.bench=(session.benchChampions||[]).map(({championId})=>championId).filter(id=>id>0)
+        state.championTrades=(session.trades||[]).map(({id,cellId,state})=>({id,cellId,state}))
+      }
       for(const field of ['pickOrderSwaps','positionSwaps'])
         state[field]=(session[field]||[]).map(({id,cellId,state})=>({id,cellId,state}))
       if(state.remainingMs!==undefined)state.timerAgeMs=Math.max(0,Math.round(performance.now()-sessionReadAt))
@@ -373,6 +378,12 @@ export async function execute(api,{action,a,b}) {
     return post('/lol-matchmaking/v1/ready-check/'+action)
   }
   if(session) {
+    if(action==='bench' && session.benchEnabled && Number.isInteger(a) &&
+       session.benchChampions?.some(c=>c.championId===a))
+      return post(draft+'/bench/swap/'+a)
+    if(action==='trade' && session.benchEnabled && Number.isInteger(a) &&
+       ['request','accept','decline'].includes(b) && session.trades?.some(t=>t.id===a))
+      return post(draft+'/trades/'+a+'/'+b)
     if(action==='chat' || (action==='chatSend' && typeof a==='string' && a.trim() && a.length<=400)){
       const conversation=await draftChat(get,session)
       if(!conversation)throw Error('Acción no disponible: no hay chat de selección activo')

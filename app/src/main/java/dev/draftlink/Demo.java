@@ -8,6 +8,7 @@ final class Demo {
     private long started;
     private long penaltyUntil;
     private int champion,ban,hover,skin,queue=400,pageId=1;
+    private final int[] bench={103,22,64};
     private int[] spells={14,4};
     private String first="MIDDLE",second="TOP";
     private final String[] positions={"MIDDLE","JUNGLE","TOP","BOTTOM","UTILITY"};
@@ -91,7 +92,7 @@ final class Demo {
                 phase="Matchmaking";started=System.nanoTime()/1000000L;break;
             case "skipPenalty":penaltyUntil=0;break;
             case "cancel":case "decline":phase="Lobby";break;
-            case "practice":case "accept":phase="ChampSelect";started=System.nanoTime()/1000000L;break;
+            case "practice":case "accept":phase="ChampSelect";started=System.nanoTime()/1000000L; if(queue==2400 || queue==450){champion=30;skin=30000;turn="";bench[0]=103;bench[1]=22;bench[2]=64;} break;
             case "dodge":
                 penaltyUntil=System.nanoTime()/1000000L+360000;
                 phase="Lobby";turn="ban";champion=ban=hover=skin=0;
@@ -122,6 +123,13 @@ final class Demo {
                 }
                 break;
             case "hover":hover=(Integer)a;break;
+            case "bench":
+                for(int i=0;i<bench.length;i++)if(bench[i]==(Integer)a){
+                    int old=champion;champion=bench[i];bench[i]=old;break;
+                }
+                skin=champion*1000;break;
+            case "trade":
+                int oldChampion=champion;champion=64;bench[2]=oldChampion;skin=champion*1000;break;
             case "ban":ban=(Integer)a;turn="intent";hover=0;enemyTurn=0;started=System.nanoTime()/1000000L;break;
             case "pick":turn="";champion=(Integer)a;skin=champion*1000;hover=0;break;
             case "skins":
@@ -197,6 +205,12 @@ final class Demo {
                 for(int i=1;i<5;i++)team.put(new JSONObject().put("cellId",i).put("name",new String[]{"","Luna#EUW","Draco#MID","Raptor","Scuttle Crab"}[i]).put("assignedPosition",positions[i])
                     .put("championId",new int[]{0,64,86,51,40}[i]).put("spell1Id",i==1?11:7).put("spell2Id",4));
                 state.put("team",team);
+                if(queue==2400 || queue==450){
+                    JSONArray available=new JSONArray();
+                    for(int id:bench)if(id>0)available.put(id);
+                    state.put("benchEnabled",true).put("bench",available)
+                        .put("championTrades",new JSONArray().put(new JSONObject().put("id",1).put("cellId",1).put("state","AVAILABLE")));
+                }
                 JSONArray roleRequests=new JSONArray(),orderRequests=new JSONArray();
                 for(int i=1;i<5;i++){
                     roleRequests.put(new JSONObject().put("id",100+i).put("cellId",i).put("state",positionSwaps[i]));

@@ -1391,6 +1391,29 @@ public class MainActivity extends Activity {
         return null;
     }
     private void draft(JSONObject state) {
+        if(state.optBoolean("benchEnabled")){
+            JSONArray champs=draftCatalog().optJSONArray("champions"),bench=state.optJSONArray("bench");
+            section("Reserva de campeones");
+            LinearLayout row=new LinearLayout(this);
+            for(int i=0;bench!=null && i<bench.length();i++){
+                int id=bench.optInt(i);
+                ImageView icon=Rift.image(this,"champion",id);
+                icon.setContentDescription(Picker.name(champs,id));
+                icon.setOnClickListener(v->request("bench",id,null));
+                row.addView(icon,dp(52),dp(52));
+            }
+            add(row);
+            draftRoster(state,champs);
+            JSONArray trades=state.optJSONArray("championTrades");
+            for(int i=0;trades!=null && i<trades.length();i++){
+                JSONObject trade=trades.optJSONObject(i);
+                int id=trade.optInt("id");
+                String action="RECEIVED".equalsIgnoreCase(trade.optString("state"))?"accept":"request";
+                if("AVAILABLE".equalsIgnoreCase(trade.optString("state")) || action.equals("accept"))
+                    button("Intercambiar campeón · "+(trade.optInt("cellId")+1),()->request("trade",id,action));
+            }
+            return;
+        }
         String turn=state.optString("turn");
         int id=state.optInt("actionId");
         JSONArray champs=draftCatalog().optJSONArray("champions");
