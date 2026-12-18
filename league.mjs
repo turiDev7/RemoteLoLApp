@@ -92,6 +92,7 @@ function draftProgress(session,actions){
     ...(timer.isInfinite || !Number.isFinite(remaining)?{}:{remainingMs:Math.max(0,remaining)})}
 }
 let pendingPick=null
+let benchSwapTime=0,benchSwapGame=''
 let autoAcceptRequest=null
 // Keep checking on the PC while the paired device has enabled auto-accept.
 export function createAutoAccept(api,{schedule=setTimeout,cancel=clearTimeout}={}){
@@ -318,9 +319,17 @@ export async function execute(api,{action,a,b}) {
       }
       state.team=await Promise.all(session.myTeam.map(p=>draftMember(get,p,actions)))
       if(session.benchEnabled){
+        state.aram=true
         state.benchEnabled=true
         state.bench=(session.benchChampions||[]).map(({championId})=>championId).filter(id=>id>0)
-        state.championTrades=(session.trades||[]).map(({id,cellId,state})=>({id,cellId,state}))
+        state.benchCooldownMs=benchSwapGame===String(session.gameId)?Math.max(0,3000-(performance.now()-benchSwapTime)):0
+        const trades=await get(draft+'/champion-swaps').catch(()=>[])
+        state.championTrades=Array.isArray(trades)?trades.map(({id,cellId,state})=>({id,cellId,state})):[]
+        if(session.allowSubsetChampionPicks){
+          const choices=await get('/lol-champ-select/v1/pickable-champion-ids').catch(()=>[])
+          state.choices=Array.isArray(choices)?choices:[]
+          state.choiceActionId=current?.type==='pick'?current.id:nextPick?.id ?? -1
+        }
       }
       for(const field of ['pickOrderSwaps','positionSwaps'])
         state[field]=(session[field]||[]).map(({id,cellId,state})=>({id,cellId,state}))
@@ -378,12 +387,24 @@ export async function execute(api,{action,a,b}) {
     return post('/lol-matchmaking/v1/ready-check/'+action)
   }
   if(session) {
+    if(action==='pick' && session.allowSubsetChampionPicks && nextPick?.id===b && Number.isInteger(a)){
+      const choices=await get('/lol-champ-select/v1/pickable-champion-ids')
+      if(Array.isArray(choices) && choices.includes(a))
+        return api('PATCH',draft+'/actions/'+b,{championId:a,completed:true})
+      throw Error('Acción no disponible: campeón fuera de las opciones')
+    }
     if(action==='bench' && session.benchEnabled && Number.isInteger(a) &&
-       session.benchChampions?.some(c=>c.championId===a))
-      return post(draft+'/bench/swap/'+a)
+       session.benchChampions?.some(c=>c.championId===a)){
+      if(benchSwapGame===String(session.gameId) && performance.now()-benchSwapTime<3000)
+        throw Error('Acción no disponible: espera antes de cambiar de campeón')
+      const result=await post(draft+'/bench/swap/'+a)
+      benchSwapGame=String(session.gameId);benchSwapTime=performance.now()
+      return result
+    }
     if(action==='trade' && session.benchEnabled && Number.isInteger(a) &&
-       ['request','accept','decline'].includes(b) && session.trades?.some(t=>t.id===a))
-      return post(draft+'/trades/'+a+'/'+b)
+       ['request','accept','decline'].includes(b) &&
+       (await get(draft+'/champion-swaps')).some(t=>t.id===a))
+      return post(draft+'/champion-swaps/'+a+'/'+b)
     if(action==='chat' || (action==='chatSend' && typeof a==='string' && a.trim() && a.length<=400)){
       const conversation=await draftChat(get,session)
       if(!conversation)throw Error('Acción no disponible: no hay chat de selección activo')

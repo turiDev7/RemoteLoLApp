@@ -1393,12 +1393,31 @@ public class MainActivity extends Activity {
     private void draft(JSONObject state) {
         if(state.optBoolean("benchEnabled")){
             JSONArray champs=draftCatalog().optJSONArray("champions"),bench=state.optJSONArray("bench");
+            JSONArray choices=state.optJSONArray("choices"),team=state.optJSONArray("team");
+            int local=0;
+            for(int i=0;team!=null && i<team.length();i++)
+                if(team.optJSONObject(i).optInt("cellId")==state.optInt("localCell"))local=team.optJSONObject(i).optInt("championId");
+            if(local==0 && choices!=null && state.optInt("choiceActionId",-1)>=0){
+                section("Elige tu campeón");
+                LinearLayout options=new LinearLayout(this);
+                for(int i=0;i<choices.length();i++){
+                    int id=choices.optInt(i),action=state.optInt("choiceActionId");
+                    ImageView icon=Rift.image(this,"champion",id);
+                    icon.setContentDescription(Picker.name(champs,id));
+                    icon.setOnClickListener(v->request("pick",id,action));
+                    options.addView(icon,dp(64),dp(64));
+                }
+                add(options);
+            }
             section("Reserva de campeones");
             LinearLayout row=new LinearLayout(this);
             for(int i=0;bench!=null && i<bench.length();i++){
                 int id=bench.optInt(i);
                 ImageView icon=Rift.image(this,"champion",id);
                 icon.setContentDescription(Picker.name(champs,id));
+                long wait=state.optLong("benchCooldownMs",0);
+                if(wait>0){icon.setAlpha(.4f);icon.setEnabled(false);
+                    icon.postDelayed(()->{icon.setAlpha(1);icon.setEnabled(true);},wait);}
                 icon.setOnClickListener(v->request("bench",id,null));
                 row.addView(icon,dp(52),dp(52));
             }
@@ -1457,12 +1476,13 @@ public class MainActivity extends Activity {
 
     private void draftRoster(JSONObject state,JSONArray champs){
         JSONArray allies=state.optJSONArray("team"), enemies=state.optJSONArray("enemy");
-        int count=Math.min(5,Math.max(allies==null?0:allies.length(),enemies==null?0:enemies.length()));
+        boolean hideEnemies=state.optBoolean("aram") || state.optBoolean("benchEnabled");
+        int count=Math.min(5,Math.max(allies==null?0:allies.length(),hideEnemies||enemies==null?0:enemies.length()));
         if(count==0)return;
         LinearLayout roster=new LinearLayout(this);
         roster.setOrientation(LinearLayout.VERTICAL);
         LinearLayout headings=new LinearLayout(this);
-        for(String label:new String[]{"TU EQUIPO","EQUIPO RIVAL"}){
+        for(String label:hideEnemies?new String[]{"TU EQUIPO"}:new String[]{"TU EQUIPO","EQUIPO RIVAL"}){
             TextView heading=Rift.text(this,Language.t(label),14,Rift.GOLD);
             headings.addView(heading,new LinearLayout.LayoutParams(0,dp(27),1));
         }
@@ -1470,7 +1490,7 @@ public class MainActivity extends Activity {
         java.util.ArrayList<LinearLayout> rows=new java.util.ArrayList<>();
         for(int i=0;i<count;i++){
             LinearLayout line=new LinearLayout(this);
-            for(boolean ally:new boolean[]{true,false}){
+            for(boolean ally:hideEnemies?new boolean[]{true}:new boolean[]{true,false}){
                 JSONArray team=ally?allies:enemies;
                 JSONObject player=team==null?null:team.optJSONObject(i);
                 View card=player==null?new View(this):draftCard(state,champs,player,ally,i);

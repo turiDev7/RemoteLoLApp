@@ -9,6 +9,8 @@ final class Demo {
     private long penaltyUntil;
     private int champion,ban,hover,skin,queue=400,pageId=1;
     private final int[] bench={103,22,64};
+    private long benchCooldownUntil;
+    private int allyChampion=64;
     private int[] spells={14,4};
     private String first="MIDDLE",second="TOP";
     private final String[] positions={"MIDDLE","JUNGLE","TOP","BOTTOM","UTILITY"};
@@ -92,7 +94,7 @@ final class Demo {
                 phase="Matchmaking";started=System.nanoTime()/1000000L;break;
             case "skipPenalty":penaltyUntil=0;break;
             case "cancel":case "decline":phase="Lobby";break;
-            case "practice":case "accept":phase="ChampSelect";started=System.nanoTime()/1000000L; if(queue==2400 || queue==450){champion=30;skin=30000;turn="";bench[0]=103;bench[1]=22;bench[2]=64;} break;
+            case "practice":case "accept":phase="ChampSelect";started=System.nanoTime()/1000000L; if(queue==2400 || queue==450){champion=0;skin=0;allyChampion=64;turn="pick";bench[0]=30;bench[1]=103;bench[2]=22;benchCooldownUntil=0;} break;
             case "dodge":
                 penaltyUntil=System.nanoTime()/1000000L+360000;
                 phase="Lobby";turn="ban";champion=ban=hover=skin=0;
@@ -124,14 +126,17 @@ final class Demo {
                 break;
             case "hover":hover=(Integer)a;break;
             case "bench":
+                if(System.nanoTime()/1000000L<benchCooldownUntil)break;
                 for(int i=0;i<bench.length;i++)if(bench[i]==(Integer)a){
                     int old=champion;champion=bench[i];bench[i]=old;break;
                 }
+                benchCooldownUntil=System.nanoTime()/1000000L+3000;
                 skin=champion*1000;break;
             case "trade":
-                int oldChampion=champion;champion=64;bench[2]=oldChampion;skin=champion*1000;break;
+                int oldChampion=champion;champion=allyChampion;allyChampion=oldChampion;skin=champion*1000;break;
             case "ban":ban=(Integer)a;turn="intent";hover=0;enemyTurn=0;started=System.nanoTime()/1000000L;break;
-            case "pick":turn="";champion=(Integer)a;skin=champion*1000;hover=0;break;
+            case "pick":turn="";champion=(Integer)a;skin=champion*1000;hover=0;
+                if(queue==2400 || queue==450){int slot=0;for(int choice:new int[]{30,103,22})if(choice!=champion)bench[slot++]=choice;bench[2]=64;} break;
             case "skins":
                 JSONArray source=skins.optJSONArray(String.valueOf(champion));
                 JSONArray wardrobe=source==null?new JSONArray():new JSONArray(source.toString());
@@ -203,9 +208,11 @@ final class Demo {
                 team.put(new JSONObject().put("cellId",0).put("name",Language.t("Tú")).put("assignedPosition",positions[0])
                     .put("spell1Id",spells[0]).put("spell2Id",spells[1]).put("championId",champion).put("pickHover",turn.equals("pick")?hover:0));
                 for(int i=1;i<5;i++)team.put(new JSONObject().put("cellId",i).put("name",new String[]{"","Luna#EUW","Draco#MID","Raptor","Scuttle Crab"}[i]).put("assignedPosition",positions[i])
-                    .put("championId",new int[]{0,64,86,51,40}[i]).put("spell1Id",i==1?11:7).put("spell2Id",4));
+                    .put("championId",new int[]{0,allyChampion,86,51,40}[i]).put("spell1Id",i==1?11:7).put("spell2Id",4));
                 state.put("team",team);
                 if(queue==2400 || queue==450){
+                    state.put("aram",true).put("benchCooldownMs",Math.max(0,benchCooldownUntil-System.nanoTime()/1000000L));
+                    if(champion==0)state.put("choices",new JSONArray().put(30).put(103).put(22)).put("choiceActionId",2);
                     JSONArray available=new JSONArray();
                     for(int id:bench)if(id>0)available.put(id);
                     state.put("benchEnabled",true).put("bench",available)

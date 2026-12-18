@@ -2,6 +2,37 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {execute,createAutoAccept,championFavorites} from './league.mjs'
 
+test('ARAM bench swaps respect cooldown and champion trades use the client endpoint',async()=>{
+  const calls=[]
+  const api=async(method,path)=>{
+    if(path.endsWith('gameflow-phase'))return 'ChampSelect'
+    if(path.endsWith('/session'))return {gameId:987654,localPlayerCellId:0,
+      myTeam:[],actions:[],benchEnabled:true,benchChampions:[{championId:22}]}
+    if(path.endsWith('/champion-swaps'))return [{id:9,cellId:1,state:'AVAILABLE'}]
+    if(method==='POST'){calls.push(path);return {ok:true}}
+    throw Error('Unexpected request '+path)
+  }
+  await execute(api,{action:'bench',a:22})
+  await assert.rejects(execute(api,{action:'bench',a:22}),/espera/)
+  await execute(api,{action:'trade',a:9,b:'request'})
+  assert.deepEqual(calls,['/lol-champ-select/v1/session/bench/swap/22',
+    '/lol-champ-select/v1/session/champion-swaps/9/request'])
+})
+
+test('ARAM initial picks are restricted to the client offering',async()=>{
+  const api=async(method,path,body)=>{
+    if(path.endsWith('gameflow-phase'))return 'ChampSelect'
+    if(path.endsWith('/session'))return {localPlayerCellId:0,myTeam:[{cellId:0}],
+      actions:[[{id:2,actorCellId:0,type:'pick',isInProgress:true}]],allowSubsetChampionPicks:true}
+    if(path.endsWith('/pickable-champion-ids'))return [22,30]
+    if(method==='PATCH')return {path,body}
+    throw Error('Unexpected request '+path)
+  }
+  assert.deepEqual(await execute(api,{action:'pick',a:22,b:2}),{
+    path:'/lol-champ-select/v1/session/actions/2',body:{championId:22,completed:true}})
+  await assert.rejects(execute(api,{action:'pick',a:64,b:2}))
+})
+
 test('reads per-position favorites from the champion grid without using champion archetypes',async()=>{
   const grid=[{id:30,positionsFavorited:['bottom','jungle','bottom']},
     {id:22,positionsFavorited:['support']},{id:1,roles:['mage']},{id:-1,positionsFavorited:['top']}]
