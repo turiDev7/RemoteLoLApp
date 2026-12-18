@@ -53,8 +53,7 @@ public final class ValorantActivity extends Activity {
         scroll.addView(panel);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Rift.INK);
-        LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.END);
-        bar.addView(Language.flagButton(this,()->{if(last!=null)render(last);}),dp(56),dp(38));
+        AppHeader bar=new AppHeader(this,()->{if(last!=null)render(last);});
         root.addView(bar,-1,-2);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(root);
     }

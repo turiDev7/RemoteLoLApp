@@ -21,7 +21,6 @@ public class MainActivity extends Activity {
     private final java.util.ArrayDeque<Runnable> waiting=new java.util.ArrayDeque<>();
     private TextView status, info;
     private LinearLayout headerRow;
-    private View languageButton;
     private Bridge bridge;
     private String game="";
     private boolean reconnectAttempted;
@@ -140,12 +139,8 @@ public class MainActivity extends Activity {
             return i;
         });
         setContentView(root);
-        headerRow=new LinearLayout(this);
-        headerRow.setGravity(Gravity.CENTER_VERTICAL);
-        headerRow.setPadding(dp(16),dp(8),dp(16),dp(4));
-        languageButton=Language.flagButton(this,this::refreshLanguage);
+        headerRow=new AppHeader(this,this::refreshLanguage);
         root.addView(headerRow,0,new LinearLayout.LayoutParams(-1,-2));
-        lobbyHeader();
         status = label("", 34, 0xffffe2a8);
         status.setTypeface(android.graphics.Typeface.SERIF,1);
         info = label("", 15, 0xffffce89);
@@ -204,26 +199,44 @@ public class MainActivity extends Activity {
         add(b);
         return b;
     }
+    private void connectionButton(String title,int icon,boolean accent,Runnable action){
+        Button b=button(title,action);
+        b.setAllCaps(false);
+        b.setBackground(ConnectionStyle.background(this,accent));
+        b.setTextColor(accent?Rift.IVORY:Rift.GOLD);
+        b.setPadding(dp(18),0,dp(18),0);
+        b.setGravity(Gravity.CENTER);
+        if(icon!=0){
+            b.setCompoundDrawablesWithIntrinsicBounds(icon,0,0,0);
+            b.setCompoundDrawablePadding(dp(8));
+        }
+    }
+    private void connectionCaption(String text){
+        TextView caption=label(text,16,Rift.IVORY);
+        caption.setGravity(Gravity.CENTER);
+        caption.setTypeface(android.graphics.Typeface.SERIF);
+        caption.setPadding(dp(8),dp(8),dp(8),dp(8));
+    }
     private void clear() {
+        placeAutoAccept(false);
         headerRow.setVisibility(View.VISIBLE);
         status.setVisibility(View.VISIBLE);
+        status.setGravity(Gravity.START);
         dock.setBackgroundColor(0xff020a13);
         dock.removeAllViews();panel.removeViews(2,panel.getChildCount()-2);
         View scroll=(View)panel.getParent();
         if(!(scroll.getBackground() instanceof Rift))scroll.setBackground(new Rift(this));
     }
-    private void lobbyHeader(){
-            headerRow.addView(new View(this),dp(56),dp(38));
-            headerRow.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
-            LinearLayout mark=new LinearLayout(this);mark.setOrientation(LinearLayout.VERTICAL);
-            mark.setGravity(Gravity.CENTER);
-            mark.addView(new MenuAccent(this,Rift.BLUE,true),dp(16),dp(16));
-            TextView brand=Rift.text(this,"REMOTEQUEUE",17,Rift.GOLD);
-            brand.setLetterSpacing(.15f);brand.setGravity(Gravity.CENTER);
-            brand.setPadding(dp(5),0,dp(5),0);mark.addView(brand,-2,-2);
-            headerRow.addView(mark,-2,-2);
-            headerRow.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
-            headerRow.addView(languageButton,dp(56),dp(38));
+    private void placeAutoAccept(boolean aboveMode){
+        ViewGroup parent=(ViewGroup)autoAccept.getParent();
+        ViewGroup destination=aboveMode?panel:(ViewGroup)headerRow.getParent();
+        if(parent==destination)return;
+        if(parent!=null)parent.removeView(autoAccept);
+        autoAccept.setPadding(aboveMode?0:dp(16),0,aboveMode?0:dp(16),0);
+        if(aboveMode){
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+            lp.bottomMargin=dp(12);panel.addView(autoAccept,Math.min(2,panel.getChildCount()),lp);
+        }else destination.addView(autoAccept,1,new LinearLayout.LayoutParams(-1,-2));
     }
     private void refreshLanguage(){
         autoAccept.setText(Language.t("Autoaceptar partidas"));
@@ -260,28 +273,32 @@ public class MainActivity extends Activity {
         previous = "";
         clear();
         status.setText(Language.t("Conecta tu PC"));
+        status.setGravity(Gravity.CENTER);
         info.setText(Language.t(""));
-        section("Haz doble clic en la D de la bandeja de Windows. Usa la misma red que tu PC.");
-        button("Escanear código QR", () -> {
+        connectionCaption("Haz doble clic en la D de la bandeja de Windows. Usa la misma red que tu PC.");
+        connectionButton("Escanear código QR",R.drawable.ic_qr,true, () -> {
             if (checkSelfPermission(android.Manifest.permission.CAMERA)!=0)
                 requestPermissions(new String[]{android.Manifest.permission.CAMERA},7);
             else scan();
         });
-        section("O introduce el PIN de 8 cifras");
+        connectionCaption("O introduce el PIN de 8 cifras");
         EditText code = field("0000 0000",false);
+        code.setBackground(ConnectionStyle.background(this,false));
+        code.setMinHeight(dp(54));
+        code.setTextColor(Rift.IVORY);code.setHintTextColor(0xff9db7c2);
         code.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(8)});
         code.setTextSize(28);
         code.setLetterSpacing(0.18f);
         code.setGravity(Gravity.CENTER);
-        button("Conectar con PIN", () -> {
+        connectionButton("Conectar con PIN",0,true, () -> {
             String pin=code.getText().toString();
             if(pin.length()!=8) {info.setText(Language.t("Faltan cifras del PIN"));return;}
             code.setText(Language.t(""));
             connect(pin);
         });
         if(new PairStore(this).load()!=null)button("Reconectar PC guardado",()->reconnectSaved(true));
-        button("Probar sin PC",()->{if(!busy)showDemoGames();});
-        button("Buscar actualizaciones",()->{if(updates!=null)updates.check(true);});
+        connectionButton("Probar sin PC (Demo)",R.drawable.ic_gamepad,false,()->{if(!busy)showDemoGames();});
+        connectionButton("Buscar actualizaciones",R.drawable.ic_refresh,false,()->{if(updates!=null)updates.check(true);});
     }
     private void showDemoGames(){
         demoMenu=true;
@@ -918,6 +935,7 @@ public class MainActivity extends Activity {
         int first=roleIndex(state.optString("first")),second=roleIndex(state.optString("second"));
         String autofill=state.optString("autofill");
         LinearLayout group=new LinearLayout(this);group.setOrientation(LinearLayout.VERTICAL);
+        group.setPadding(0,dp(10),0,dp(4));
         LinearLayout title=new LinearLayout(this);title.setGravity(Gravity.CENTER_VERTICAL);
         title.addView(Rift.text(this,"Posiciones",20,Rift.GOLD),-2,-2);
         title.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
@@ -942,6 +960,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(38),1);
             lp.rightMargin=dp(5);row.addView(chip,lp);
         }
+        row.setPadding(0,dp(6),0,0);
         group.addView(row);add(group);
     }
     private void lobbyModeCard(){
@@ -1093,6 +1112,7 @@ public class MainActivity extends Activity {
                 status.setVisibility(View.GONE);
                 queueStart=0;
                 for(int i=0;i<queues.length;i++)if(queues[i]==state.optInt("queue"))mode=i;
+                placeAutoAccept(true);
                 lobbyModeCard();
                 if(group[mode]==0)lobbyPositions(state);
                 invitations(state);
