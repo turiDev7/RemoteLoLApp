@@ -255,8 +255,11 @@ final class Picker {
         int[] page={0};
         boolean shortScreen=a.getResources().getConfiguration().screenHeightDp<650;
         int pageSize=tiles?(shortScreen?6:9):(shortScreen?3:5);
-        list.setVerticalScrollBarEnabled(false);
-        root.addView(list,new LinearLayout.LayoutParams(-1,unit*(shortScreen?30:44)));
+        int screenHeight=a.getResources().getDisplayMetrics().heightPixels;
+        list.setVerticalScrollBarEnabled(portraits);
+        root.addView(list,new LinearLayout.LayoutParams(-1,portraits
+            ?Math.max(unit*10,Math.min(unit*55,screenHeight-unit*29))
+            :unit*(shortScreen?30:44)));
         LinearLayout navigation=new LinearLayout(a);
         TextView previous=Rift.text(a,"‹",20,Rift.GOLD),next=Rift.text(a,"›",20,Rift.GOLD);
         TextView pageLabel=Rift.text(a,"",14,Rift.IVORY);
@@ -267,8 +270,8 @@ final class Picker {
         root.addView(navigation);
         List<JSONObject> rows=new ArrayList<>();
         BaseAdapter adapter=new BaseAdapter(){
-            public int getCount(){return Math.min(pageSize,Math.max(0,rows.size()-page[0]*pageSize));}
-            public Object getItem(int i){return rows.get(page[0]*pageSize+i);}
+            public int getCount(){return portraits?rows.size():Math.min(pageSize,Math.max(0,rows.size()-page[0]*pageSize));}
+            public Object getItem(int i){return rows.get((portraits?0:page[0]*pageSize)+i);}
             public long getItemId(int i){return i;}
             public boolean areAllItemsEnabled(){return false;}
             public boolean isEnabled(int i){return allowLocked || ((JSONObject)getItem(i)).optBoolean("available",true);}
@@ -325,7 +328,7 @@ final class Picker {
         Runnable refreshPage=()->{
             int pages=Math.max(1,(rows.size()+pageSize-1)/pageSize);
             page[0]=Math.max(0,Math.min(page[0],pages-1));
-            navigation.setVisibility(pages>1?View.VISIBLE:View.GONE);
+            navigation.setVisibility(!portraits && pages>1?View.VISIBLE:View.GONE);
             pageLabel.setText((page[0]+1)+" / "+pages);
             previous.setEnabled(page[0]>0);next.setEnabled(page[0]+1<pages);
             adapter.notifyDataSetChanged();list.setSelection(0);

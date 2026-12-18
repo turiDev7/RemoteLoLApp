@@ -130,11 +130,17 @@ final class Rift extends Drawable {
             for(int which:new int[]{-1,-2,-3}){
                 Button b=alert.getButton(which);
                 if(b!=null && b.getVisibility()==View.VISIBLE){
-                    b.setBackground(ConnectionStyle.background(dialog.getContext(),which==-1));
+                    float density=dialog.getContext().getResources().getDisplayMetrics().density;
+                    int inset=Math.max(2,Math.round(3*density));
+                    b.setBackground(new InsetDrawable(ConnectionStyle.background(dialog.getContext(),which==-1),
+                        inset,inset,inset,inset));
                     b.setBackgroundTintList(null);
                     b.setAllCaps(false);b.setTextSize(14);
-                    float density=dialog.getContext().getResources().getDisplayMetrics().density;
-                    int height=Math.round(40*density),gap=Math.round(4*density),padding=Math.round(12*density);
+                    int height=Math.round(48*density),gap=Math.round(4*density),padding=Math.round(12*density);
+                    if(b.getParent() instanceof ViewGroup){
+                        ((ViewGroup)b.getParent()).setClipChildren(false);
+                        ((ViewGroup)b.getParent()).setClipToPadding(false);
+                    }
                     b.setMinHeight(height);b.setMinimumHeight(height);
                     b.setMinWidth(Math.round(72*density));b.setPadding(padding,0,padding,0);
                     ViewGroup.LayoutParams lp=b.getLayoutParams();

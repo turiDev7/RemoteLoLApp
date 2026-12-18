@@ -1248,7 +1248,7 @@ public class MainActivity extends Activity {
                 invitations(state);
                 JSONArray members=state.optJSONArray("members");
                 lobbyTeamHeader(state,members==null?0:members.length());
-                for(int i=0;members!=null && i<members.length();i++)member(members.optJSONObject(i),state.optInt("queue")!=-1);
+                for(int i=0;members!=null && i<members.length();i++)member(members.optJSONObject(i),group[mode]==0);
                 dock.setBackgroundColor(0xff06141d);
                 lobbyActions();
                 LinearLayout ornament=new LinearLayout(this);ornament.setGravity(Gravity.CENTER_VERTICAL);
@@ -1501,7 +1501,9 @@ public class MainActivity extends Activity {
         TextView title=Rift.text(this,name,13,self?Rift.BLUE:Rift.IVORY);
         title.setSingleLine();title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         text.addView(title);
-        String role=ally?position(player.optString("assignedPosition")):"";
+        String assigned=player.optString("assignedPosition");
+        String role=ally && group[mode]==0 && !assigned.isEmpty() && !assigned.equals("NONE")
+            ?position(assigned):"";
         if(self)role=Language.t("Tú")+(role.isEmpty()?"":" · "+role);
         if(!role.isEmpty()){
             TextView subtitle=Rift.text(this,role,11,self?Rift.BLUE:Rift.GOLD);
