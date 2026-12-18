@@ -76,6 +76,11 @@ public final class ValorantActivity extends Activity {
         scroll.addView(panel);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Rift.INK);
+        root.setOnApplyWindowInsetsListener((v,i)->{
+            v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
+                i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
+            return i;
+        });
         AppHeader bar=new AppHeader(this,()->{if(last!=null)render(last);},true);
         root.addView(bar,-1,-2);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         lockFooter=tileText(Language.t("Fijar agente"),16,ValorantStyle.BASE);
@@ -106,7 +111,7 @@ public final class ValorantActivity extends Activity {
         if(bridge==null && demo==null){finish();return;}
         if(!busy)send("valState",null,null,data->{
             if(data.has("error")){if(info!=null)info.setText(data.optString("error"));else{
-                panel.removeAllViews();label("REMOTEQUEUE",30,Rift.GOLD);
+                panel.removeAllViews();label("RemoteQueue",30,Rift.GOLD);
                 info=label(data.optString("error"),16,Rift.IVORY);
                 button("Volver a juegos",this::finish);
             }}else{
@@ -115,8 +120,7 @@ public final class ValorantActivity extends Activity {
                     if(phase.equals("queue"))queueSince=SystemClock.elapsedRealtime();
                     if(phase.equals("select")){
                         agentPage=0;
-                        if(demo!=null)Toast.makeText(this,Language.t("¡Partida encontrada!"),Toast.LENGTH_SHORT).show();
-                        else ValorantAlerts.found(this,data.optString("match"));
+                        if(demo==null)ValorantAlerts.found(this,data.optString("match"));
                     }
                     if(!phase.equals("select"))selectClock.clear();
                     if(!phase.equals("queue") && alertStarted){
@@ -144,7 +148,7 @@ public final class ValorantActivity extends Activity {
             }
             return;
         }
-        alertStarted=ValorantAlerts.start(this);
+        ValorantAlerts.watch();alertStarted=true;
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);

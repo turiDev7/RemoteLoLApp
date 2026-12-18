@@ -83,7 +83,8 @@ public class MainActivity extends Activity {
             timer.postDelayed(this,50);
         }
     };
-    private AlertDialog ready, chatDialog;
+    private AlertDialog chatDialog;
+    private boolean readyWaiting;
     private TextView chatHistory;
     private EditText chatInput;
     private ScrollView chatScroll;
@@ -131,8 +132,7 @@ public class MainActivity extends Activity {
                 if(checked)QueueAlerts.kickAutoAccept(this);
             }
             if(currentPhase.equals("ReadyCheck")){
-                if(checked)dismissReady();
-                else showReady();
+                previous="";if(latest!=null)render(latest);
             }
         });
         root.addView(autoAccept,-1,-2);
@@ -250,7 +250,6 @@ public class MainActivity extends Activity {
         headerRow.setCompact(false);
         panel.setPadding(dp(16),dp(20),dp(16),dp(14));
         root.setBackgroundColor(Rift.INK);
-        headerRow.setBackgroundColor(Rift.INK);
         headerRow.setVisibility(View.VISIBLE);
         status.setVisibility(View.VISIBLE);
         status.setGravity(Gravity.START);
@@ -310,7 +309,6 @@ public class MainActivity extends Activity {
         previous = "";
         clear();
         root.setBackground(new HomeBackdrop(this));
-        headerRow.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         ((View)panel.getParent()).setBackgroundColor(android.graphics.Color.TRANSPARENT);
         status.setText(Language.t("Conecta tu PC"));
         status.setGravity(Gravity.CENTER);
@@ -491,7 +489,6 @@ public class MainActivity extends Activity {
     }
     private void startAlerts(){
         if(!alertsBound)alertsBound=bindService(new android.content.Intent(this,QueueAlerts.class),alertsConnection,BIND_AUTO_CREATE);
-        if(visible && QueueAlerts.backgroundEnabled(this))QueueAlerts.startBackground(this);
     }
     private void stopAlerts(){
         if(alertsBound){unbindService(alertsConnection);alertsBound=false;}
@@ -499,7 +496,7 @@ public class MainActivity extends Activity {
 
     private void enableBackgroundAlerts(){
         QueueAlerts.setBackgroundEnabled(this,true);
-        if(!QueueAlerts.startBackground(this)){
+        if(!RemoteQueueApp.visible() && !QueueAlerts.startBackground(this)){
             QueueAlerts.setBackgroundEnabled(this,false);
             Toast.makeText(this,Language.t("No se pudieron iniciar los avisos en segundo plano"),Toast.LENGTH_LONG).show();
         }
@@ -619,8 +616,8 @@ public class MainActivity extends Activity {
                     info.setText("");
                     showChampionPicker((String)a,(Integer)b);
                 } else if (data == null || data.has("error")) {
-                    if((action.equals("accept")||action.equals("decline")) && ready!=null){
-                        dismissReady();showReady();
+                    if(action.equals("accept")||action.equals("decline")){
+                        readyWaiting=false;previous="";if(latest!=null)render(latest);
                     }
                     if(action.equals("chatSend") && chatDialog!=null){
                         if(chatInput.getText().length()==0)chatInput.setText(String.valueOf(a));
@@ -691,16 +688,7 @@ public class MainActivity extends Activity {
                     }
                 } else if(action.equals("accept")||action.equals("decline")){
                     if(action.equals("accept"))QueueAlerts.notifyAccepted(this);
-                    if(ready!=null){
-                        LinearLayout waitingBox=new LinearLayout(this);
-                        waitingBox.setPadding(dp(20),dp(28),dp(20),dp(28));
-                        TextView waitingText=Rift.text(this,action.equals("accept")?"Esperando al resto de jugadores…":"Esperando a que termine la confirmación…",18,Rift.IVORY);
-                        waitingText.setGravity(Gravity.CENTER);
-                        waitingBox.addView(waitingText);
-                        ready.dismiss();
-                        ready=new AlertDialog.Builder(this).setView(waitingBox).setCancelable(false).show();
-                        Rift.skin(ready);
-                    }
+                    readyWaiting=true;previous="";if(latest!=null)render(latest);
                     info.setText(Language.t(action.equals("accept")?"Esperando al resto de jugadores…":"Partida rechazada"));
                 } else if(action.equals("chatSend")){
                     timer.removeCallbacks(chatPoll);timer.post(chatPoll);
@@ -738,18 +726,13 @@ public class MainActivity extends Activity {
     }
 
     private void dismissReady(){
-        if(ready!=null){ready.dismiss();ready=null;}
+        readyWaiting=false;
     }
     private void showReady(){
-        if(ready!=null)return;
+        if(readyWaiting){status.setText(Language.t("Esperando al resto de jugadores…"));return;}
+        status.setText(Language.t("Partida encontrada"));
         LinearLayout box=new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(16),dp(22),dp(16),dp(20));
-        box.setBackground(Rift.frame(Rift.INK,Rift.GOLD,dp(2)));
-        TextView title=Rift.text(this,"PARTIDA ENCONTRADA",20,Rift.IVORY);
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(0,0,0,dp(20));
-        box.addView(title);
+        box.setPadding(dp(16),dp(4),dp(16),dp(8));
         for(String action:new String[]{"accept","decline"}){
             boolean yes=action.equals("accept");
             Button b=new Button(this);
@@ -757,8 +740,8 @@ public class MainActivity extends Activity {
             b.setTextColor(yes?Rift.BLUE:Rift.GOLD);
             b.setTypeface(android.graphics.Typeface.SERIF,1);
             Rift.buttonStyle(b,yes);
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(52));
-            lp.topMargin=dp(10);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(52),1);
+            lp.leftMargin=dp(4);lp.rightMargin=dp(4);
             box.addView(b,lp);
             b.setOnClickListener(v->{
                 if(busy)return;
@@ -766,9 +749,7 @@ public class MainActivity extends Activity {
                 request(action,null,null);
             });
         }
-        ready=new AlertDialog.Builder(this).setView(box).setCancelable(false).show();
-        MatchSound.play(this);
-        Rift.skin(ready);
+        dock.addView(box,-1,-2);
     }
     private void spacer(){
         panel.addView(new View(this),new LinearLayout.LayoutParams(-1,dp(12),1));
@@ -1294,9 +1275,7 @@ public class MainActivity extends Activity {
                 spacer();
                 if(phase.equals("ReadyCheck")){
                     if(demo==null && QueueAlerts.autoAccept(this) && !QueueAlerts.autoFailed){
-                        if(ready==null){
-                            status.setText(Language.t("Autoaceptando partida…"));
-                        }
+                        status.setText(Language.t("Autoaceptando partida…"));
                     }else showReady();
                 }
                 else button("Cancelar búsqueda",()->request("cancel",null,null));
@@ -1321,7 +1300,6 @@ public class MainActivity extends Activity {
                     .setNegativeButton(Language.t("Volver"),null).show());
                 LinearLayout tools=new LinearLayout(this);
                 tools.addView(draftControl("Champ Select Chat",Rift.GOLD,this::showChat),new LinearLayout.LayoutParams(0,dp(36),1));
-                tools.addView(draftControl(Language.t("Vetos"),Rift.GOLD,()->showDraftBans(state)),new LinearLayout.LayoutParams(0,dp(36),1));
                 tools.addView(draftControl("Dodge",Rift.GOLD,dodge),new LinearLayout.LayoutParams(0,dp(36),1));
                 add(tools);
                 draft(state);

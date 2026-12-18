@@ -14,6 +14,13 @@ public final class ValorantAlerts extends Service {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Runnable tick=this::poll;
     private boolean running;
+    private static volatile boolean watching;
+    static boolean watching(){return watching;}
+    static void watch(){watching=true;}
+    static void suspend(Context c){
+        c.stopService(new Intent(c,ValorantAlerts.class));
+        c.getSystemService(NotificationManager.class).cancel(MATCH_ID);
+    }
     private static PendingIntent open(Context c){
         return PendingIntent.getActivity(c,MATCH_ID,new Intent(c,ValorantActivity.class)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -25,7 +32,7 @@ public final class ValorantAlerts extends Service {
         m.createNotificationChannel(new NotificationChannel(MATCH,Language.t("Partida encontrada"),NotificationManager.IMPORTANCE_HIGH));
     }
     static synchronized void found(Context c,String match){
-        if(match==null || match.isEmpty())return;
+        if(RemoteQueueApp.visible() || match==null || match.isEmpty())return;
         NotificationManager m=c.getSystemService(NotificationManager.class);
         if(!m.areNotificationsEnabled())return;
         android.content.SharedPreferences prefs=c.getSharedPreferences("valorant-alerts",0);
@@ -42,8 +49,9 @@ public final class ValorantAlerts extends Service {
         try{c.startForegroundService(new Intent(c,ValorantAlerts.class));return true;}
         catch(RuntimeException e){return false;}
     }
-    static void stop(Context c){c.stopService(new Intent(c,ValorantAlerts.class));}
+    static void stop(Context c){watching=false;c.stopService(new Intent(c,ValorantAlerts.class));}
     @Override public int onStartCommand(Intent intent,int flags,int startId){
+        if(RemoteQueueApp.visible()){stopSelf(startId);return START_NOT_STICKY;}
         try{
             channels(this);
             startForeground(WATCH_ID,new Notification.Builder(this,WATCH)
@@ -64,9 +72,9 @@ public final class ValorantAlerts extends Service {
             timer.post(()->{
                 if(!running)return;
                 if(state!=null && "select".equals(state.optString("phase"))){
-                    found(this,state.optString("match"));stopSelf();return;
+                    found(this,state.optString("match"));watching=false;stopSelf();return;
                 }
-                if(state!=null && "lobby".equals(state.optString("phase"))){stopSelf();return;}
+                if(state!=null && "lobby".equals(state.optString("phase"))){watching=false;stopSelf();return;}
                 timer.postDelayed(tick,3000);
             });
         });

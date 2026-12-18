@@ -64,6 +64,12 @@ public final class QueueAlerts extends Service {
         context.getSystemService(NotificationManager.class).cancel(BACKGROUND_ID);
     }
 
+    static void hideBackgroundNotices(Context context){
+        NotificationManager manager=context.getSystemService(NotificationManager.class);
+        for(int id:new int[]{41,43,45,46})manager.cancel(id);
+        if(active!=null)active.offer=0;
+    }
+
     static void resumeMonitoring(){
         QueueAlerts service=active;
         if(service!=null && service.running){
@@ -87,7 +93,7 @@ public final class QueueAlerts extends Service {
     }
 
     @Override public int onStartCommand(Intent intent,int flags,int startId){
-        if(!backgroundEnabled(this)){stopSelf(startId);return START_NOT_STICKY;}
+        if(RemoteQueueApp.visible() || !backgroundEnabled(this)){stopSelf(startId);return START_NOT_STICKY;}
         try{
             startForeground(BACKGROUND_ID,backgroundNotification());
             foreground=true;
@@ -264,13 +270,13 @@ public final class QueueAlerts extends Service {
                     String phase=result.optString("phase");
                     if(result.optBoolean("pending") && autoAccept(this))kickAutoAccept(this);
                     if(!phase.equals("ReadyCheck"))found=false;
-                    if(result.optBoolean("pending") && !found){found=true;showFound();}
+                    if(result.optBoolean("pending") && !found){found=true;if(!RemoteQueueApp.visible())showFound();}
                     if(sent || result.optBoolean("accepted"))notifyAccepted(this);
-                    if(phase.equals("ChampSelect") && !previousPhase.equals(phase))showChampSelect();
+                    if(!RemoteQueueApp.visible() && phase.equals("ChampSelect") && !previousPhase.equals(phase))showChampSelect();
                     if(!phase.equals("ChampSelect") && !phase.equals(previousPhase))notifications.cancel(43);
                     previousPhase=phase;
                     if(!result.optBoolean("pending"))handled=false;
-                    if(result.optBoolean("pending") && !autoAccept(this) && !responding && !handled){
+                    if(!RemoteQueueApp.visible() && result.optBoolean("pending") && !autoAccept(this) && !responding && !handled){
                         if(offer==0)showOffer();
                     }else clearOffer();
                 }
@@ -293,7 +299,7 @@ public final class QueueAlerts extends Service {
     }
 
     private void notice(int id,String title,String message){
-        if(!notifications.areNotificationsEnabled())return;
+        if(RemoteQueueApp.visible() || !notifications.areNotificationsEnabled())return;
         notifications.notify(id,new Notification.Builder(this,"riftbeacon-match")
             .setSmallIcon(android.R.drawable.stat_notify_more)
             .setContentTitle(Language.t(title)).setContentText(Language.t(message))
