@@ -7,23 +7,63 @@ import android.view.*;
 import android.widget.*;
 import org.json.*;
 import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 final class Runes {
     private final Activity host;
     private final JSONArray trees,perks;
-    private final JSONObject page;
+    private JSONObject page;
+    private final JSONArray pages;
+    private TextView pageSelector;
+    private boolean dirty;
     private JSONObject main,sub;
     private final int[] primary=new int[4],secondary=new int[3],shards=new int[3];
     private int last=-1;
     private final LinearLayout body;
     private final TextView hint;
     private final Dialog dialog;
-    private final Consumer<JSONObject> save;
+    private final BiConsumer<JSONObject,JSONObject> save;
     private final int[] order={8000,8100,8200,8400,8300};
 
     Runes(Activity host,JSONObject data,JSONObject page,Consumer<JSONObject> save){
-        this.host=host;this.page=page;this.save=save;
+        this(host,data,page,null,(p,b)->save.accept(b));
+    }
+    Runes(Activity host,JSONObject data,JSONObject page,JSONArray pages,BiConsumer<JSONObject,JSONObject> save){
+        this.host=host;this.pages=pages;this.save=save;
         trees=data.optJSONArray("styles");perks=data.optJSONArray("perks");
+        loadPage(page);
+        dialog=new Dialog(host,android.R.style.Theme_Material_NoActionBar);
+        LinearLayout root=column();
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff07121e,0xff231b29,0xff040a13}));
+        root.setOnApplyWindowInsetsListener((v,in)->{
+            v.setPadding(in.getSystemWindowInsetLeft()+dp(8),in.getSystemWindowInsetTop()+dp(8),
+                in.getSystemWindowInsetRight()+dp(8),in.getSystemWindowInsetBottom()+dp(8));return in;
+        });
+        LinearLayout head=row();
+        TextView back=Rift.text(host," ‹ ",30,Rift.GOLD);
+        back.setOnClickListener(v->dialog.dismiss());
+        head.addView(back,dp(44),dp(48));
+        pageSelector=Rift.text(host,page.optString("name")+(pages==null?"":"  ▾"),18,Rift.IVORY);
+        pageSelector.setGravity(Gravity.CENTER_VERTICAL);
+        if(pages!=null)pageSelector.setOnClickListener(v->choosePage());
+        head.addView(pageSelector,weight());
+        TextView apply=Rift.text(host,Language.t("GUARDAR"),14,Rift.GOLD);
+        apply.setGravity(Gravity.CENTER);apply.setBackground(Rift.frame(Rift.INK,Rift.GOLD,dp(1)));
+        apply.setOnClickListener(v->commit());
+        head.addView(apply,dp(100),dp(44));
+        root.addView(head);
+        hint=Rift.text(host,Language.t("Elige cuatro runas principales y dos secundarias de filas distintas."),14,Rift.IVORY);
+        hint.setGravity(Gravity.CENTER);hint.setMinHeight(dp(54));root.addView(hint);
+        ScrollView scroll=new ScrollView(host);body=column();scroll.addView(body);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        dialog.setContentView(root);dialog.show();
+        body.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob)->{
+            if(r-l!=or-ol && r>l)body.post(this::draw);
+        });
+    }
+    private void loadPage(JSONObject page){
+        this.page=page;dirty=false;last=-1;
+        java.util.Arrays.fill(secondary,0);
         main=find(page.optInt("primaryStyleId"));sub=find(page.optInt("subStyleId"));
         if(main==null)main=trees.optJSONObject(0);
         if(sub==null || sub==main)sub=trees.optJSONObject(main==trees.optJSONObject(0)?1:0);
@@ -36,30 +76,25 @@ final class Runes {
                 secondary[i]=old.optInt(j);last=i;
             }
         }
-        dialog=new Dialog(host,android.R.style.Theme_Material_NoActionBar);
-        LinearLayout root=column();
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff07121e,0xff231b29,0xff040a13}));
-        root.setOnApplyWindowInsetsListener((v,in)->{
-            v.setPadding(in.getSystemWindowInsetLeft()+dp(8),in.getSystemWindowInsetTop()+dp(8),
-                in.getSystemWindowInsetRight()+dp(8),in.getSystemWindowInsetBottom()+dp(8));return in;
-        });
-        LinearLayout head=row();
-        TextView back=Rift.text(host," ‹ ",30,Rift.GOLD);
-        back.setOnClickListener(v->dialog.dismiss());
-        head.addView(back,dp(44),dp(48));
-        head.addView(Rift.text(host,page.optString("name"),18,Rift.IVORY),weight());
-        TextView apply=Rift.text(host,"GUARDAR",14,Rift.GOLD);
-        apply.setGravity(Gravity.CENTER);apply.setBackground(Rift.frame(Rift.INK,Rift.GOLD,dp(1)));
-        apply.setOnClickListener(v->commit());
-        head.addView(apply,dp(100),dp(44));
-        root.addView(head);
-        hint=Rift.text(host,"Elige cuatro runas principales y dos secundarias de filas distintas.",14,Rift.IVORY);
-        hint.setGravity(Gravity.CENTER);hint.setMinHeight(dp(54));root.addView(hint);
-        ScrollView scroll=new ScrollView(host);body=column();scroll.addView(body);
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        dialog.setContentView(root);dialog.show();
-        body.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob)->{
-            if(r-l!=or-ol && r>l)body.post(this::draw);
+    }
+    private void choosePage(){
+        JSONArray editable=new JSONArray();
+        for(int i=0;i<pages.length();i++){
+            JSONObject p=pages.optJSONObject(i);
+            if(p!=null && p.optBoolean("editable"))editable.put(p);
+        }
+        Picker.show(host,"Editar página",editable,false,p->{
+            if(p.optInt("id")==page.optInt("id"))return;
+            Runnable change=()->{
+                loadPage(p);pageSelector.setText(p.optString("name")+"  ▾");
+                hint.setText(Language.t("Elige cuatro runas principales y dos secundarias de filas distintas."));
+                draw();
+            };
+            if(!dirty){change.run();return;}
+            new AlertDialog.Builder(host).setTitle(Language.t("Cambiar página"))
+                .setMessage(Language.t("¿Descartar los cambios sin guardar?"))
+                .setNegativeButton(Language.t("Cancelar"),null)
+                .setPositiveButton(Language.t("Descartar"),(d,w)->change.run()).show();
         });
     }
     private int dp(int n){return Math.round(n*host.getResources().getDisplayMetrics().density);}
@@ -94,7 +129,7 @@ final class Runes {
         }
         cell.addView(icon,new FrameLayout.LayoutParams(size,size,Gravity.CENTER));
         cell.setContentDescription(name);cell.setTooltipText(name);cell.setSelected(active);
-        cell.setOnClickListener(v->{choose.run();hint.setText(name);draw();});
+        cell.setOnClickListener(v->{choose.run();dirty=true;hint.setText(name);draw();});
         line.addView(cell,new LinearLayout.LayoutParams(0,Math.max(size+dp(8),dp(46)),1));
     }
     private void branch(LinearLayout box,boolean first,int width){
@@ -114,10 +149,10 @@ final class Runes {
                 }else{sub=t;java.util.Arrays.fill(secondary,0);last=-1;}
             });
         }
-        if(first)label(box,"Clave",Rift.GOLD);
+        if(first)label(box,Language.t("Clave"),Rift.GOLD);
         for(int i=first?0:1;i<4;i++)choices(box,first?0:1,i,width);
         if(!first){
-            label(box,"Fragmentos",Rift.GOLD);
+            label(box,Language.t("Fragmentos"),Rift.GOLD);
             for(int i=4;i<7;i++)choices(box,2,i,width);
         }
     }
@@ -163,7 +198,7 @@ final class Runes {
             for(int id:shards)ids.put(id);
             JSONObject build=new JSONObject().put("primaryStyleId",main.getInt("id"))
                 .put("subStyleId",sub.getInt("id")).put("selectedPerkIds",ids);
-            dialog.dismiss();save.accept(build);
+            dialog.dismiss();save.accept(page,build);
         }catch(JSONException ex){hint.setText(Language.t("Revisa la página seleccionada."));}
     }
 }

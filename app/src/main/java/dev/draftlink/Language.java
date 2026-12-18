@@ -79,6 +79,7 @@ final class Language {
             "⌄   Elegir campeón|⌄   Choose champion\n⌄   Elegir campeón para banear|⌄   Choose champion to ban\n"+
             "Elegir campeón|Choose champion\nCambiar de rol|Swap position\nCambiar pick order|Swap pick order\n"+
             "Cambiar hechizo|Change spell\nEditar página|Edit page\nEditar página de runas|Edit rune page\n"+
+            "Cambiar página|Change page\n¿Descartar los cambios sin guardar?|Discard unsaved changes?\nDescartar|Discard\n"+
             "Páginas de runas|Rune pages\nGUARDAR|SAVE\nElige cuatro runas principales y dos secundarias de filas distintas.|Choose four primary runes and two secondary runes from different rows.\n"+
             "Elige dos runas secundarias de filas distintas.|Choose two secondary runes from different rows.\n"+
             "Revisa la página seleccionada.|Check the selected page.\nSin páginas disponibles.|No pages available.\nNo hay páginas editables|No editable pages\n"+

@@ -36,7 +36,8 @@ test('preserve the page name, reject locked pages and only activate after saving
   assert.equal(writes.length,0)
   await savePage(api,8,{...build,name:'Unexpected'})
   assert.equal(writes[0][2].name,'Mid')
-  assert.deepEqual(writes[1],['PUT','/lol-perks/v1/currentpage',8])
+  assert.equal(writes.length,1)
+  assert.equal(writes[0][1],'/lol-perks/v1/pages/8')
 })
 test('invite the selected friend using their summoner ID',async()=>{
   const api=async(method,path,body)=>{

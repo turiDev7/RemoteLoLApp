@@ -52,9 +52,8 @@ final class Demo {
                 pages.put(page);pageId=pages.length();break;
             case "runes":pageId=(Integer)a;break;
             case "savePage":
-                pageId=(Integer)a;
                 for(String key:new String[]{"primaryStyleId","subStyleId","selectedPerkIds"})
-                    pages.getJSONObject(pageId-1).put(key,((JSONObject)b).get(key));
+                    pages.getJSONObject((Integer)a-1).put(key,((JSONObject)b).get(key));
                 break;
             case "spell":
                 int index=(Integer)a;

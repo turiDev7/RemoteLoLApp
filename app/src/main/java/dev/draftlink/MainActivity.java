@@ -1307,8 +1307,8 @@ public class MainActivity extends Activity {
         }
         dock.addView(bar);
     }
-    private void editPage(JSONObject p){
-        if(catalog!=null)new Runes(this,catalog,p,build->request("savePage",p.optInt("id"),build));
+    private void editPage(JSONObject p,JSONArray pages){
+        if(catalog!=null)new Runes(this,catalog,p,pages,(selected,build)->request("savePage",selected.optInt("id"),build));
     }
     private void pages(JSONArray list,boolean edit){
         if(latest==null){notice("Sin páginas disponibles.");return;}
@@ -1322,11 +1322,11 @@ public class MainActivity extends Activity {
         for(int i=0;i<list.length();i++){
             JSONObject p=list.optJSONObject(i);
             if(!p.optBoolean("editable"))continue;
-            if(active!=null && active.optInt("id")==p.optInt("id")){editPage(p);return;}
+            if(active!=null && active.optInt("id")==p.optInt("id")){editPage(p,list);return;}
             writable.put(p);
         }
         if(writable.length()==0)notice("No hay páginas editables");
-        else Picker.show(this,"Editar página",writable,false,this::editPage);
+        else Picker.show(this,"Editar página",writable,false,p->editPage(p,writable));
     }
     private void newRunePage(){
         if(catalog==null){notice("Sin páginas disponibles.");return;}

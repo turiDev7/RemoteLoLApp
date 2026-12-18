@@ -35,7 +35,7 @@ export async function savePage(api,id,build){
     throw Error('Página no editable o combinación no válida')
   const {primaryStyleId,subStyleId,selectedPerkIds}=build
   await api('PUT',pages+'/'+id,{...page,primaryStyleId,subStyleId,selectedPerkIds})
-  return api('PUT','/lol-perks/v1/currentpage',id)
+  return {ok:true}
 }
 
 export async function createPage(api,name,build){
