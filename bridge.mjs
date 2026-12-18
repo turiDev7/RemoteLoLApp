@@ -50,7 +50,7 @@ input.once('line',line=>{
   })
   discovery.bind(dev?18788:8788,'0.0.0.0')
   function claim(){
-    if(session.markPaired())console.log('paired')
+    if(session.attach())console.log('paired')
     return {token}
   }
   const server=createServer({pfx:Buffer.from(pfx,'base64'),passphrase,minVersion:'TLSv1.2'},async(req,res)=>{
@@ -89,7 +89,12 @@ input.once('line',line=>{
         return result ? send(200,result===true?claim():result) : denied()
       }
       if(!matches(auth,token)) return denied()
-      if(session.markPaired())console.log('paired')
+      if(command.action==='suspend'){
+        autoAccept.setEnabled(false)
+        if(session.suspend())console.log('suspended')
+        return send(200,{ok:true})
+      }
+      if(session.attach())console.log('paired')
       if(command.action==='disconnect'){
         autoAccept.setEnabled(false)
         session.disconnect()
@@ -125,7 +130,7 @@ input.once('line',line=>{
   server.keepAliveTimeout=5000
   server.maxConnections=12
   server.setTimeout(25000,s=>s.destroy())
-  server.listen(dev?18787:8787,ip,()=>{
+  server.listen(dev?18787:8787,'0.0.0.0',()=>{
     console.log([ip,fingerprint,qr,pin].join(' '))
   })
 })

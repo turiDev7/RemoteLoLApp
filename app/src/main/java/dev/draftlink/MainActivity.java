@@ -24,10 +24,10 @@ public class MainActivity extends Activity {
     private Bridge bridge;
     private String game="";
     private boolean reconnectAttempted;
-    private boolean reconnecting, manualReconnect;
+    private boolean reconnecting, manualReconnect, manualReconnectOnly;
     private final Runnable retryConnection=new Runnable(){
         public void run(){
-            if(!visible || demoMenu || bridge!=null || demo!=null || new PairStore(MainActivity.this).load()==null)return;
+            if(!visible || manualReconnectOnly || demoMenu || bridge!=null || demo!=null || new PairStore(MainActivity.this).load()==null)return;
             reconnectSaved(false);
             timer.postDelayed(this,15000);
         }
@@ -283,7 +283,7 @@ public class MainActivity extends Activity {
     private void pairing() {
         demoMenu=false;
         autoAccept.setVisibility(View.GONE);
-        if(bridge!=null)new PairStore(this).clear();
+        if(bridge!=null)manualReconnectOnly=true;
         generation++;
         status.setTextSize(34);
         currentPhase=""; queueStart=0; dismissReady();
@@ -298,7 +298,7 @@ public class MainActivity extends Activity {
             stopAlerts();
         }
         if(closing!=null)worker.execute(()->{
-            try{closing.send("disconnect",null,null);}catch(Exception ignored){}
+            try{closing.send("suspend",null,null);}catch(Exception ignored){}
         });
         bridge = null;
         if(updates!=null)updates.disconnected();
@@ -341,7 +341,7 @@ public class MainActivity extends Activity {
         code.setGravity(Gravity.CENTER);
         connectionButton("Conectar con PIN",0,true, () -> {
             String pin=code.getText().toString();
-            if(pin.length()!=8) {info.setText(Language.t("Faltan cifras del PIN"));return;}
+            if(pin.length()!=8) {connectionStatus("Faltan cifras del PIN");return;}
             code.setText(Language.t(""));
             connect(pin);
         });
@@ -401,7 +401,7 @@ public class MainActivity extends Activity {
     private void connect(String code){
         if(busy || code==null) return;
         busy=true;
-        info.setText(Language.t("Buscando el PC…"));
+        connectionStatus("Buscando el PC…");
         int session=generation;
         worker.execute(()->{
             Bridge candidate;
@@ -411,19 +411,23 @@ public class MainActivity extends Activity {
             runOnUiThread(()->{
                 if(session!=generation)return;
                 busy=false;
-                if(result==null){info.setText(Language.t("Comprueba la red y los códigos. Si el PIN falla, prueba el QR."));return;}
+                if(result==null){connectionStatus("Comprueba la red y los códigos. Si el PIN falla, prueba el QR.");return;}
                 bridge=result;
                 new PairStore(this).save(result.savedCode());
                 connected(result);
             });
         });
     }
+    private void connectionStatus(String message){
+        info.setVisibility(View.VISIBLE);
+        info.setText(Language.t(message));
+    }
     private void reconnectSaved(boolean manual){
         String code=new PairStore(this).load();
         if(code==null || demoMenu || bridge!=null || demo!=null)return;
         if(manual && (!busy || reconnecting)){
             manualReconnect=true;
-            info.setText(Language.t("Buscando el PC guardado…"));
+            connectionStatus("Buscando el PC guardado…");
         }
         if(busy)return;
         busy=true;
@@ -438,14 +442,16 @@ public class MainActivity extends Activity {
                 busy=false;
                 reconnecting=false;
                 if(result!=null){
+                    manualReconnectOnly=false;
                     new PairStore(this).save(result.savedCode());
                     connected(result);
-                }else if(manualReconnect)info.setText(Language.t("No se pudo conectar al PC guardado. Comprueba que RemoteQueue esté abierto y ambos dispositivos estén en la misma red."));
+                }else if(manualReconnect)connectionStatus("No se pudo conectar al PC guardado. Comprueba que RemoteQueue esté abierto y ambos dispositivos estén en la misma red.");
                 manualReconnect=false;
             });
         });
     }
     private void connected(Bridge result){
+                manualReconnectOnly=false;
                 timer.removeCallbacks(retryConnection);
                 bridge=result;
                 if(updates!=null)updates.connected(result);

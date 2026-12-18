@@ -31,6 +31,7 @@ Las actualizaciones Dev se gestionan con el script local.|Dev updates are manage
 Inicio de Windows|Windows startup
 Actualizaciones|Updates
 Desconectar|Disconnect
+Móvil desconectado. Puedes reconectar desde el PC guardado.|Phone disconnected. You can reconnect using the saved PC.
 Salir|Exit
 Haz doble clic en el icono para mostrar el QR y el PIN.|Double-click the icon to show the QR and PIN.
 Modo desarrollo · actualización local|Development mode · local update
@@ -493,6 +494,12 @@ Esperando código QR…|Waiting for QR code…".Split(new[]{'\n'},StringSplitOpt
 
     void Receive(string line){
         ClearCodes();
+        if(line=="suspended"){
+            paired=false;
+            ClearCodes();
+            Caption("Móvil desconectado. Puedes reconectar desde el PC guardado.");
+            return;
+        }
         if(line=="disconnected"){
             paired=false;
             OpenPanel(true,true);

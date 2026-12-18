@@ -49,7 +49,7 @@ final class Bridge {
     static Bridge reconnect(String code)throws Exception{
         String[] parts=code.trim().split("\\s+");
         Bridge saved=new Bridge(code);
-        try{if(saved.send("ping",null,null).optBoolean("ok"))return saved;}catch(IOException ignored){}
+        try{if(saved.send("ping",null,null).optBoolean("ok"))return saved;}catch(Exception ignored){}
         java.util.Set<InetAddress> destinations=new java.util.LinkedHashSet<>();
         destinations.add(InetAddress.getByName("255.255.255.255"));
         try{
@@ -75,10 +75,14 @@ final class Bridge {
                     DatagramPacket packet=new DatagramPacket(new byte[180],180);socket.receive(packet);
                     String[] reply=new String(packet.getData(),0,packet.getLength(),"UTF-8").split(" ");
                     if(reply.length==3 && reply[0].equals("DL3") && reply[2].equals(parts[1])){
-                        try{
-                            Bridge candidate=new Bridge(reply[1]+" "+parts[1]+" "+parts[2]);
-                            if(candidate.send("ping",null,null).optBoolean("ok"))return candidate;
-                        }catch(Exception ignored){}
+                        // The reply source follows the interface actually used for discovery.
+                        // The advertised address can belong to another Windows adapter.
+                        for(String address:new String[]{packet.getAddress().getHostAddress(),reply[1]}){
+                            try{
+                                Bridge candidate=new Bridge(address+" "+parts[1]+" "+parts[2]);
+                                if(candidate.send("ping",null,null).optBoolean("ok"))return candidate;
+                            }catch(Exception ignored){}
+                        }
                     }
                   }catch(SocketTimeoutException ignored){break;}
                 }
