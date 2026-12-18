@@ -766,7 +766,7 @@ public class MainActivity extends Activity {
         input.setHint(Language.t("Escribe un mensaje"));
         input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(400)});
         box.addView(input);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(Language.t("Chat de selección")).setView(box)
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Champ Select Chat").setView(box)
             .setNegativeButton(Language.t("Cerrar"),null)
             .setPositiveButton(Language.t("Enviar"),null).show();
         chatDialog=dialog;
@@ -925,7 +925,7 @@ public class MainActivity extends Activity {
                     .setPositiveButton(Language.t("Salir"),(d,i)->request("dodge",null,null))
                     .setNegativeButton(Language.t("Volver"),null).show());
                 LinearLayout tools=new LinearLayout(this);
-                tools.addView(control(Language.t("Chat de selección"),Rift.GOLD,this::showChat),new LinearLayout.LayoutParams(0,dp(42),1));
+                tools.addView(control("Champ Select Chat",Rift.GOLD,this::showChat),new LinearLayout.LayoutParams(0,dp(42),1));
                 if(state.optJSONObject("banTeams")!=null)
                     tools.addView(control(Language.t("Vetos"),Rift.GOLD,()->showDraftBans(state)),new LinearLayout.LayoutParams(0,dp(42),1));
                 tools.addView(control("Dodge",Rift.GOLD,dodge),new LinearLayout.LayoutParams(0,dp(42),1));

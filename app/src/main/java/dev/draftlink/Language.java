@@ -61,7 +61,7 @@ final class Language {
             "Cambiar modo|Change mode\nSalir de la sala|Leave lobby\n¿Salir de la sala?|Leave the lobby?\n"+
             "Iniciar práctica|Start practice\nBuscar partida|Find match\nCancelar búsqueda|Cancel search\n"+
             "Buscando partida|Finding match\nPartida terminada|Match ended\nPlay again · Volver a la sala|Play again · Back to lobby\n"+
-            "Salir|Exit\nChat de selección|Selection chat\nEsperando al cliente de League…|Waiting for the League client…\n"+
+            "Salir|Exit\nEsperando al cliente de League…|Waiting for the League client…\n"+
             "Cargar campeones y runas|Load champions and runes\nSelección|Selection\nTU EQUIPO|YOUR TEAM\nEQUIPO RIVAL|OPPOSING TEAM\n"+
             "Tus posiciones|Your positions\nTodos|All\nSuperior|Top\nJungla|Jungle\nCentral|Middle\nInferior|Bottom\nApoyo|Support\nRelleno|Fill\n"+
             "Sin asignar|Unassigned\nSin elegir|Not selected\nPrincipal|Primary\nSecundaria|Secondary\n"+
