@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     };
     private Demo demo;
     private boolean demoMenu, valorantPreview;
+    private boolean demoBackgroundAlerts;
     private JSONObject catalog;
     private JSONObject latest,artwork;
     private boolean busy, visible;
@@ -287,6 +288,7 @@ public class MainActivity extends Activity {
         Bridge closing=bridge;
         if(closing!=null){
             QueueAlerts.connection=null;
+            QueueAlerts.stopBackground(this);
             stopAlerts();
         }
         if(closing!=null)worker.execute(()->{
@@ -356,6 +358,7 @@ public class MainActivity extends Activity {
                 demoMenu=false;
                 try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("demo.json"),"UTF-8"))){
                     demo=new Demo(reader.readLine(),artwork.toString());
+                    demoBackgroundAlerts=false;
                     autoAccept.setChecked(false);
                     autoAccept.setVisibility(View.VISIBLE);
                     poll.run();
@@ -375,6 +378,10 @@ public class MainActivity extends Activity {
         if(n==7 && grants.length>0 && grants[0]==0) scan();
         else if(n==9){if(game.equals("lol") && bridge!=null)startAlerts();}
         else if(n==12){if(updates!=null)updates.permissionResult();}
+        else if(n==19){
+            if(grants.length>0 && grants[0]==0 && game.equals("lol") && demo==null && bridge!=null)enableBackgroundAlerts();
+            else Toast.makeText(this,Language.t("Permite las notificaciones para activar los avisos en segundo plano."),Toast.LENGTH_LONG).show();
+        }
         else info.setText(Language.t("Puedes usar el PIN sin dar acceso a la cámara."));
     }
     protected void onActivityResult(int n,int result,android.content.Intent data){
@@ -440,11 +447,12 @@ public class MainActivity extends Activity {
                 QueueAlerts.connection=result;
                 game="";
                 chooseGame();
-                if(QueueAlerts.autoAccept(this) && getPreferences(MODE_PRIVATE).getBoolean("resumeLeague",false))
+                if((QueueAlerts.autoAccept(this) || QueueAlerts.backgroundEnabled(this)) && getPreferences(MODE_PRIVATE).getBoolean("resumeLeague",false))
                     openLeague();
     }
     private void leaveLeague(){
         QueueAlerts.syncAutoAccept(false);
+        if(demo==null)QueueAlerts.stopBackground(this);
         getPreferences(MODE_PRIVATE).edit().putBoolean("resumeLeague",false).apply();
         chooseGame();
     }
@@ -476,12 +484,48 @@ public class MainActivity extends Activity {
     }
     private void startAlerts(){
         if(!alertsBound)alertsBound=bindService(new android.content.Intent(this,QueueAlerts.class),alertsConnection,BIND_AUTO_CREATE);
+        if(visible && QueueAlerts.backgroundEnabled(this))QueueAlerts.startBackground(this);
     }
     private void stopAlerts(){
         if(alertsBound){unbindService(alertsConnection);alertsBound=false;}
     }
+
+    private void enableBackgroundAlerts(){
+        QueueAlerts.setBackgroundEnabled(this,true);
+        if(!QueueAlerts.startBackground(this)){
+            QueueAlerts.setBackgroundEnabled(this,false);
+            Toast.makeText(this,Language.t("No se pudieron iniciar los avisos en segundo plano"),Toast.LENGTH_LONG).show();
+        }
+        previous="";
+    }
+
+    private void backgroundAlertSettings(){
+        boolean enabled=demo!=null?demoBackgroundAlerts:QueueAlerts.backgroundEnabled(this);
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this)
+            .setTitle(Language.t("Avisos en segundo plano"))
+            .setMessage(Language.t("Mantiene una conexión local con el PC y muestra una notificación permanente mientras está activo. Puede aumentar el consumo de batería. Los ajustes del sistema pueden limitar la actividad en segundo plano.")+
+                (demo!=null?"\n\n"+Language.t("Demo · Acción simulada"):""))
+            .setPositiveButton(Language.t(enabled?"Detener avisos":"Activar avisos"),(d,w)->{
+                previous="";
+                if(demo!=null){demoBackgroundAlerts=!enabled;return;}
+                if(enabled){
+                    QueueAlerts.setBackgroundEnabled(this,false);QueueAlerts.stopBackground(this);return;
+                }
+                if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},19);return;
+                }
+                enableBackgroundAlerts();
+            }).setNegativeButton(Language.t("Cancelar"),null);
+        if(demo==null)dialog.setNeutralButton(Language.t("Ajustes de batería"),(d,w)->{
+            try{startActivity(new android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));}
+            catch(android.content.ActivityNotFoundException ignored){}
+        });
+        Rift.skin(dialog.show());
+    }
     public void onResume() {
         super.onResume();visible=true;QueueAlerts.inApp=true;
+        if(game.equals("lol"))previous="";
+        QueueAlerts.resumeMonitoring();
         if(updates!=null)updates.resume();
         if(demoMenu)return;
         if(bridge==null && demo==null && QueueAlerts.connection!=null)bridge=QueueAlerts.connection;
@@ -535,6 +579,7 @@ public class MainActivity extends Activity {
                     String error=data==null?"":data.optString("error");
                     if(client!=null && error.contains("Código incorrecto")){
                         QueueAlerts.connection=null;
+                        QueueAlerts.stopBackground(this);
                         stopAlerts();
                         bridge=null;
                         pairing();
@@ -1169,6 +1214,11 @@ public class MainActivity extends Activity {
                 queueStart=0;
                 for(int i=0;i<queues.length;i++)if(queues[i]==state.optInt("queue"))mode=i;
                 placeAutoAccept(true);
+                TextView background=Rift.text(this,Language.t("Avisos en segundo plano")+" · "+
+                    Language.t((demo!=null?demoBackgroundAlerts:QueueAlerts.backgroundEnabled(this))?"Activados":"Desactivados"),13,Rift.GOLD);
+                background.setGravity(Gravity.CENTER);background.setPadding(0,dp(4),0,dp(8));
+                background.setOnClickListener(v->backgroundAlertSettings());
+                add(background);
                 lobbyModeCard();
                 if(group[mode]==0)lobbyPositions(state);
                 invitations(state);

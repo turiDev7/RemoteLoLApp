@@ -16,10 +16,14 @@ public class NotificationLanguageTest {
             assertEquals("Accept",Language.t("Aceptar"));
             assertEquals("Decline",Language.t("Rechazar"));
             assertEquals("Champ Select",Language.t("Selección de campeón"));
+            assertEquals("Background alerts",Language.t("Avisos en segundo plano"));
+            assertEquals("Stop alerts",Language.t("Detener avisos"));
+            assertEquals("Battery settings",Language.t("Ajustes de batería"));
             language.setBoolean(null,false);
             assertEquals("¡Partida encontrada!",Language.t("¡Partida encontrada!"));
             assertEquals("Aceptar",Language.t("Aceptar"));
             assertEquals("Rechazar",Language.t("Rechazar"));
+            assertEquals("Avisos en segundo plano",Language.t("Avisos en segundo plano"));
         } finally {
             language.setBoolean(null,previous);
         }

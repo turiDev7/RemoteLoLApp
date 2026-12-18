@@ -16,6 +16,17 @@ final class Language {
     static {
         words.put("Duelista","Duelist");
         words.put("Favorito","Favorite");
+        words.put("Avisos en segundo plano","Background alerts");
+        words.put("Avisos de League en segundo plano activos","League background alerts are active");
+        words.put("Detener avisos","Stop alerts");
+        words.put("Activar avisos","Enable alerts");
+        words.put("Activados","Enabled");
+        words.put("Desactivados","Disabled");
+        words.put("Ajustes de batería","Battery settings");
+        words.put("No se pudieron iniciar los avisos en segundo plano","Could not start background alerts");
+        words.put("Permite las notificaciones para activar los avisos en segundo plano.","Allow notifications to enable background alerts.");
+        words.put("Mantiene una conexión local con el PC y muestra una notificación permanente mientras está activo. Puede aumentar el consumo de batería. Los ajustes del sistema pueden limitar la actividad en segundo plano.",
+            "Keeps a local connection to the PC and shows an ongoing notification while active. It may use more battery. System settings can limit background activity.");
         words.put("Iniciador","Initiator");
         words.put("Controlador","Controller");
         words.put("Centinela","Sentinel");

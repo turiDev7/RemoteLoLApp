@@ -9,6 +9,8 @@ public final class QueueAlerts extends Service {
     static volatile Bridge connection;
     static volatile boolean inApp;
     private static final String CHAMP="riftbeacon-champ";
+    private static final String BACKGROUND="remotequeue-background";
+    private static final int BACKGROUND_ID=47;
     private static QueueAlerts active;
     private static final java.util.concurrent.ExecutorService offerWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private String previousPhase="";
@@ -21,6 +23,8 @@ public final class QueueAlerts extends Service {
     private int offer;
     private boolean responding;
     private boolean handled;
+    private boolean foreground;
+    private boolean polling;
     private final Runnable tick=this::poll;
 
     @Override public IBinder onBind(Intent intent){return new Binder();}
@@ -31,6 +35,69 @@ public final class QueueAlerts extends Service {
 
     static void setAutoAccept(Context context,boolean enabled){
         context.getSharedPreferences("league",0).edit().putBoolean("autoAccept",enabled).apply();
+    }
+
+    static boolean backgroundEnabled(Context context){
+        return context.getSharedPreferences("league",0).getBoolean("backgroundAlerts",false);
+    }
+
+    static void setBackgroundEnabled(Context context,boolean enabled){
+        context.getSharedPreferences("league",0).edit().putBoolean("backgroundAlerts",enabled).apply();
+    }
+
+    static boolean startBackground(Context context){
+        if(!backgroundEnabled(context) || !context.getSystemService(NotificationManager.class).areNotificationsEnabled())return false;
+        if(active!=null && active.foreground)return true;
+        try{
+            context.startForegroundService(new Intent(context,QueueAlerts.class));
+            return true;
+        }catch(RuntimeException e){return false;}
+    }
+
+    static void stopBackground(Context context){
+        QueueAlerts service=active;
+        if(service!=null && service.foreground){
+            service.stopForeground(STOP_FOREGROUND_REMOVE);
+            service.foreground=false;
+        }
+        context.stopService(new Intent(context,QueueAlerts.class));
+        context.getSystemService(NotificationManager.class).cancel(BACKGROUND_ID);
+    }
+
+    static void resumeMonitoring(){
+        QueueAlerts service=active;
+        if(service!=null && service.running){
+            service.timer.removeCallbacks(service.tick);
+            service.timer.post(service.tick);
+        }
+    }
+
+    private Notification backgroundNotification(){
+        PendingIntent open=PendingIntent.getActivity(this,BACKGROUND_ID,new Intent(this,MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent stop=PendingIntent.getBroadcast(this,BACKGROUND_ID,
+            new Intent(this,OfferReceiver.class).setAction("stopBackground"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        return new Notification.Builder(this,BACKGROUND)
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentTitle("RemoteQueue")
+            .setContentText(Language.t("Avisos de League en segundo plano activos"))
+            .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
+            .addAction(new Notification.Action.Builder(null,Language.t("Detener avisos"),stop).build())
+            .build();
+    }
+
+    @Override public int onStartCommand(Intent intent,int flags,int startId){
+        if(!backgroundEnabled(this)){stopSelf(startId);return START_NOT_STICKY;}
+        try{
+            startForeground(BACKGROUND_ID,backgroundNotification());
+            foreground=true;
+            resumeMonitoring();
+        }catch(RuntimeException e){
+            setBackgroundEnabled(this,false);
+            stopSelf(startId);
+            android.widget.Toast.makeText(this,Language.t("No se pudieron iniciar los avisos en segundo plano"),0).show();
+        }
+        return START_NOT_STICKY;
     }
 
     private static final Handler autoTimer=new Handler(Looper.getMainLooper());
@@ -121,16 +188,23 @@ public final class QueueAlerts extends Service {
         matchChannel.setSound(null,null);
         manager.createNotificationChannel(matchChannel);
         manager.createNotificationChannel(new NotificationChannel(CHAMP,Language.t("Selección de campeón"),NotificationManager.IMPORTANCE_HIGH));
+        manager.createNotificationChannel(new NotificationChannel(BACKGROUND,Language.t("Avisos en segundo plano"),NotificationManager.IMPORTANCE_LOW));
     }
 
     static void languageChanged(Context context){
         ensureChannels(context);
         QueueAlerts service=active;
         if(service!=null && service.offer!=0)service.postOffer();
+        if(service!=null && service.foreground)service.notifications.notify(BACKGROUND_ID,service.backgroundNotification());
     }
 
     public static final class OfferReceiver extends BroadcastReceiver {
         @Override public void onReceive(Context context,Intent intent){
+            if(intent!=null && "stopBackground".equals(intent.getAction())){
+                setBackgroundEnabled(context,false);
+                stopBackground(context);
+                return;
+            }
             QueueAlerts service=active;
             if(service==null){
                 context.getSystemService(NotificationManager.class).cancel(41);
@@ -169,9 +243,10 @@ public final class QueueAlerts extends Service {
 
     private void poll(){
         Bridge client=connection;
-        if(!running)return;
+        if(!running || polling || (!inApp && !foreground))return;
         if(client==null){lastClient=null;found=false;clearOffer();timer.postDelayed(tick,1200);return;}
         if(lastClient!=client){lastClient=client;found=false;clearOffer();}
+        polling=true;
         worker.execute(()->{
             JSONObject state=null;
             boolean didAccept=false;
@@ -182,7 +257,8 @@ public final class QueueAlerts extends Service {
             JSONObject result=state;
             boolean sent=didAccept;
             timer.post(()->{
-                if(!running)return;
+                polling=false;
+                if(!running || (!inApp && !foreground))return;
                 if(connection!=client){timer.post(tick);return;}
                 if(result!=null && result.has("phase")){
                     String phase=result.optString("phase");
@@ -267,6 +343,7 @@ public final class QueueAlerts extends Service {
 
     @Override public void onDestroy(){
         running=false;
+        if(foreground){stopForeground(STOP_FOREGROUND_REMOVE);foreground=false;}
         if(active==this)active=null;
         timer.removeCallbacksAndMessages(null);
         if(notifications!=null)clearOffer();
