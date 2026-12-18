@@ -1,0 +1,13 @@
+# Instrucciones de DraftLink
+
+- No mantener el emulador Android en ejecución. Pedir permiso al usuario antes de iniciarlo cuando sea necesario y cerrarlo al terminar las pruebas.
+- Después de cada tarea con cambios en la app o el puente, compilar e instalar el APK Dev actualizado en el emulador conectado conservando sus datos. Verificar la instalación. Si no está conectado, pedir permiso antes de iniciarlo y cerrar el emulador iniciado al terminar las pruebas.
+
+- Al iniciar cualquier chat nuevo dentro de este proyecto, lee primero AGENTS.md y PROJECT_STATE.md antes de planificar o modificar código. Es obligatorio.
+- Modifica solo las funciones y líneas necesarias. Conserva el resto del código y evita reescribir archivos enteros.
+- Al terminar cada tarea, actualiza obligatoriamente PROJECT_STATE.md con los cambios, la verificación y lo que quede pendiente.
+- Crea un commit por cada cambio realizado. Escribe los mensajes de commit en inglés.
+- Después de cada tarea con cambios de código, crea los commits en este repositorio y súbelos al remoto `origin` de la app en GitHub. Comprueba el resultado del push y avisa si falla.
+
+- En todos los chats y tareas de este proyecto, aplica cada cambio a la versión normal conectada y a la demo de cada juego afectado, tanto League como VALORANT. Incluye diseño, funciones, acciones, traducciones, temporizadores y correcciones de errores.
+- Antes de terminar, revisa y verifica ambas versiones. Comparte la interfaz y la lógica cuando sea posible. La demo simula las acciones localmente y la versión conectada utiliza el cliente real. Las funciones exclusivas de una modalidad, como saltar una penalización simulada, conservan ese límite y se documentan si aplica. Consulta CONTRIBUTING.md.
