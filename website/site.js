@@ -27,7 +27,7 @@ const shots = {
   league: [
     ["v084-es-start.png","Inicio y vinculación"],
     ["v084-es-league-lobby.png","Sala de League"],
-    ["v084-es-league-modes.png","Modos de juego"],
+    ["v084-es-league-modes.png","Menú de modos"],
     ["v084-es-league-ready.png","Confirmación de partida"],
     ["v084-es-league-draft-sequential.png","Selección de campeón"],
     ["v084-es-league-champions.png","Catálogo de campeones"],
@@ -37,7 +37,7 @@ const shots = {
   ],
   valorant: [
     ["v084-es-valorant-lobby.png","Sala de VALORANT"],
-    ["v084-es-valorant-modes.png","Modos de juego"],
+    ["v084-es-valorant-modes.png","Menú de modos"],
     ["v084-es-valorant-queue.png","Búsqueda"],
     ["v084-es-valorant-select.png","Elección de agente"],
     ["v084-es-valorant-collection.png","Colección"],
@@ -49,9 +49,10 @@ const shots = {
     ["v084-windows-es-developer.png","Desarrollador"]
   ]
 };
-const asset = name => "assets/" + name;
+const t = text => window.siteLocale.t(text);
+const asset = name => "assets/" + window.siteLocale.image(name);
 const dialog = document.querySelector("#lightbox");
-const slideOrder = { league: [1, 4, 5, 6, 8, 2, 3], valorant: [0, 3, 1, 4, 5, 2] };
+const slideOrder = { league: [1, 2, 4, 5, 6, 8, 3], valorant: [0, 1, 3, 4, 5, 2] };
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let slideGame = "league", slideIndex = 0, slideTimer, slideVisible = false;
 let slidePaused = reducedMotion.matches;
@@ -93,14 +94,14 @@ function renderSlide(animate = false) {
     slideOpen.append(outgoingImage);
   }
   slideImage.src = asset(file);
-  slideImage.alt = label;
+  slideImage.alt = t(label);
   document.querySelector("#slide-next-image").src = asset(next[0]);
-  document.querySelector("#slide-caption").textContent = label;
+  document.querySelector("#slide-caption").textContent = t(label);
   document.querySelector("#slide-count").textContent = (slideIndex + 1) + " / " + slides.length;
-  slideOpen.setAttribute("aria-label", "Ampliar " + label);
-  pauseButton.querySelector("span").textContent = slidePaused ? "Reproducir" : "Pausar";
+  slideOpen.setAttribute("aria-label", t("Ampliar " + label));
+  pauseButton.querySelector("span").textContent = t(slidePaused ? "Reproducir" : "Pausar");
   pauseButton.dataset.state = slidePaused ? "paused" : "playing";
-  pauseButton.setAttribute("aria-label", slidePaused ? "Reanudar presentación" : "Pausar presentación");
+  pauseButton.setAttribute("aria-label", t(slidePaused ? "Reanudar presentación" : "Pausar presentación"));
   pauseButton.setAttribute("aria-pressed", String(slidePaused));
   if (canAnimate) {
     const timing = {duration: 650, easing: "cubic-bezier(.22,.7,.2,1)"};
@@ -156,8 +157,8 @@ function previewImage(button, file, label) {
   opener = button;
   const large = document.querySelector("#large-image");
   large.src = asset(file);
-  large.alt = label;
-  document.querySelector("#caption").textContent = label;
+  large.alt = t(label);
+  document.querySelector("#caption").textContent = t(label);
   dialog.showModal();
 }
 document.querySelectorAll("[data-preview]").forEach(button =>
@@ -171,11 +172,11 @@ function showGame(key) {
   });
   document.querySelector("#game-panel").setAttribute("aria-labelledby", "tab-" + key);
   document.querySelector("#game-title").textContent = game.title;
-  document.querySelector("#game-desc").textContent = game.desc;
+  document.querySelector("#game-desc").textContent = t(game.desc);
   const list = document.querySelector("#game-list");
   list.replaceChildren(...game.list.map(text => {
     const li = document.createElement("li");
-    li.textContent = text;
+    li.textContent = t(text);
     return li;
   }));
   slideGame = key;
@@ -185,7 +186,9 @@ function showGame(key) {
   scheduleSlide();
   document.querySelector(".text-link").onclick = () => showGallery(key);
 }
+let galleryGame = "league";
 function showGallery(key) {
+  galleryGame = key;
   document.querySelectorAll("[data-filter]").forEach(button =>
     button.setAttribute("aria-pressed", String(button.dataset.filter === key)));
   const gallery = document.querySelector("#gallery");
@@ -193,10 +196,10 @@ function showGallery(key) {
     const button = document.createElement("button");
     const img = document.createElement("img");
     img.src = asset(file);
-    img.alt = label;
+    img.alt = t(label);
     img.loading = "lazy";
     const caption = document.createElement("span");
-    caption.textContent = label;
+    caption.textContent = t(label);
     button.append(img, caption);
     button.addEventListener("click", () => previewImage(button, file, label));
     return button;
@@ -220,3 +223,7 @@ dialog.addEventListener("click", event => { if (event.target === dialog) dialog.
 dialog.addEventListener("close", () => opener?.focus());
 showGame("league");
 showGallery("league");
+document.addEventListener("site-language-change", () => {
+  showGame(slideGame);
+  showGallery(galleryGame);
+});

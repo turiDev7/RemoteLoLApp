@@ -9,6 +9,11 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--cyan);outline-offse
 .header{position:sticky;top:0;z-index:5;background:rgba(8,15,28,.94);border-bottom:1px solid var(--line);backdrop-filter:blur(16px)}
 .nav,.footer{display:flex;align-items:center;justify-content:space-between;gap:24px}
 .nav{min-height:74px}
+.nav-tools,.language-switch{display:flex;align-items:center;gap:8px}
+.language-switch{gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:#111e2e}
+.language-switch button{border:0;border-radius:7px;background:transparent;color:var(--muted);padding:6px 9px;font-size:13px;font-weight:750}
+.language-switch button[aria-pressed="true"]{background:#193840;color:var(--cyan)}
+.language-switch button:hover{color:var(--text)}
 .brand{font-weight:800;font-size:23px;letter-spacing:-1px;color:var(--gold);white-space:nowrap}
 .mark{display:inline-grid;place-items:center;width:34px;height:34px;border:1px solid #816943;border-radius:10px;color:var(--cyan);background:#152536;font-size:20px;margin-right:5px}
 nav{display:flex;gap:26px;color:var(--muted);font-size:15px}

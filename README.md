@@ -34,9 +34,9 @@ See [Security](SECURITY.md) for pairing, update verification and antivirus guida
 
 #### League of Legends
 
-| Lobby | Modes | Ready check |
+| Lobby | Game mode menu | Ready check |
 | --- | --- | --- |
-| <img src="docs/screenshots/v084-en-league-lobby.png" width="230" alt="Lobby"> | <img src="docs/screenshots/v084-en-league-modes.png" width="230" alt="Modes"> | <img src="docs/screenshots/v084-en-league-ready.png" width="230" alt="Ready check"> |
+| <img src="docs/screenshots/v084-en-league-lobby.png" width="230" alt="Lobby"> | <img src="docs/screenshots/v084-en-league-modes.png" width="230" alt="Game mode menu"> | <img src="docs/screenshots/v084-en-league-ready.png" width="230" alt="Ready check"> |
 
 | Champ Select | Champions | Rune pages |
 | --- | --- | --- |
@@ -48,9 +48,9 @@ See [Security](SECURITY.md) for pairing, update verification and antivirus guida
 
 #### VALORANT
 
-| Lobby | Modes | Queue |
+| Lobby | Game mode menu | Queue |
 | --- | --- | --- |
-| <img src="docs/screenshots/v084-en-valorant-lobby.png" width="230" alt="Lobby"> | <img src="docs/screenshots/v084-en-valorant-modes.png" width="230" alt="Modes"> | <img src="docs/screenshots/v084-en-valorant-queue.png" width="230" alt="Queue"> |
+| <img src="docs/screenshots/v084-en-valorant-lobby.png" width="230" alt="Lobby"> | <img src="docs/screenshots/v084-en-valorant-modes.png" width="230" alt="Game mode menu"> | <img src="docs/screenshots/v084-en-valorant-queue.png" width="230" alt="Queue"> |
 
 | Agent Select | Collection | Skins |
 | --- | --- | --- |

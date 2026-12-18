@@ -34,9 +34,9 @@ La aplicación está diseñada para la fase previa a la partida. El cliente del 
 
 #### League of Legends
 
-| Sala | Modos | Confirmación |
+| Sala | Menú de modos | Confirmación |
 | --- | --- | --- |
-| <img src="docs/screenshots/v084-es-league-lobby.png" width="230" alt="Sala"> | <img src="docs/screenshots/v084-es-league-modes.png" width="230" alt="Modos"> | <img src="docs/screenshots/v084-es-league-ready.png" width="230" alt="Confirmación"> |
+| <img src="docs/screenshots/v084-es-league-lobby.png" width="230" alt="Sala"> | <img src="docs/screenshots/v084-es-league-modes.png" width="230" alt="Menú de modos"> | <img src="docs/screenshots/v084-es-league-ready.png" width="230" alt="Confirmación"> |
 
 | Selección de campeón | Campeones | Páginas de runas |
 | --- | --- | --- |
@@ -48,9 +48,9 @@ La aplicación está diseñada para la fase previa a la partida. El cliente del 
 
 #### VALORANT
 
-| Sala | Modos | Búsqueda |
+| Sala | Menú de modos | Búsqueda |
 | --- | --- | --- |
-| <img src="docs/screenshots/v084-es-valorant-lobby.png" width="230" alt="Sala"> | <img src="docs/screenshots/v084-es-valorant-modes.png" width="230" alt="Modos"> | <img src="docs/screenshots/v084-es-valorant-queue.png" width="230" alt="Búsqueda"> |
+| <img src="docs/screenshots/v084-es-valorant-lobby.png" width="230" alt="Sala"> | <img src="docs/screenshots/v084-es-valorant-modes.png" width="230" alt="Menú de modos"> | <img src="docs/screenshots/v084-es-valorant-queue.png" width="230" alt="Búsqueda"> |
 
 | Elección de agente | Colección | Aspectos |
 | --- | --- | --- |
