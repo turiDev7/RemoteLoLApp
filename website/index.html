@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080f1c">
+  <meta name="description" content="Descubre RemoteQueue, el control remoto para las salas y selecciones de League of Legends y VALORANT desde Android.">
+  <title>RemoteQueue · Tu sala desde Android</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <header class="header">
+    <div class="nav wrap">
+      <a class="brand" href="#inicio"><span class="mark">◆</span> RemoteQueue</a>
+      <nav aria-label="Navegación principal">
+        <a href="#funciones">Funciones</a><a href="#juegos">Juegos</a><a href="#galeria">Galería</a><a href="#conectar">Conectar</a>
+      </nav>
+      <a class="github" href="https://github.com/turiDev7/RemoteQueue" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.76-.24.76-.54v-2.1c-3.1.67-3.75-1.32-3.75-1.32-.5-1.29-1.23-1.63-1.23-1.63-1.01-.7.08-.68.08-.68 1.12.08 1.7 1.15 1.7 1.15.99 1.7 2.6 1.21 3.24.93.1-.72.39-1.21.7-1.49-2.48-.28-5.09-1.24-5.09-5.53 0-1.22.44-2.21 1.15-2.99-.11-.28-.5-1.41.11-2.94 0 0 .94-.3 3.08 1.14a10.7 10.7 0 0 1 5.61 0c2.14-1.44 3.08-1.14 3.08-1.14.61 1.53.22 2.66.11 2.94.72.78 1.15 1.77 1.15 2.99 0 4.3-2.61 5.24-5.1 5.52.4.35.76 1.03.76 2.08v3.08c0 .3.2.65.77.54A11.2 11.2 0 0 0 12 .8z"/></svg> GitHub
+      </a>
+    </div>
+  </header>
+  <main>
+    <section class="hero" id="inicio">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="dot"></span> ANDROID + WINDOWS</div>
+          <h1>Tu sala, <em>en tu mano.</em></h1>
+          <p>Controla la sala y la selección de League of Legends y VALORANT desde Android. Tu PC mantiene el cliente abierto y RemoteQueue te acompaña hasta la partida.</p>
+          <div class="actions"><a class="primary" href="#juegos">Explorar funciones</a><a class="secondary" href="#conectar">Cómo conectar</a></div>
+          <div class="hero-meta"><span>League of Legends</span><i></i><span>VALORANT</span><i></i><span>v0.8.4</span></div>
+        </div>
+        <div class="showcase" aria-label="Capturas de RemoteQueue">
+          <div class="orbit"></div>
+          <div class="phone phone-back"><img src="assets/v084-es-valorant-select.png" alt="Selección de agentes de VALORANT"></div>
+          <div class="phone phone-front"><img src="assets/v084-es-league-draft.png" alt="Selección de campeones de League"></div>
+          <div class="showcase-tag"><span class="dot"></span> Vista de la app</div>
+        </div>
+      </div>
+    </section>
+    <section class="section wrap" id="funciones">
+      <div class="eyebrow">REMOTEQUEUE</div>
+      <h2>Todo antes de la partida</h2>
+      <p class="intro">Desde la vinculación hasta la selección, accede a los controles del cliente desde el móvil.</p>
+      <div class="feature-grid">
+        <article class="feature"><span class="icon">◇</span><h3>Vinculación local</h3><p>Conecta Android y Windows con QR o PIN en tu red privada. Reconecta el PC guardado o renueva los códigos.</p></article>
+        <article class="feature"><span class="icon">♧</span><h3>Salas e invitaciones</h3><p>Crea o abandona salas, invita amigos y responde a invitaciones. Consulta amigos conectados y sus carpetas.</p></article>
+        <article class="feature"><span class="icon">◷</span><h3>Búsqueda y avisos</h3><p>Inicia o cancela la búsqueda. Responde a confirmaciones y activa los avisos disponibles en Android.</p></article>
+        <article class="feature"><span class="icon">⌖</span><h3>Selección en directo</h3><p>Consulta turnos y temporizadores, preselecciona y confirma campeones o agentes según la fase.</p></article>
+        <article class="feature"><span class="icon">✧</span><h3>Configuración</h3><p>Gestiona runas, hechizos y aspectos en League. Explora la colección y equipa variantes disponibles en VALORANT.</p></article>
+        <article class="feature"><span class="icon">▣</span><h3>Demo y escritorio</h3><p>Prueba ambos juegos sin PC. En Windows gestiona la bandeja, las actualizaciones y el idioma. Español e inglés disponibles.</p></article>
+      </div>
+    </section>
+    <section class="section game-section" id="juegos">
+      <div class="wrap">
+        <div class="eyebrow">DOS JUEGOS</div><h2>Elige tu experiencia</h2>
+        <div class="tabs" role="tablist" aria-label="Juego">
+          <button role="tab" id="tab-league" aria-controls="game-panel" aria-selected="true" data-game="league">League of Legends</button>
+          <button role="tab" id="tab-valorant" aria-controls="game-panel" aria-selected="false" data-game="valorant">VALORANT</button>
+        </div>
+        <div class="game-panel" id="game-panel" role="tabpanel" aria-labelledby="tab-league">
+          <div><h3 id="game-title"></h3><p id="game-desc"></p><ul id="game-list"></ul><a href="#galeria" class="text-link">Ver capturas de este juego</a></div>
+          <div class="game-preview"><img id="game-image" alt=""></div>
+        </div>
+      </div>
+    </section>
+    <section class="section wrap" id="galeria">
+      <div class="eyebrow">VISTA PREVIA</div><h2>Galería de la app</h2>
+      <p class="intro">Capturas reales de Windows y de las demos de Android. Selecciona una imagen para ampliarla.</p>
+      <div class="tabs" aria-label="Filtrar capturas">
+        <button data-filter="league" aria-pressed="true">League</button><button data-filter="valorant" aria-pressed="false">VALORANT</button><button data-filter="windows" aria-pressed="false">Windows</button>
+      </div>
+      <div class="gallery" id="gallery"></div>
+    </section>
+    <section class="section connect-section" id="conectar">
+      <div class="wrap">
+        <div class="eyebrow">PRIMEROS PASOS</div><h2>Conecta en cuatro pasos</h2>
+        <div class="steps">
+          <article><b>01</b><h3>Prepara Windows</h3><p>Obtén los paquetes desde Releases si están publicados o compílalos siguiendo la guía del repositorio.</p></article>
+          <article><b>02</b><h3>Abre el cliente</h3><p>Inicia el juego en el PC y abre RemoteQueue desde la bandeja de Windows.</p></article>
+          <article><b>03</b><h3>Vincula Android</h3><p>Instala el APK y escanea el QR o introduce el PIN de ocho cifras en la misma red privada.</p></article>
+          <article><b>04</b><h3>Elige un juego</h3><p>Selecciona League o VALORANT. También puedes pulsar «Probar sin PC» para explorar la demo.</p></article>
+        </div>
+        <div class="repo-box"><div><h3>Explora el proyecto</h3><p>Código, instrucciones de compilación y documentación en GitHub.</p></div><a class="primary" href="https://github.com/turiDev7/RemoteQueue" target="_blank" rel="noopener noreferrer">Abrir repositorio</a></div>
+        <p class="note">Proyecto independiente. Las funciones dependen del cliente y de la fase. La integración usa interfaces no oficiales de Riot; consulta sus políticas antes de usarla.</p>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap footer"><a class="brand" href="#inicio"><span class="mark">◆</span> RemoteQueue</a><a href="https://github.com/turiDev7/RemoteQueue" target="_blank" rel="noopener noreferrer">turiDev7 en GitHub</a></footer>
+  <dialog id="lightbox"><button id="close" aria-label="Cerrar imagen">×</button><img id="large-image" alt=""><p id="caption"></p></dialog>
+</body>
+</html>
