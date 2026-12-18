@@ -17,6 +17,14 @@ test('reads per-position favorites from the champion grid without using champion
   assert.deepEqual(championFavorites(null),{})
 })
 
+test('uses each player-selected position for any champion',()=>{
+  assert.deepEqual(championFavorites([
+    {id:99,positionsFavorited:['bottom','middle']},
+    {id:64,positionsFavorited:['bottom','utility']},
+    {id:30,positionsFavorited:[]}
+  ]),{64:['BOTTOM','UTILITY'],99:['BOTTOM','MIDDLE']})
+})
+
 test('accept a ready check before gameflow changes and retry transient client failures',async()=>{
   let posts=0,scheduled
   const api=async(method,path)=>{

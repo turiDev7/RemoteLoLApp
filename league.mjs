@@ -170,7 +170,7 @@ async function draftChat(get,session){
   return id?{path:'/lol-chat/v1/conversations/'+encodeURIComponent(id)+'/messages',room}:null
 }
 export function championFavorites(grid){
-  const positions={top:'TOP',jungle:'JUNGLE',middle:'MIDDLE',bottom:'BOTTOM',support:'UTILITY'}
+  const positions={top:'TOP',jungle:'JUNGLE',middle:'MIDDLE',bottom:'BOTTOM',support:'UTILITY',utility:'UTILITY'}
   const favorites={}
   for(const champion of Array.isArray(grid)?grid:[]){
     if(!Number.isInteger(champion?.id) || champion.id<=0 || !Array.isArray(champion.positionsFavorited))continue
