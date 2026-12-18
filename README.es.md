@@ -16,6 +16,12 @@ La aplicación está diseñada para la fase previa a la partida. El cliente de L
 | --- | --- |
 | ![QR y PIN de Windows](docs/screenshots/windows.png) | <img src="docs/screenshots/android-start.png" width="250" alt="Vinculación Android"> |
 
+### Idioma
+
+Pulsa la bandera en Android para cambiar entre español e inglés. La aplicación guarda la preferencia.
+
+<img src="docs/screenshots/language-es.png" width="230" alt="Selector de idioma en español">
+
 ### League of Legends
 
 | Sala | Modos | Posiciones prioritarias |
@@ -54,18 +60,18 @@ Las capturas de Android proceden de las demos sin conexión en el emulador. El c
 
 - **Salas y colas** — Crear o abandonar salas, elegir modo y posiciones, buscar o cancelar partidas y aceptar o rechazar la confirmación.
 - **Amigos** — Invitar desde carpetas expandibles que reflejan la organización del cliente. Los desconectados aparecen en un grupo separado. También puedes responder a invitaciones recibidas.
-- **Selección** — Buscar campeones por nombre o posición, preseleccionar, vetar y fijar. Consultar nombres públicos, contadores de turno e intercambios disponibles. Las posiciones prioritarias se marcan cuando el cliente las comunica.
+- **Selección** — Buscar campeones por nombre o posición, preseleccionar, vetar y fijar. Consultar nombres públicos y contadores de turno. Toca un aliado para solicitar un intercambio de posición o de orden de pick. Puedes aceptar o rechazar las solicitudes recibidas y salir de la selección con Dodge tras revisar el aviso de penalización. Las posiciones prioritarias se marcan cuando el cliente las comunica.
 - **Configuración** — Cambiar hechizos, editar páginas de runas y elegir aspectos disponibles del campeón fijado.
 - **Chat** — Leer y enviar mensajes de selección. El historial se actualiza automáticamente mientras el chat está abierto.
-- **Avisos** — Activa **Autoaceptar partidas** en League para aceptar confirmaciones pendientes. También puedes responder manualmente desde la app o la notificación. Concede el permiso de notificaciones para los avisos en segundo plano. El sonido original inspirado en League se puede silenciar desde la pantalla de modos.
+- **Avisos** — Activa **Autoaceptar partidas** en League para aceptar confirmaciones pendientes. El puente del PC reintenta mientras la opción esté activa y League comunique una confirmación pendiente. Si tarda, la app ofrece los controles manuales. También puedes responder desde la notificación. Concede el permiso de notificaciones para los avisos en segundo plano. El sonido original inspirado en League se puede silenciar desde la pantalla de modos.
 - **Idioma** — Pulsa la bandera en Android para cambiar entre español e inglés. La preferencia se guarda.
-- **Actualizaciones** — Consultar las releases de GitHub desde Android o Windows. La instalación requiere confirmación cuando corresponde.
+- **Actualizaciones** — Windows puede instalar releases estables automáticamente al activar **Actualización automática** en la bandeja. Android comprueba periódicamente y solicita la aprobación del instalador. Ambos verifican la descarga.
 
 Los modos y acciones disponibles dependen del cliente, la región y la fase de la sesión.
 
 ## Cómo conectar
 
-1. Descarga `DraftLink.apk` y `DraftLink-Windows.zip` desde [Releases](https://github.com/turiDev7/RemoteLoLApp/releases) cuando haya una versión publicada. Si todavía no hay releases, compila ambos paquetes siguiendo las instrucciones de desarrollo.
+1. Descarga `DraftLink.apk` y `DraftLink-Windows.zip` desde [Releases](https://github.com/turiDev7/remotequeue/releases) cuando haya una versión publicada. Si todavía no hay releases, compila ambos paquetes siguiendo las instrucciones de desarrollo.
 2. Extrae **todo** `DraftLink-Windows.zip` y ejecuta `DraftLink.exe` desde la carpeta portable. Abre League en el PC.
 3. Haz doble clic en el icono de la bandeja de Windows para ver el QR y el PIN.
 4. Instala el APK en Android y permite la instalación desde esa fuente si se solicita. Escanea el QR o introduce el PIN de ocho cifras. Ambos dispositivos deben estar en la misma red privada.
@@ -98,7 +104,7 @@ La integración utiliza interfaces no oficiales de Riot y el registro local de V
 
 ## Probar sin PC
 
-En Android pulsa **Probar sin PC** y elige League o VALORANT. La demo de League incluye búsqueda, selección, runas y aspectos. La de VALORANT funciona sin conexión e incluye modos, búsqueda, selección de agentes, invitaciones y una colección con propiedad simulada. Los cambios son temporales y no afectan a las cuentas de juego.
+En Android pulsa **Probar sin PC** y elige League o VALORANT. La demo de League incluye autoaceptación, búsqueda, vetos, preselección, intercambios de posición y de orden de pick, solicitudes entrantes, chat, dodge, runas y aspectos. Las acciones son simuladas. La de VALORANT funciona sin conexión e incluye modos, búsqueda, selección de agentes, invitaciones y una colección con propiedad simulada. Los cambios son temporales y no afectan a las cuentas de juego.
 
 ## Cómo funciona
 
@@ -171,7 +177,7 @@ Las pruebas usan respuestas simuladas. La integración con League, las notificac
 
 ### Publicar una versión
 
-Incrementa `versionCode` y `versionName` en `app/build.gradle` y la versión en `windows/Updates.cs`. Compila ambos paquetes y publica una release estable con `DraftLink.apk` y `DraftLink-Windows.zip`. El ZIP debe contener la carpeta portable. Los clientes verifican el digest SHA-256 de GitHub.
+Incrementa `versionCode` y `versionName` en `app/build.gradle` y la versión y los atributos de ensamblado en `windows/Updates.cs`. Firma el APK con la misma clave de la app de producción instalada. Consulta [Seguridad](SECURITY.md). Compila ambos paquetes y publica una release estable con `DraftLink.apk` y `DraftLink-Windows.zip`. El ZIP debe contener la carpeta portable. Los clientes verifican el digest SHA-256 de GitHub.
 
 ## Créditos
 

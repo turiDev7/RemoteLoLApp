@@ -14,41 +14,59 @@ See [Security](SECURITY.md) for pairing, update verification and antivirus guida
 
 | Windows connector | Android connection |
 | --- | --- |
-| ![Windows QR and PIN](docs/screenshots/windows.png) | <img src="docs/screenshots/android-start.png" width="250" alt="Android pairing screen"> |
+| ![Windows QR and PIN](docs/screenshots/windows.png) | <img src="docs/screenshots/en-android-start.png" width="250" alt="Android pairing screen"> |
+
+### Language
+
+Tap the flag in Android to switch between English and Spanish. The app remembers your choice.
+
+<img src="docs/screenshots/language-en.png" width="230" alt="English language selector">
 
 ### League of Legends
 
 | Lobby | Modes | Position priorities |
 | --- | --- | --- |
-| <img src="docs/screenshots/android-lobby.png" width="230" alt="League lobby"> | <img src="docs/screenshots/android-modes.png" width="230" alt="League modes"> | <img src="docs/screenshots/android-roles.png" width="230" alt="Priority positions"> |
+| <img src="docs/screenshots/en-android-lobby.png" width="230" alt="League lobby"> | <img src="docs/screenshots/en-android-modes.png" width="230" alt="League modes"> | <img src="docs/screenshots/en-android-roles.png" width="230" alt="Priority positions"> |
 
 | Friends | Ready check | Champion picker |
 | --- | --- | --- |
-| <img src="docs/screenshots/android-friends.png" width="230" alt="Friends picker"> | <img src="docs/screenshots/android-ready.png" width="230" alt="Ready check"> | <img src="docs/screenshots/android-champions.png" width="230" alt="Champion picker"> |
+| <img src="docs/screenshots/en-android-friends.png" width="230" alt="Friends picker"> | <img src="docs/screenshots/en-android-ready.png" width="230" alt="Ready check"> | <img src="docs/screenshots/en-android-champions.png" width="230" alt="Champion picker"> |
 
 | Selection | Simultaneous enemy picks | Skins |
 | --- | --- | --- |
-| <img src="docs/screenshots/android-draft.png" width="230" alt="Champion selection"> | <img src="docs/screenshots/android-enemy-turns.png" width="230" alt="Two enemy countdowns"> | <img src="docs/screenshots/android-skins.png" width="230" alt="Champion skins"> |
+| <img src="docs/screenshots/en-android-draft.png" width="230" alt="Champion selection"> | <img src="docs/screenshots/en-android-enemy-turns.png" width="230" alt="Two enemy countdowns"> | <img src="docs/screenshots/en-android-skins.png" width="230" alt="Champion skins"> |
 
 | Rune pages | Rune editor |
 | --- | --- |
-| <img src="docs/screenshots/android-runes.png" width="230" alt="Rune pages"> | <img src="docs/screenshots/android-rune-editor.png" width="230" alt="Rune editor"> |
+| <img src="docs/screenshots/en-android-runes.png" width="230" alt="Rune pages"> | <img src="docs/screenshots/en-android-rune-editor.png" width="230" alt="Rune editor"> |
+
+| Automatic acceptance | Ban | Pre-pick |
+| --- | --- | --- |
+| <img src="docs/screenshots/en-android-autoaccept.png" width="230" alt="Automatic acceptance enabled"> | <img src="docs/screenshots/en-android-ban.png" width="230" alt="Confirming a ban"> | <img src="docs/screenshots/en-android-prepick.png" width="230" alt="Pre-pick after banning"> |
+
+| Swap menu | Incoming swaps | Accepting a swap |
+| --- | --- | --- |
+| <img src="docs/screenshots/en-android-swap-menu.png" width="230" alt="Position and pick order swap options"> | <img src="docs/screenshots/en-android-swaps.png" width="230" alt="Incoming position and pick order requests"> | <img src="docs/screenshots/en-android-swap-accepted.png" width="230" alt="Position swapped with another request pending"> |
+
+| Selection chat | Dodge confirmation |
+| --- | --- |
+| <img src="docs/screenshots/en-android-chat.png" width="230" alt="Selection chat"> | <img src="docs/screenshots/en-android-dodge.png" width="230" alt="Dodge confirmation"> |
 
 ### VALORANT
 
 | Lobby | Game modes | Queue |
 | --- | --- | --- |
-| <img src="docs/screenshots/valorant-lobby.png" width="230" alt="VALORANT lobby"> | <img src="docs/screenshots/valorant-modes.png" width="230" alt="VALORANT modes"> | <img src="docs/screenshots/valorant-queue.png" width="230" alt="VALORANT queue"> |
+| <img src="docs/screenshots/en-valorant-lobby.png" width="230" alt="VALORANT lobby"> | <img src="docs/screenshots/en-valorant-modes.png" width="230" alt="VALORANT modes"> | <img src="docs/screenshots/en-valorant-queue.png" width="230" alt="VALORANT queue"> |
 
 | Agent selection | Agent picker | Collection |
 | --- | --- | --- |
-| <img src="docs/screenshots/valorant-select.png" width="230" alt="Agent selection"> | <img src="docs/screenshots/valorant-agents.png" width="230" alt="Agent picker"> | <img src="docs/screenshots/valorant-collection.png" width="230" alt="Weapon collection"> |
+| <img src="docs/screenshots/en-valorant-select.png" width="230" alt="Agent selection"> | <img src="docs/screenshots/en-valorant-agents.png" width="230" alt="Agent picker"> | <img src="docs/screenshots/en-valorant-collection.png" width="230" alt="Weapon collection"> |
 
 | Weapon skins |
 | --- |
-| <img src="docs/screenshots/valorant-skins.png" width="230" alt="Weapon skins and variants"> |
+| <img src="docs/screenshots/en-valorant-skins.png" width="230" alt="Weapon skins and variants"> |
 
-Android screenshots were captured in the emulator using offline demos. The Windows connector shows a fictional QR code and PIN. No live pairing credentials are shown.
+The Windows connector is shown in Spanish. Android screenshots were captured in English in the emulator using offline demos. The Windows connector shows a fictional QR code and PIN. No live pairing credentials are shown.
 
 ## Features
 
@@ -57,15 +75,15 @@ Android screenshots were captured in the emulator using offline demos. The Windo
 - **League selection** — Search and filter champions by position, hover, ban and lock manually. See your position, public ally names, active pick countdowns and available position or pick-order swaps. Priority positions are marked when the client reports them.
 - **Loadout** — Change spells, edit rune pages and select available champion skins.
 - **Chat** — Read and send selection chat messages. The history refreshes automatically while open.
-- **Alerts** — Enable **Automatically accept matches** on the League screen to accept pending ready checks. With it off, respond manually or from a notification. Allow notifications for background alerts. The original League-inspired sound can be muted on the mode screen.
+- **Alerts** — Enable **Automatically accept matches** on the League screen to accept pending ready checks. The PC bridge retries while the option is enabled and League reports a pending check. If acceptance is delayed, the app offers manual controls. With it off, respond manually or from a notification. Allow notifications for background alerts. The original League-inspired sound can be muted on the mode screen.
 - **Language** — Tap the current language flag in Android to switch between Spanish and English. The preference is saved.
-- **Updates** — Check GitHub releases from Android or Windows and confirm installation when required.
+- **Updates** — Windows can install stable releases automatically when **Automatic updates** is enabled in the tray menu. Android checks periodically and asks you to approve installation through Android. Both verify the downloaded file.
 
 Available modes and actions depend on the client, region and session phase.
 
 ## Connect
 
-1. Download `DraftLink.apk` and `DraftLink-Windows.zip` from [Releases](https://github.com/turiDev7/RemoteLoLApp/releases) when a release is available. If there are no releases yet, build both packages using the development instructions below.
+1. Download `DraftLink.apk` and `DraftLink-Windows.zip` from [Releases](https://github.com/turiDev7/remotequeue/releases) when a release is available. If there are no releases yet, build both packages using the development instructions below.
 2. Extract **all** of `DraftLink-Windows.zip` and run `DraftLink.exe` from the portable folder. Open the desired game on the PC.
 3. Double-click the Windows tray icon to show the QR code and PIN.
 4. Install the APK on Android, allowing installation from your chosen source if prompted. Scan the QR code or enter the eight-digit PIN. Both devices must be on the same private network.
@@ -79,7 +97,7 @@ If PIN pairing fails, try the QR code and check the private network and firewall
 2. Select a mode and positions, invite friends or respond to invitations. The blue diamond marks priority positions reported by the client.
 3. Optionally enable automatic acceptance, then tap **Search**. You can cancel the search or respond manually when a match is found.
 4. During champion selection, choose a champion and confirm your ban or pick. The timer shows the current phase and active players. Enemy picks are marked red, including simultaneous turns.
-5. Use the loadout controls for spells and runes. After locking a champion, choose an available skin or chroma. Open selection chat or request a swap when the client permits it.
+5. Use the loadout controls for spells and runes. After locking a champion, choose an available skin or chroma. Open selection chat or tap an ally to request a position or pick order swap. Incoming requests can be accepted or declined. Use Dodge to leave selection after reviewing the penalty warning.
 
 Background monitoring requires the Android app to remain connected. Android may stop the app in the background. Live acceptance depends on the PC client and network being available.
 
@@ -98,7 +116,7 @@ This integration uses unofficial Riot interfaces and the local VALORANT log to d
 
 ## Try without League
 
-Tap **Try without a PC** in Android and choose League or VALORANT. The League demo includes matchmaking, selection, runes and skins. The offline VALORANT demo includes game modes, matchmaking, agent selection, invitations and a skin collection with simulated ownership. Changes are temporary and do not affect game accounts.
+Tap **Try without a PC** in Android and choose League or VALORANT. The League demo includes automatic acceptance, bans, pre-picks, position and pick order swaps, incoming swap requests, chat, dodge, matchmaking, runes and skins. All actions are simulated. The offline VALORANT demo includes game modes, matchmaking, agent selection, invitations and a skin collection with simulated ownership. Changes are temporary and do not affect game accounts.
 
 ## Architecture
 
@@ -157,7 +175,7 @@ Tests use simulated responses. League, VALORANT, notifications and the interface
 
 ### Publishing
 
-Increment `versionCode` and `versionName` in `app/build.gradle` and the version in `windows/Updates.cs`. Build both packages and publish a stable release with `DraftLink.apk` and `DraftLink-Windows.zip`. The ZIP must contain the portable folder. Clients verify the GitHub SHA-256 digest.
+Increment `versionCode` and `versionName` in `app/build.gradle` and the version and assembly attributes in `windows/Updates.cs`. Sign the APK with the same key as the installed production app. See [Security](SECURITY.md) for signing requirements. Build both packages and publish a stable release with `DraftLink.apk` and `DraftLink-Windows.zip`. The ZIP must contain the portable folder. Clients verify the GitHub SHA-256 digest.
 
 ## Credits
 
