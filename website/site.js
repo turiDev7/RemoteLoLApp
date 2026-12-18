@@ -2,7 +2,6 @@ const games = {
   league: {
     title: "League of Legends",
     desc: "Prepara la partida y sigue cada fase de la Selección de campeón.",
-    image: "v084-es-league-draft-sequential.png",
     list: [
       "Modos, posiciones, invitaciones y confirmación de partida.",
       "Preselección, vetos, elección y confirmación de campeones con turnos y favoritos.",
@@ -15,7 +14,6 @@ const games = {
   valorant: {
     title: "VALORANT",
     desc: "Elige la cola, prepara tu equipo y personaliza tu colección.",
-    image: "v084-es-valorant-select.png",
     list: [
       "Explora modos de núcleo, tiempo limitado, calentamiento y arcade según la disponibilidad del cliente.",
       "Invita amigos, inicia o cancela la búsqueda y consulta el estado de partida.",
@@ -53,6 +51,69 @@ const shots = {
 };
 const asset = name => "assets/" + name;
 const dialog = document.querySelector("#lightbox");
+const slideOrder = { league: [1, 4, 5, 6, 8, 2, 3], valorant: [0, 3, 1, 4, 5, 2] };
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let slideGame = "league", slideIndex = 0, slideTimer, slideVisible = false;
+let slidePaused = reducedMotion.matches;
+const slideOpen = document.querySelector("#slide-open");
+const slideImage = document.querySelector("#game-image");
+const pauseButton = document.querySelector("#slide-pause");
+function currentSlides() {
+  return slideOrder[slideGame].map(index => shots[slideGame][index]);
+}
+function renderSlide(animate = false) {
+  const slides = currentSlides();
+  const [file, label] = slides[slideIndex];
+  const next = slides[(slideIndex + 1) % slides.length];
+  slideImage.src = asset(file);
+  slideImage.alt = label;
+  document.querySelector("#slide-next-image").src = asset(next[0]);
+  document.querySelector("#slide-caption").textContent = label;
+  document.querySelector("#slide-count").textContent = (slideIndex + 1) + " / " + slides.length;
+  slideOpen.setAttribute("aria-label", "Ampliar " + label);
+  pauseButton.textContent = slidePaused ? "▶" : "Ⅱ";
+  pauseButton.setAttribute("aria-label", slidePaused ? "Reanudar presentación" : "Pausar presentación");
+  pauseButton.setAttribute("aria-pressed", String(slidePaused));
+  if (animate && !reducedMotion.matches) {
+    slideOpen.animate([{opacity: 0, transform: "translateX(12px)"}, {opacity: 1, transform: "translateX(0)"}], {duration: 350, easing: "ease-out"});
+  }
+}
+function scheduleSlide() {
+  clearInterval(slideTimer);
+  if (!slidePaused && slideVisible && !document.hidden) {
+    slideTimer = setInterval(() => changeSlide(1, false), 5000);
+  }
+}
+function changeSlide(direction, restart = true) {
+  const length = slideOrder[slideGame].length;
+  slideIndex = (slideIndex + direction + length) % length;
+  renderSlide(true);
+  if (restart) scheduleSlide();
+}
+document.querySelector("#slide-prev").addEventListener("click", () => changeSlide(-1));
+document.querySelector("#slide-next").addEventListener("click", () => changeSlide(1));
+pauseButton.addEventListener("click", () => {
+  slidePaused = !slidePaused;
+  renderSlide();
+  scheduleSlide();
+});
+slideOpen.addEventListener("click", () => {
+  const [file, label] = currentSlides()[slideIndex];
+  slidePaused = true;
+  renderSlide();
+  scheduleSlide();
+  previewImage(slideOpen, file, label);
+});
+new IntersectionObserver(([entry]) => {
+  slideVisible = entry.isIntersecting;
+  scheduleSlide();
+}).observe(document.querySelector(".game-preview"));
+document.addEventListener("visibilitychange", scheduleSlide);
+reducedMotion.addEventListener("change", event => {
+  if (event.matches) slidePaused = true;
+  renderSlide();
+  scheduleSlide();
+});
 let opener;
 function previewImage(button, file, label) {
   opener = button;
@@ -80,9 +141,10 @@ function showGame(key) {
     li.textContent = text;
     return li;
   }));
-  const img = document.querySelector("#game-image");
-  img.src = asset(game.image);
-  img.alt = key === "league" ? "Selección de campeón" : "Elección de agente";
+  slideGame = key;
+  slideIndex = 0;
+  renderSlide();
+  scheduleSlide();
   document.querySelector(".text-link").onclick = () => showGallery(key);
 }
 function showGallery(key) {
