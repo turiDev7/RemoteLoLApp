@@ -85,6 +85,7 @@ h3{font-size:22px;letter-spacing:-.025em;line-height:1.3}
 .repo-box{display:flex;justify-content:space-between;align-items:center;gap:20px;border:1px solid #5a503b;border-radius:18px;background:linear-gradient(110deg,#242536,#182535);padding:26px;margin-top:38px}
 .note{margin-top:20px;color:var(--muted);font-size:14px}
 .footer{padding:28px 0;color:var(--muted);font-size:14px}
+.author-link{color:var(--gold);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);padding:18px;max-width:92vw;max-height:94vh;text-align:center}
 dialog::backdrop{background:#000c}
 dialog img{max-height:78vh;max-width:85vw;display:block;margin:auto;border-radius:8px}
