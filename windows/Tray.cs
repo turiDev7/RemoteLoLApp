@@ -291,10 +291,6 @@ Esperando código QR…|Waiting for QR code…".Split(new[]{'\n'},StringSplitOpt
         using(var key=Registry.CurrentUser.OpenSubKey(SettingsKey))
             return key==null || Convert.ToInt32(key.GetValue("MinimizeToTray",1))==1;
     }
-    protected override void OnResize(EventArgs e){
-        base.OnResize(e);
-        if(minimizeOnTray && WindowState==FormWindowState.Minimized && !exiting)Hide();
-    }
     static string StartupName {get{return devMode?"DraftLinkDev":"DraftLink";}}
     static bool StartupEnabled(){
         using(var key=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
