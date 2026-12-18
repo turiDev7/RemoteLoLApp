@@ -908,13 +908,22 @@ public class MainActivity extends Activity {
                 status.setText(Language.t("Selección"));
                 draftHeader(state);
                 incomingSwaps(state);
-                button("Chat de selección",this::showChat);
-                button("Dodge · Salir de la selección",()->Rift.skin(
+                Runnable dodge=()->Rift.skin(
                     new AlertDialog.Builder(this).setTitle(Language.t("¿Dodgear la partida?"))
                     .setMessage(Language.t("Salir puede aplicar una penalización de cola y pérdida de PL."))
                     .setPositiveButton(Language.t("Salir"),(d,i)->request("dodge",null,null))
-                    .setNegativeButton(Language.t("Volver"),null).show()));
-                draft(state);break;
+                    .setNegativeButton(Language.t("Volver"),null).show());
+                if(demo!=null){
+                    LinearLayout tools=new LinearLayout(this);
+                    tools.addView(control(Language.t("Chat de selección"),Rift.GOLD,this::showChat),new LinearLayout.LayoutParams(0,dp(42),1));
+                    tools.addView(control("Dodge",Rift.GOLD,dodge),new LinearLayout.LayoutParams(0,dp(42),1));
+                    add(tools);
+                }else{
+                    button("Chat de selección",this::showChat);
+                    button("Dodge · Salir de la selección",dodge);
+                }
+                draft(state);
+                break;
             default:section("Esperando al cliente de League…");
         }
         button(demo==null?"Desconectar":"Salir de la demo",this::pairing).setTextSize(12);
@@ -924,8 +933,8 @@ public class MainActivity extends Activity {
         String stage=state.optString("draftStage");
         String label;
         switch(stage){
-            case "planning":label="Prepick";break;
-            case "ban":label="Vetos";break;
+            case "planning":label="Fase de preselección";break;
+            case "ban":label="Fase de vetos";break;
             case "pick":label="Elección";break;
             case "finalization":label="Preparación final";break;
             default:label="Esperando turno";
@@ -935,6 +944,16 @@ public class MainActivity extends Activity {
         row.setBackground(Rift.frame(Rift.INK,0xff397680,dp(1)));
         row.setPadding(dp(12),dp(8),dp(12),dp(8));
         row.addView(Rift.text(this,label,18,Rift.GOLD),new LinearLayout.LayoutParams(0,-2,1));
+        if(demo!=null){
+            TextView simulate=Rift.text(this,"⇄",24,Rift.BLUE);
+            simulate.setGravity(Gravity.CENTER);
+            simulate.setContentDescription(Language.t("Simular solicitud de intercambio"));
+            simulate.setOnClickListener(v->new AlertDialog.Builder(this)
+                .setTitle(Language.t("Simular solicitud de intercambio"))
+                .setItems(new String[]{Language.t("Cambiar pick order"),Language.t("Cambiar de rol")},
+                    (d,i)->request("demoSwap",i==0?"order":"position",null)).show());
+            row.addView(simulate,dp(44),dp(40));
+        }
         if(draftDeadline>0){
             int color=enemyPicking(state)?ENEMY_TURN:Rift.BLUE;
             draftClock=Rift.text(this,"",28,color);
@@ -989,6 +1008,7 @@ public class MainActivity extends Activity {
             String name=Picker.name(artwork.optJSONArray(String.valueOf(locked)),state.optInt("skin"));
             button("Aspectos · "+(name.startsWith("#")?Picker.name(champs,locked):name),()->request("skins",locked,null));
         }
+        if(demo!=null){demoRoster(state,champs);return;}
         for(String side:new String[]{"team","enemy"}){
             JSONArray team=state.optJSONArray(side);
             if(team==null || team.length()==0)continue;
@@ -1067,9 +1087,9 @@ public class MainActivity extends Activity {
                 }
                 if(!ally)row.addView(portrait,dp(50),dp(50));
                 if(ally && cell!=state.optInt("localCell",-1) && queues[mode]!=-1){
-                    TextView arrow=Rift.text(this,"↔",20,Rift.BLUE);
+                    TextView arrow=Rift.text(this,"↔",30,Rift.BLUE);
                     arrow.setGravity(Gravity.CENTER);
-                    row.addView(arrow,dp(36),dp(50));
+                    row.addView(arrow,dp(48),dp(50));
                     final String playerTitle=title;
                     View.OnClickListener open=v->swapMenu(state,cell,playerTitle);
                     portrait.setOnClickListener(open);
@@ -1097,6 +1117,51 @@ public class MainActivity extends Activity {
                     banner.setForeground(Rift.frame(0x00000000,self?Rift.BLUE:ally?Rift.GOLD:ENEMY_TURN,dp(2)));
                 add(banner);
             }
+        }
+    }
+
+    private void demoRoster(JSONObject state,JSONArray champs){
+        LinearLayout headings=new LinearLayout(this);
+        for(String label:new String[]{"TU EQUIPO","EQUIPO RIVAL"})
+            headings.addView(Rift.text(this,Language.t(label),14,Rift.GOLD),new LinearLayout.LayoutParams(0,dp(28),1));
+        add(headings);
+        JSONArray allies=state.optJSONArray("team"), enemies=state.optJSONArray("enemy");
+        for(int i=0;i<5;i++){
+            LinearLayout line=new LinearLayout(this);
+            for(boolean ally:new boolean[]{true,false}){
+                JSONObject p=(ally?allies:enemies).optJSONObject(i);
+                int cell=p.optInt("cellId"), cid=p.optInt("championId");
+                if(ally && cell==state.optInt("localCell") && cid==0)cid=state.optInt("hover");
+                boolean self=ally && cell==state.optInt("localCell");
+                JSONObject active=activeDraftAction(state,cell);
+                LinearLayout item=new LinearLayout(this);
+                item.setGravity(Gravity.CENTER_VERTICAL);
+                item.setPadding(0,0,dp(4),0);
+                item.setBackground(Rift.frame(ally?0xff103343:0xff39212b,
+                    self?Rift.BLUE:active!=null?(ally?Rift.GOLD:ENEMY_TURN):0xff28404b,dp(self||active!=null?2:1)));
+                item.addView(Rift.image(this,"champion",cid%60000),dp(32),dp(32));
+                String name=ally?p.optString("name"):(cid>0?Picker.name(champs,cid):Language.t("Rival")+" "+(i+1));
+                if(active!=null && active.optString("type").equals("pick"))name+=" · #"+active.optInt("order");
+                String role=ally?position(p.optString("assignedPosition")):"";
+                TextView label=Rift.text(this,name+(role.isEmpty()?"":"\n"+role),11,self?Rift.BLUE:Rift.IVORY);
+                label.setSingleLine(false);label.setMaxLines(2);label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                label.setPadding(dp(3),0,0,0);
+                item.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+                if(active!=null && draftDeadline>0 && active.optString("type").equals("pick")){
+                    TextView clock=Rift.text(this,"",13,ally?Rift.GOLD:ENEMY_TURN);
+                    clock.setGravity(Gravity.CENTER);
+                    pickClocks.add(clock);item.addView(clock,dp(26),-1);
+                }
+                if(ally && !self){
+                    TextView arrow=Rift.text(this,"↔",22,Rift.BLUE);
+                    arrow.setGravity(Gravity.CENTER);item.addView(arrow,dp(24),-1);
+                    String title=name;
+                    item.setOnClickListener(v->swapMenu(state,cell,title));
+                }
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(42),1);
+                lp.setMargins(dp(1),dp(2),dp(1),dp(2));line.addView(item,lp);
+            }
+            add(line);
         }
     }
 
@@ -1235,9 +1300,10 @@ public class MainActivity extends Activity {
         if(catalog!=null)new Runes(this,catalog,p,build->request("savePage",p.optInt("id"),build));
     }
     private void pages(JSONArray list,boolean edit){
-        if(list==null||list.length()==0||latest==null){notice("Sin páginas disponibles.");return;}
+        if(latest==null){notice("Sin páginas disponibles.");return;}
+        if(list==null)list=new JSONArray();
         if(!edit){
-            Picker.show(this,"Páginas de runas",list,false,p->request("runes",p.optInt("id"),null));
+            Picker.show(this,"Páginas de runas",list,false,false,p->request("runes",p.optInt("id"),null),this::newRunePage);
             return;
         }
         JSONObject active=latest.optJSONObject("page");
@@ -1250,6 +1316,29 @@ public class MainActivity extends Activity {
         }
         if(writable.length()==0)notice("No hay páginas editables");
         else Picker.show(this,"Editar página",writable,false,this::editPage);
+    }
+    private void newRunePage(){
+        if(catalog==null){notice("Sin páginas disponibles.");return;}
+        EditText name=new EditText(this);
+        name.setSingleLine();
+        name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(32)});
+        name.setHint(Language.t("Nombre de la página"));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(Language.t("Crear página de runas"))
+            .setView(name).setNegativeButton(Language.t("Cerrar"),null)
+            .setPositiveButton(Language.t("Confirmar"),null).create();
+        dialog.show();Rift.skin(dialog);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String title=name.getText().toString().trim();
+            if(title.isEmpty()){name.setError(Language.t("Nombre de la página"));return;}
+            JSONObject seed=new JSONObject();
+            try{
+                JSONObject current=latest.optJSONObject("page");
+                if(current!=null)seed=new JSONObject(current.toString());
+                seed.put("name",title);
+            }catch(JSONException ignored){}
+            dialog.dismiss();
+            new Runes(this,catalog,seed,build->request("createPage",title,build));
+        });
     }
     private void swaps(JSONObject state,String key,String action,String title) {
         JSONArray list=state.optJSONArray(key);

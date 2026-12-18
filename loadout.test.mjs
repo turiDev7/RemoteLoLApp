@@ -2,11 +2,22 @@ import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {execute} from './league.mjs'
-import {validBuild,savePage,friends} from './loadout.mjs'
+import {validBuild,savePage,createPage,friends} from './loadout.mjs'
 import {pairing} from './pairing.mjs'
 
 const styles=[1,2].map(id=>({id,slots:[[10],[11],[12],[13],[14],[15],[16]].map(perks=>({perks}))}))
 const build={primaryStyleId:1,subStyleId:2,selectedPerkIds:[10,11,12,13,11,12,14,15,16]}
+test('create an active rune page with a validated name and build',async()=>{
+  const writes=[]
+  const api=async(method,path,body)=>{
+    if(method==='POST'){writes.push([path,body]);return {id:42}}
+    return path.endsWith('perkstyles.json')?{styles}:[]
+  }
+  await assert.rejects(createPage(api,' ',build))
+  await assert.rejects(createPage(api,'Test',{...build,subStyleId:1}))
+  assert.deepEqual(await createPage(api,' Mid ',build),{id:42})
+  assert.deepEqual(writes,[['/lol-perks/v1/pages',{name:'Mid',...build,current:true}]])
+})
 test('require different secondary rows, all shards and two trees',()=>{
   const trees=styles.map(s=>({...s,slots:s.slots.map(x=>x.perks)}))
   assert.ok(validBuild(trees,build))

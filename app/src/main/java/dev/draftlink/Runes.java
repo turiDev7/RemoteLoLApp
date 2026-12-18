@@ -100,12 +100,12 @@ final class Runes {
     private void branch(LinearLayout box,boolean first,int width){
         JSONObject tree=first?main:sub;
         int tint=first?Rift.GOLD:Rift.BLUE;
-        label(box,tree.optString("name").toUpperCase(),tint);
+        label(box,Language.displayName(tree).toUpperCase(java.util.Locale.ROOT),tint);
         LinearLayout bar=row();box.addView(bar);
         for(int id:order){
             JSONObject t=find(id);
             if(t==null || (!first && t==main))continue;
-            orb(bar,id,t==tree,tint,t.optString("name"),Math.min(dp(47),width/5-dp(2)),()->{
+            orb(bar,id,t==tree,tint,Language.displayName(t),Math.min(dp(47),width/5-dp(2)),()->{
                 if(t==tree)return;
                 if(first){
                     if(sub==t){sub=main;java.util.Arrays.fill(secondary,0);last=-1;}

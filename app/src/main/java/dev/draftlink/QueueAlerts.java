@@ -35,20 +35,30 @@ public final class QueueAlerts extends Service {
     private static final java.util.concurrent.ExecutorService autoWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private static volatile Bridge modeClient;
     private static volatile boolean modeEnabled;
+    private static final java.util.concurrent.atomic.AtomicInteger modeGeneration=new java.util.concurrent.atomic.AtomicInteger();
     private static boolean autoRunning;
     private static int autoAttempts;
     static volatile boolean autoFailed;
 
     static void syncAutoAccept(boolean enabled){
+        int generation=modeGeneration.incrementAndGet();
         Bridge client=connection;
         if(client==null)return;
+        syncMode(client,enabled,generation);
+    }
+
+    private static void syncMode(Bridge client,boolean enabled,int generation){
         autoWorker.execute(()->{
-            if(connection!=client || (modeClient==client && modeEnabled==enabled))return;
+            if(connection!=client || modeGeneration.get()!=generation || (modeClient==client && modeEnabled==enabled))return;
             try{
                 if(client.send("autoAcceptMode",enabled,null).optBoolean("ok")){
                     modeClient=client;modeEnabled=enabled;
+                    return;
                 }
             }catch(Exception ignored){}
+            autoTimer.postDelayed(()->{
+                if(connection==client && modeGeneration.get()==generation)syncMode(client,enabled,generation);
+            },500);
         });
     }
 

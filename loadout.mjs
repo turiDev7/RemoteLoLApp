@@ -38,6 +38,16 @@ export async function savePage(api,id,build){
   return api('PUT','/lol-perks/v1/currentpage',id)
 }
 
+export async function createPage(api,name,build){
+  if(typeof name!=='string' || !name.trim() || name.trim().length>32 ||
+    !validBuild((await catalog(api)).styles,build))
+    throw Error('Nombre o combinación de runas no válidos')
+  const {primaryStyleId,subStyleId,selectedPerkIds}=build
+  const page=await api('POST',pages,{name:name.trim(),primaryStyleId,subStyleId,selectedPerkIds,current:true})
+  if(!page || !Number.isInteger(page.id))throw Error('El cliente no confirmó la creación de la página')
+  return page
+}
+
 export async function friends(api){
   const [list,groups]=await Promise.all([api('GET','/lol-chat/v1/friends'),
     Promise.resolve().then(()=>api('GET','/lol-chat/v1/friend-groups')).catch(()=>[])])

@@ -1,4 +1,4 @@
-import {catalog,loadPages,savePage,friends} from './loadout.mjs'
+import {catalog,loadPages,savePage,createPage,friends} from './loadout.mjs'
 import https from 'node:https'
 import {readFileSync} from 'node:fs'
 
@@ -100,11 +100,11 @@ export function createAutoAccept(api,{schedule=setTimeout,cancel=clearTimeout}={
     timer=null
     if(!enabled || running)return
     running=true
-    let delay=800
+    let delay=350
     try{
       const result=await execute(api,{action:'autoAccept'})
-      if(result.phase==='ReadyCheck' && !result.accepted)delay=350
-    }catch{delay=500}
+      if(result.phase==='ReadyCheck' && !result.accepted)delay=250
+    }catch{delay=300}
     finally{
       running=false
       if(enabled && timer===null)timer=schedule(tick,delay)
@@ -177,15 +177,21 @@ export async function execute(api,{action,a,b}) {
   if(phase!=='ChampSelect')pendingPick=null
   if(phase!=='ChampSelect')chatCache={path:'',sent:[]}
   if(action==='readyStatus' || action==='autoAccept'){
-    if(phase!=='ReadyCheck')return {phase,pending:false}
+    // The ready-check endpoint can update before gameflow leaves matchmaking.
+    const early=action==='autoAccept' && ['Lobby','Matchmaking'].includes(phase)
+    if(phase!=='ReadyCheck' && !early)return {phase,pending:false}
     const checkStatus=async()=>{
-      const check=await get('/lol-matchmaking/v1/ready-check')
-      const pending=check.state==='InProgress' && (!check.playerResponse || check.playerResponse==='None')
+      let check
+      try{check=await get('/lol-matchmaking/v1/ready-check')}
+      catch(error){if(early)return {phase,pending:false};throw error}
+      if(!check)return {phase,pending:false}
+      const pending=check.state==='InProgress' && (!check.playerResponse || ['None','Pending'].includes(check.playerResponse))
+      const readyPhase=pending?'ReadyCheck':phase
       if(action==='autoAccept' && pending){
         await post('/lol-matchmaking/v1/ready-check/accept')
-        return {phase,pending:false,sent:true}
+        return {phase:readyPhase,pending:false,sent:true}
       }
-      return {phase,pending,...(check.playerResponse==='Accepted'?{accepted:true}:{})}
+      return {phase:readyPhase,pending,...(check.playerResponse==='Accepted'?{accepted:true}:{})}
     }
     if(action==='readyStatus')return checkStatus()
     if(!autoAcceptRequest)autoAcceptRequest=checkStatus().finally(()=>{autoAcceptRequest=null})
@@ -364,6 +370,7 @@ export async function execute(api,{action,a,b}) {
       return api('PATCH',draft+'/my-selection',{selectedSkinId:a})
     if(action==='pages') return loadPages(api)
     if(action==='savePage') return savePage(api,a,b)
+    if(action==='createPage') return createPage(api,a,b)
     if(intent && action==='hover' && b===-1 && Number.isInteger(a) && a>0){
       if(!nextPick){pendingPick={key:pickKey,champion:a};return {ok:true}}
       try{

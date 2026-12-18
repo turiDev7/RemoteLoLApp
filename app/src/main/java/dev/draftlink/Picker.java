@@ -210,6 +210,9 @@ final class Picker {
         show(a,title,items,portraits,false,choose);
     }
     static void show(Activity a,String title,JSONArray items,boolean portraits,boolean allowLocked,Consumer<JSONObject> choose){
+        show(a,title,items,portraits,allowLocked,choose,null);
+    }
+    static void show(Activity a,String title,JSONArray items,boolean portraits,boolean allowLocked,Consumer<JSONObject> choose,Runnable create){
         int unit=(int)(a.getResources().getDisplayMetrics().density*8);
         LinearLayout root=new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -277,8 +280,10 @@ final class Picker {
             }
         };
         list.setAdapter(adapter);
-        AlertDialog dialog=new AlertDialog.Builder(a).setTitle(Language.t(title)).setView(root)
-            .setNegativeButton(Language.t("Cerrar"),null).create();
+        AlertDialog.Builder builder=new AlertDialog.Builder(a).setTitle(Language.t(title)).setView(root)
+            .setNegativeButton(Language.t("Cerrar"),null);
+        if(create!=null)builder.setPositiveButton(Language.t("Crear página de runas"),(d,i)->create.run());
+        AlertDialog dialog=builder.create();
         list.setOnItemClickListener((v,row,i,id)->{dialog.dismiss();choose.accept(rows.get(i));});
         Runnable filter=()->{
             String query=key(search.getText().toString());

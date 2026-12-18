@@ -2,6 +2,23 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {execute,createAutoAccept} from './league.mjs'
 
+test('accept a ready check before gameflow changes and retry transient client failures',async()=>{
+  let posts=0,scheduled
+  const api=async(method,path)=>{
+    if(path.endsWith('gameflow-phase'))return 'Matchmaking'
+    if(method==='GET')return {state:'InProgress',playerResponse:'Pending'}
+    if(++posts===1)throw Error('League HTTP 503')
+    return null
+  }
+  const monitor=createAutoAccept(api,{schedule:cb=>{scheduled=cb;return 1},cancel:()=>{scheduled=null}})
+  monitor.setEnabled(true)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(posts,1)
+  await scheduled()
+  assert.equal(posts,2)
+  monitor.setEnabled(false)
+})
+
 test('PC auto-accept retries blocked requests until the client confirms, and stops when disabled',async()=>{
   let response='None',posts=0,fail=true,scheduled=null
   const api=async(method,path)=>{

@@ -10,6 +10,7 @@ import java.util.Map;
 
 final class Language {
     private static boolean english;
+    private static org.json.JSONObject runeNames;
     private static final Map<String,String> words=new HashMap<>();
     static {
         String entries=
@@ -19,7 +20,9 @@ final class Language {
             "Aspecto base|Base skin\n"+
             "Autofill protegido|Autofill protected\nAutofill posible|Autofill possible\n"+
             "Resaltar roles prioritarios|Highlight priority roles\nPrioritario|Priority\n"+
-            "Solicitud de intercambio de rol|Position swap request\nSolicitud de intercambio de pick order|Pick order swap request\nBanear|Ban\nPrepick|Pre-pick\nVetos|Bans\nElección|Pick\nEligiendo…|Picking…\nPreparación final|Final preparation\nEsperando turno|Waiting for turn\n"+
+            "Solicitud de intercambio de rol|Role swap request\nSolicitud de intercambio de pick order|Pick order swap request\nBanear|Ban\nPrepick|Pre-pick\nVetos|Bans\nElección|Pick\nEligiendo…|Picking…\nPreparación final|Final preparation\nEsperando turno|Waiting for turn\n"+
+            "Fase de vetos|Ban Phase\nFase de preselección|Pre-Pick phase\nCrear página de runas|Create rune page\nNombre de la página|Page name\nSimular solicitud de intercambio|Simulate swap request\n"+
+            "Valor · Superior|Resolve · Top\nPrecisión · ADC|Precision · ADC\n"+
             "Buscando el PC guardado…|Looking for the saved PC…\n"+
             "No se pudo conectar al PC guardado. Comprueba que RemoteQueue esté abierto y ambos dispositivos estén en la misma red.|Could not connect to the saved PC. Check that RemoteQueue is open and both devices are on the same network.\n"+
             "Conecta tu PC|Connect your PC\n"+
@@ -102,8 +105,16 @@ final class Language {
             if(pair.length==2)words.put(pair[0],pair[1]);
         }
     }
-    static void init(Context c){english=c.getSharedPreferences("language",0).getBoolean("english",false);}
+    static void init(Context c){
+        english=c.getSharedPreferences("language",0).getBoolean("english",false);
+        if(runeNames==null)try(java.io.InputStream in=c.getAssets().open("rune-names.json")){
+            java.util.Scanner scanner=new java.util.Scanner(in,"UTF-8").useDelimiter("\\A");
+            runeNames=new org.json.JSONObject(scanner.next());
+        }catch(Exception ignored){}
+    }
     static String displayName(org.json.JSONObject item){
+        org.json.JSONObject rune=runeNames==null?null:runeNames.optJSONObject(String.valueOf(item.optInt("id")));
+        if(rune!=null)return rune.optString(english?"en":"es",item.optString("name"));
         return english?item.optString("nameEn",item.optString("name")):item.optString("name");
     }
     static String t(String text){
