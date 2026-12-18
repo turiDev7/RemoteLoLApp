@@ -16,11 +16,79 @@ final class Rift extends Drawable {
         bg.setStroke(width,border);
         return bg;
     }
+    static Drawable ornament(Context context,boolean accent){
+        float density=context.getResources().getDisplayMetrics().density;
+        Drawable face=new Drawable(){
+            final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+            final Path path=new Path();
+            void outline(RectF r,float cut){
+                path.reset();path.moveTo(r.left+cut,r.top);path.lineTo(r.right-cut,r.top);
+                path.lineTo(r.right,r.centerY());path.lineTo(r.right-cut,r.bottom);
+                path.lineTo(r.left+cut,r.bottom);path.lineTo(r.left,r.centerY());path.close();
+            }
+            public void draw(Canvas canvas){
+                Rect b=getBounds();if(b.width()<4 || b.height()<4)return;
+                float cut=Math.min(b.height()*.23f,15*density);
+                RectF r=new RectF(b);r.inset(density,density);
+                outline(r,cut);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setShader(new LinearGradient(0,r.top,0,r.bottom,
+                    accent?0xff164450:0xff152e3b,0xff07131e,Shader.TileMode.CLAMP));
+                canvas.drawPath(path,paint);paint.setShader(null);
+                paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.5f*density);
+                paint.setColor(GOLD);canvas.drawPath(path,paint);
+                r.inset(3*density,3*density);
+                if(r.width()>cut*2 && r.height()>0){
+                    outline(r,cut*.85f);paint.setStrokeWidth(density);
+                    paint.setColor(accent?BLUE:0xff6e603e);canvas.drawPath(path,paint);
+                }
+            }
+            public void setAlpha(int alpha){}
+            public void setColorFilter(ColorFilter filter){}
+            public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+        };
+        return new RippleDrawable(android.content.res.ColorStateList.valueOf(0x4464e0e5),face,null);
+    }
+    static void buttonStyle(View view,boolean accent){
+        view.setBackground(ornament(view.getContext(),accent));
+        if(view instanceof android.widget.Button)((android.widget.Button)view).setBackgroundTintList(null);
+    }
+    static Drawable queueRow(boolean selected){
+        return new Drawable(){
+            final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+            public void draw(Canvas c){
+                Rect b=getBounds();
+                if(selected){
+                    p.setShader(new LinearGradient(b.left,b.top,b.right,b.top,
+                        new int[]{0x00154a54,0xaa154a54,0x00154a54},null,Shader.TileMode.CLAMP));
+                    c.drawRect(b,p);
+                }
+                p.setShader(new LinearGradient(b.left,b.top,b.right,b.top,
+                    new int[]{0x002f6870,selected?BLUE:0x887d693f,0x002f6870},null,Shader.TileMode.CLAMP));
+                p.setStrokeWidth(1);
+                c.drawLine(b.left,b.bottom-1,b.right,b.bottom-1,p);
+                if(selected)c.drawLine(b.left,b.top,b.right,b.top,p);
+                p.setShader(null);
+            }
+            public void setAlpha(int alpha){}
+            public void setColorFilter(ColorFilter filter){}
+            public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+        };
+    }
     static void skin(android.app.Dialog dialog){
         Window w=dialog.getWindow();
         if(w!=null){
             w.setBackgroundDrawable(frame(INK,0xffac894d,3));
             w.setDimAmount(.8f);
+        }
+        if(dialog instanceof android.app.AlertDialog){
+            android.app.AlertDialog alert=(android.app.AlertDialog)dialog;
+            for(int which:new int[]{-1,-2,-3}){
+                Button b=alert.getButton(which);
+                if(b!=null && b.getVisibility()==View.VISIBLE){
+                    buttonStyle(b,which==-1);b.setTextColor(which==-1?BLUE:GOLD);
+                }
+            }
         }
     }
     private static final android.util.LruCache<String,Bitmap> icons=new android.util.LruCache<String,Bitmap>(8192){

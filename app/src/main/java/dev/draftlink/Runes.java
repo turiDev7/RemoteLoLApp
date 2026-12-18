@@ -49,7 +49,7 @@ final class Runes {
         if(pages!=null)pageSelector.setOnClickListener(v->choosePage());
         head.addView(pageSelector,weight());
         TextView apply=Rift.text(host,Language.t("GUARDAR"),14,Rift.GOLD);
-        apply.setGravity(Gravity.CENTER);apply.setBackground(Rift.frame(Rift.INK,Rift.GOLD,dp(1)));
+        apply.setGravity(Gravity.CENTER);Rift.buttonStyle(apply,true);
         apply.setOnClickListener(v->commit());
         head.addView(apply,dp(100),dp(44));
         root.addView(head);

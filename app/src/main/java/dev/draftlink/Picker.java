@@ -174,6 +174,7 @@ final class Picker {
             .setNegativeButton(Language.t("Cerrar"),null).create();
         if(skinAvailable){
             Button base=new Button(host);
+            Rift.buttonStyle(base,selected==skin.optInt("id"));
             base.setText(Language.t("Aspecto base")+(selected==skin.optInt("id")?" ✓":""));
             rows.addView(base,-1,-2);
             base.setOnClickListener(v->{dialog.dismiss();if(selected!=skin.optInt("id"))equip.accept(skin);});
@@ -306,8 +307,7 @@ final class Picker {
             strip.addView(buttons);
             TextView[] tabs=new TextView[roleKeys.length];
             Runnable highlight=()->{
-                for(int j=0;j<tabs.length;j++)tabs[j].setBackground(Rift.frame(
-                    j==role[0]?0xff24565b:0xff10212b,j==role[0]?Rift.BLUE:0xff94743c,2));
+                for(int j=0;j<tabs.length;j++)Rift.buttonStyle(tabs[j],j==role[0]);
             };
             for(int j=0;j<tabs.length;j++){
                 final int index=j;

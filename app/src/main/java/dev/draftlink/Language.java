@@ -13,6 +13,12 @@ final class Language {
     private static org.json.JSONObject runeNames;
     private static final Map<String,String> words=new HashMap<>();
     static {
+        words.put("Partidas en la Grieta del Invocador.","Matches on Summoner’s Rift.");
+        words.put("Partidas en Classic Rift.","Classic Rift matches.");
+        words.put("Combate en el Abismo de los Lamentos.","Fight in the Howling Abyss.");
+        words.put("Combates en la Arena.","Fight in the Arena.");
+        words.put("Practica con tu campeón.","Practice with your champion.");
+        words.put("Partidas más rápidas","Faster matches");
         String entries=
             "Penalización activa|Active penalty\nVetos de tu equipo|Your team bans\nVetos del rival|Enemy team bans\nInvocador|Summoner\nRival|Opponent\n"+
             "Dodge · Salir de la selección|Dodge · Leave champion select\n¿Dodgear la partida?|Dodge this match?\nSalir puede aplicar una penalización de cola y pérdida de PL.|Leaving may incur a queue penalty and LP loss.\n"+

@@ -63,7 +63,7 @@ public final class ValorantActivity extends Activity {
     }
     private void button(String text,Runnable action){
         Button b=new Button(this);b.setText(Language.t(text));b.setTextColor(Rift.GOLD);
-        b.setBackground(Rift.frame(0xdd102b39,Rift.GOLD,dp(1)));
+        Rift.buttonStyle(b,false);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(50));lp.topMargin=dp(6);
         panel.addView(b,lp);b.setOnClickListener(v->action.run());
     }
@@ -239,7 +239,7 @@ public final class ValorantActivity extends Activity {
                 LinearLayout row=new LinearLayout(this);
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setPadding(dp(12),0,dp(8),0);
-                row.setBackgroundColor(0xff273039);
+                row.setBackground(Rift.queueRow(active));
                 TextView name=Rift.text(this,modeName(key).toUpperCase(java.util.Locale.ROOT),16,
                     enabled?Rift.IVORY:0xff82939b);
                 row.addView(name,new LinearLayout.LayoutParams(0,-2,1));
@@ -278,7 +278,7 @@ public final class ValorantActivity extends Activity {
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         TextView heading=Rift.text(this,Language.t("Colección de aspectos"),22,Rift.GOLD);
         header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
-        Button close=new Button(this);close.setText(Language.t("Cerrar"));
+        Button close=new Button(this);close.setText(Language.t("Cerrar"));Rift.buttonStyle(close,false);
         close.setOnClickListener(v->dialog.dismiss());header.addView(close);root.addView(header);
         ScrollView scroll=new ScrollView(this);
         LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);

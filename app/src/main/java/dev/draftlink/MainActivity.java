@@ -175,15 +175,12 @@ public class MainActivity extends Activity {
         b.setTypeface(android.graphics.Typeface.SERIF,1);
         b.setAllCaps(true);
         b.setTextColor(Rift.GOLD);
-        GradientDrawable bg = new GradientDrawable();
-        boolean accent=title.startsWith("Escanear") || title.equals("Buscar partida") || title.equals("Aceptar") || title.startsWith("Elegir campeón");
-        bg.setColor(accent?0xff123343:0xee101c27);
-        bg.setStroke(dp(1),accent?Rift.BLUE:0xff977641);
+        boolean accent=title.startsWith("Escanear") || title.equals("Buscar partida") || title.equals("Aceptar")
+            || title.equals("Confirmar") || title.startsWith("Elegir campeón");
         if(accent)b.setTextColor(Rift.IVORY);
         b.setMinHeight(dp(54));
         b.setTextSize(16);
-        bg.setCornerRadius(0);
-        b.setBackground(bg);
+        Rift.buttonStyle(b,accent);
         b.setOnClickListener(v -> fn.run());
         add(b);
         return b;
@@ -583,7 +580,7 @@ public class MainActivity extends Activity {
             b.setText(Language.t(yes?"ACEPTAR":"RECHAZAR"));
             b.setTextColor(yes?Rift.BLUE:Rift.GOLD);
             b.setTypeface(android.graphics.Typeface.SERIF,1);
-            b.setBackground(Rift.frame(0xff152531,yes?Rift.BLUE:Rift.GOLD,dp(1)));
+            Rift.buttonStyle(b,yes);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(52));
             lp.topMargin=dp(10);
             box.addView(b,lp);
@@ -625,32 +622,51 @@ public class MainActivity extends Activity {
     private void modes(boolean back){
         clear();status.setText(Language.t("Crear sala"));
         if(!back && latest!=null)invitations(latest);
-        GridLayout grid=new GridLayout(this);
-        grid.setColumnCount(2);
-        for(int i=0;i<categories.length;i++){
+        LinearLayout tabs=new LinearLayout(this);
+        for(int i=0;i<4;i++){
             int category=i;
             boolean chosen=group[mode]==i;
-            TextView tile=Rift.text(this,new String[]{"◈","♜","⚔","♢","✧"}[i]+"  "+categories[i],15,chosen?Rift.IVORY:Rift.GOLD);
-            tile.setGravity(Gravity.CENTER);
-            tile.setBackground(Rift.frame(chosen?0xee124958:0xdd021420,chosen?Rift.BLUE:0xff81693d,dp(1)));
+            LinearLayout tile=new LinearLayout(this);
+            tile.setOrientation(LinearLayout.VERTICAL);tile.setGravity(Gravity.CENTER);
+            tile.addView(new ModeIcon(this,i,chosen),dp(52),dp(52));
+            TextView name=Rift.text(this,categories[i].replace(" · 5v5","").toUpperCase(java.util.Locale.ROOT),12,chosen?Rift.IVORY:Rift.GOLD);
+            name.setGravity(Gravity.CENTER);name.setMaxLines(2);
+            tile.addView(name,-1,dp(36));
+            View underline=new View(this);
+            underline.setBackgroundColor(chosen?Rift.GOLD:0x00000000);
+            tile.addView(underline,dp(42),dp(2));
             tile.setOnClickListener(v->{
                 for(int k=0;k<group.length;k++)if(group[k]==category){mode=k;break;}
                 modes(back);
             });
-            GridLayout.LayoutParams lp=new GridLayout.LayoutParams(GridLayout.spec(i/2,GridLayout.FILL),GridLayout.spec(i%2,i==4?2:1,1f));
-            lp.width=0;lp.height=dp(i==4?48:78);lp.setMargins(dp(3),dp(3),dp(3),dp(3));
-            grid.addView(tile,lp);
+            tabs.addView(tile,new LinearLayout.LayoutParams(0,dp(98),1));
         }
-        add(grid);
-        section(categories[group[mode]]);
+        add(tabs);
+        TextView training=control("✧  "+Language.t(categories[4]),group[mode]==4?Rift.BLUE:Rift.GOLD,()->{
+            for(int k=0;k<group.length;k++)if(group[k]==4){mode=k;break;}
+            modes(back);
+        });
+        LinearLayout trainingRow=new LinearLayout(this);trainingRow.setGravity(Gravity.CENTER);
+        trainingRow.addView(training,dp(175),dp(38));add(trainingRow);
+        TextView description=Rift.text(this,Language.t(new String[]{
+            "Partidas en la Grieta del Invocador.","Partidas en Classic Rift.",
+            "Combate en el Abismo de los Lamentos.","Combates en la Arena.","Practica con tu campeón."
+        }[group[mode]]),14,Rift.IVORY);
+        description.setPadding(dp(6),dp(14),dp(6),dp(8));add(description);
         for(int i=0;i<modes.length;i++){
             if(group[i]!=group[mode])continue;
             int index=i;
-            Button choice=button((mode==i?"◈   ":"◇   ")+modes[i],()->{mode=index;modes(back);});
-            choice.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-            choice.setPadding(dp(14),0,0,0);
-            choice.setTextColor(mode==i?Rift.BLUE:Rift.IVORY);
-            choice.setBackground(Rift.frame(mode==i?0xdd103848:0xaa03111c,mode==i?Rift.GOLD:0xff24404a,dp(1)));
+            boolean selected=mode==i;
+            LinearLayout choice=new LinearLayout(this);choice.setGravity(Gravity.CENTER_VERTICAL);
+            choice.setPadding(dp(12),0,dp(8),0);
+            choice.setBackground(Rift.queueRow(selected));
+            choice.addView(Rift.text(this,selected?"◈":"◇",20,selected?Rift.BLUE:Rift.GOLD),dp(30),-2);
+            LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);
+            labels.addView(Rift.text(this,modes[i].toUpperCase(java.util.Locale.ROOT),16,selected?Rift.BLUE:Rift.IVORY));
+            if(selected && i==0)labels.addView(Rift.text(this,"Partidas más rápidas",12,Rift.IVORY));
+            choice.addView(labels);
+            choice.setOnClickListener(v->{mode=index;modes(back);});
+            panel.addView(choice,-1,dp(selected && i==0?58:45));
         }
         spacer();
         button("Confirmar",()->request("lobby",queues[mode],null));
@@ -926,7 +942,7 @@ public class MainActivity extends Activity {
                     .setNegativeButton(Language.t("Volver"),null).show());
                 LinearLayout tools=new LinearLayout(this);
                 tools.addView(control("Champ Select Chat",Rift.GOLD,this::showChat),new LinearLayout.LayoutParams(0,dp(42),1));
-                if(state.optJSONObject("banTeams")!=null)
+                if(demo==null && state.optJSONObject("banTeams")!=null)
                     tools.addView(control(Language.t("Vetos"),Rift.GOLD,()->showDraftBans(state)),new LinearLayout.LayoutParams(0,dp(42),1));
                 tools.addView(control("Dodge",Rift.GOLD,dodge),new LinearLayout.LayoutParams(0,dp(42),1));
                 add(tools);
@@ -1237,7 +1253,7 @@ public class MainActivity extends Activity {
     private TextView control(String name,int color,Runnable onClick){
         TextView t=Rift.text(this,name,15,color);
         t.setGravity(Gravity.CENTER);t.setSingleLine();t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        t.setBackground(Rift.frame(0xff10212b,0xff94743c,dp(1)));
+        Rift.buttonStyle(t,color==Rift.BLUE);
         t.setOnClickListener(v->onClick.run());return t;
     }
     private void draftDock(JSONObject state,JSONArray champs,String turn,int id){
