@@ -6,14 +6,14 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LeagueDemoTest {
-    @Test public void demoPicksOnePlayerAtATimeWithLocalPlayerLast() throws Exception {
+    @Test public void demoFinishesWithLocalPlayerAndAllyTogetherAndOneEnemyPending() throws Exception {
         long[] time={1000};
         Demo demo=new Demo("{}","{}","{}",()->time[0]);
         demo.send("practice",null,null);
         demo.send("ban",30,null);
         assertEquals("planning",demo.send("state",null,null).getString("draftStage"));
         time[0]+=6000;
-        int[] expectedCells={1,5,6,2,3,7,8,4,9};
+        int[] expectedCells={1,5,6,2,3,7,8};
         int[] previous=new int[10];
         for(int cell:expectedCells){
             JSONObject state=demo.send("state",null,null);
@@ -42,8 +42,15 @@ public class LeagueDemoTest {
         JSONObject last=demo.send("state",null,null);
         assertEquals("pick",last.getString("turn"));
         assertEquals(0,last.getJSONArray("activeActions").getJSONObject(0).getInt("cellId"));
+        assertEquals(4,last.getJSONArray("activeActions").getJSONObject(1).getInt("cellId"));
+        assertEquals(0,last.getJSONArray("team").getJSONObject(4).getInt("cellId"));
+        assertEquals(4,last.getJSONArray("team").getJSONObject(3).getInt("cellId"));
+        assertEquals(0,last.getJSONArray("enemy").getJSONObject(4).getInt("championId"));
         demo.send("pick",30,null);
-        assertEquals(30,demo.send("state",null,null).getInt("locked"));
+        JSONObject pending=demo.send("state",null,null);
+        assertEquals(30,pending.getInt("locked"));
+        assertEquals(9,pending.getJSONArray("activeActions").getJSONObject(0).getInt("cellId"));
+        time[0]+=2500;
         assertEquals("finalization",demo.send("state",null,null).getString("draftStage"));
     }
     @Test public void aramKeepsInitialChoicesInsteadOfSequentialDraft() throws Exception {
@@ -138,7 +145,7 @@ public class LeagueDemoTest {
         demo.send("ban",103,null);
         demo.send("hover",64,null);
         state=demo.send("state",null,null);
-        JSONObject self=state.getJSONArray("team").getJSONObject(0);
+        JSONObject self=state.getJSONArray("team").getJSONObject(4);
         assertEquals(0,self.getInt("championId"));
         assertEquals(64,state.getInt("hover"));
         assertTrue(state.has("banTeams"));
@@ -148,7 +155,7 @@ public class LeagueDemoTest {
         assertEquals("RECEIVED",swaps.getJSONObject(0).getString("state"));
         demo.send("position",101,"accept");
         state=demo.send("state",null,null);
-        assertEquals("JUNGLE",state.getJSONArray("team").getJSONObject(0).getString("assignedPosition"));
+        assertEquals("JUNGLE",state.getJSONArray("team").getJSONObject(4).getString("assignedPosition"));
         demo.send("demoSwap","order",null);
         demo.send("order",201,"accept");
         assertEquals("AVAILABLE",demo.send("state",null,null).getJSONArray("pickOrderSwaps").getJSONObject(0).getString("state"));

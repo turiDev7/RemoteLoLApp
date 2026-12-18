@@ -21,7 +21,7 @@ final class Demo {
     private final int[] pickOrders={5,1,2,3,4};
     private int pickOrder=5;
     private final int[] draftPicks=new int[10];
-    private static final int[] DRAFT_ORDER={1,-1,-2,2,3,-3,-4,4,-5,5};
+    private static final int[] DRAFT_ORDER={1,-1,-2,2,3,-3,-4,5,-5};
     private static final int[] ALLY_CHAMPIONS={0,64,86,51,40};
     private static final int[] ENEMY_CHAMPIONS={103,22,157,122,99};
     private static final int DEMO_PICK_MS=2500;
@@ -74,9 +74,15 @@ final class Demo {
     }
     private int draftCell(){
         if(draftStep>=DRAFT_ORDER.length)return -1;
+        if(draftStep==7 && pickOrder>=4)return 0;
         int order=DRAFT_ORDER[draftStep];
         if(order<0)return 5+(-order-1);
         for(int i=0;i<pickOrders.length;i++)if(pickOrders[i]==order)return i;
+        return -1;
+    }
+    private int finalAlly(){
+        int partnerOrder=pickOrder==4?5:4;
+        for(int i=1;i<5;i++)if(pickOrders[i]==partnerOrder)return i;
         return -1;
     }
     private int demoChampion(int cell){
@@ -100,6 +106,9 @@ final class Demo {
             if(cell==0){turn="pick";started=now;return;}
             if(now-started<DEMO_PICK_MS)return;
             if(cell>0)draftPicks[cell]=demoChampion(cell);
+            if(draftStep==7)for(int i=1;i<5;i++)
+                if((pickOrders[i]==4 || pickOrders[i]==5) && draftPicks[i]==0)
+                    draftPicks[i]=demoChampion(i);
             draftStep++;started+=DEMO_PICK_MS;
         }
         if(turn.equals("waiting") && draftStep>=DRAFT_ORDER.length)turn="";
@@ -227,6 +236,10 @@ final class Demo {
             case "ban":ban=(Integer)a;turn="intent";hover=0;started=clock.getAsLong();break;
             case "pick":turn="";champion=(Integer)a;skin=champion*1000;hover=0;
                 if(queue!=2400 && queue!=450 && draftCell()==0){
+                    if(draftStep==7){
+                        int partner=finalAlly();
+                        if(partner>0)draftPicks[partner]=demoChampion(partner);
+                    }
                     draftPicks[0]=champion;draftStep++;turn="waiting";started=clock.getAsLong();
                     advanceDraft(started);
                 }
@@ -303,14 +316,20 @@ final class Demo {
                     active.put(new JSONObject().put("cellId",0).put("type",turn).put("order",turn.equals("ban")?1:aram?pickOrder:draftStep+1));
                 else if(turn.equals("waiting") && draftCell()>0)
                     active.put(new JSONObject().put("cellId",draftCell()).put("type","pick").put("order",draftStep+1));
+                if(!aram && turn.equals("pick") && draftStep==7 && finalAlly()>0)
+                    active.put(new JSONObject().put("cellId",finalAlly()).put("type","pick").put("order",draftStep+1));
                 if(!turn.isEmpty())state.put("remainingMs",Math.max(0,duration-(draftNow-started)));
                 JSONArray team=new JSONArray();
-                team.put(new JSONObject().put("cellId",0).put("name",Language.t("Tú")).put("assignedPosition",positions[0])
-                    .put("spell1Id",spells[0]).put("spell2Id",spells[1]).put("championId",champion).put("pickHover",turn.equals("pick")?hover:0));
-                for(int i=1;i<5;i++)team.put(new JSONObject().put("cellId",i).put("name",new String[]{"","Luna#EUW","Draco#MID","Raptor","Scuttle Crab"}[i]).put("assignedPosition",positions[i])
-                    .put("championId",aram?new int[]{0,allyChampion,86,51,40}[i]:draftPicks[i])
-                    .put("pickHover",!aram && turn.equals("waiting") && draftCell()==i?demoChampion(i):0)
-                    .put("spell1Id",i==1?11:7).put("spell2Id",4));
+                for(int row=0;row<5;row++){
+                    int i=aram?row:(row==4?0:row+1);
+                    if(i==0)team.put(new JSONObject().put("cellId",0).put("name",Language.t("Tú")).put("assignedPosition",positions[0])
+                        .put("spell1Id",spells[0]).put("spell2Id",spells[1]).put("championId",champion).put("pickHover",turn.equals("pick")?hover:0));
+                    else team.put(new JSONObject().put("cellId",i).put("name",new String[]{"","Luna#EUW","Draco#MID","Raptor","Scuttle Crab"}[i]).put("assignedPosition",positions[i])
+                        .put("championId",aram?new int[]{0,allyChampion,86,51,40}[i]:draftPicks[i])
+                        .put("pickHover",!aram && ((turn.equals("waiting") && draftCell()==i) ||
+                            (turn.equals("pick") && draftStep==7 && finalAlly()==i))?demoChampion(i):0)
+                        .put("spell1Id",i==1?11:7).put("spell2Id",4));
+                }
                 state.put("team",team);
                 if(queue==2400 || queue==450){
                     state.put("aram",true).put("benchCooldownMs",Math.max(0,benchCooldownUntil-System.nanoTime()/1000000L));
