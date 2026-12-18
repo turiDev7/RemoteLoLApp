@@ -89,6 +89,7 @@ final class Demo {
             case "search":
                 if(System.nanoTime()/1000000L<penaltyUntil)return new JSONObject().put("error","Penalización de cola");
                 phase="Matchmaking";started=System.nanoTime()/1000000L;break;
+            case "skipPenalty":penaltyUntil=0;break;
             case "cancel":case "decline":phase="Lobby";break;
             case "practice":case "accept":phase="ChampSelect";started=System.nanoTime()/1000000L;break;
             case "dodge":

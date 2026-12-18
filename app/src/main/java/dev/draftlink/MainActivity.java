@@ -1196,8 +1196,22 @@ public class MainActivity extends Activity {
         message.setGravity(Gravity.CENTER);box.addView(message);
         penaltyDialogTime=Rift.text(this,formatPenalty(penaltyRemaining()),32,Rift.GOLD);
         penaltyDialogTime.setGravity(Gravity.CENTER);box.addView(penaltyDialogTime);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(penaltyTitle()).setView(box)
-            .setPositiveButton("OK",null).create();
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(penaltyTitle()).setView(box).create();
+        LinearLayout actions=new LinearLayout(this);
+        LinearLayout.LayoutParams actionRow=new LinearLayout.LayoutParams(-1,dp(48));
+        actionRow.topMargin=dp(16);
+        if(demo!=null && penaltyDodge){
+            TextView skip=control(Language.t("Saltar espera"),Rift.IVORY,()->{
+                if(demo!=null){dialog.dismiss();request("skipPenalty",null,null);}
+            });
+            skip.setBackground(ConnectionStyle.background(this,false));
+            LinearLayout.LayoutParams skipParams=new LinearLayout.LayoutParams(0,-1,1);
+            skipParams.rightMargin=dp(8);actions.addView(skip,skipParams);
+        }
+        TextView ok=control("OK",Rift.BLUE,dialog::dismiss);
+        ok.setBackground(ConnectionStyle.background(this,true));
+        actions.addView(ok,new LinearLayout.LayoutParams(0,-1,1));
+        box.addView(actions,actionRow);
         penaltyDialog=dialog;
         dialog.setOnDismissListener(d->{
             if(penaltyDialog==dialog){penaltyDialog=null;penaltyDialogTime=null;}

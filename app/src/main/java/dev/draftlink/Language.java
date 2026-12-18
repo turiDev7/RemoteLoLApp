@@ -45,6 +45,7 @@ final class Language {
         words.put("Controlador","Controller");
         words.put("Centinela","Sentinel");
         words.put("Dodge reciente","Recent dodge");
+        words.put("Saltar espera","Skip wait");
         words.put("Penalización de cola","Queue penalty");
         words.put("Has dodgeado recientemente. Espera antes de buscar otra partida.","You recently dodged. Wait before searching for another match.");
         words.put("Espera antes de buscar otra partida.","Wait before searching for another match.");
