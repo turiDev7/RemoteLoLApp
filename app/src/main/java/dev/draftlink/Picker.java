@@ -252,14 +252,26 @@ final class Picker {
         list.setHorizontalSpacing(unit);
         list.setVerticalSpacing(unit);
         list.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
-        root.addView(list,new LinearLayout.LayoutParams(-1,unit*48));
+        int[] page={0};
+        boolean shortScreen=a.getResources().getConfiguration().screenHeightDp<650;
+        int pageSize=tiles?(shortScreen?6:9):(shortScreen?3:5);
+        list.setVerticalScrollBarEnabled(false);
+        root.addView(list,new LinearLayout.LayoutParams(-1,unit*(shortScreen?30:44)));
+        LinearLayout navigation=new LinearLayout(a);
+        TextView previous=Rift.text(a,"‹",20,Rift.GOLD),next=Rift.text(a,"›",20,Rift.GOLD);
+        TextView pageLabel=Rift.text(a,"",14,Rift.IVORY);
+        for(TextView t:new TextView[]{previous,pageLabel,next}){
+            t.setGravity(Gravity.CENTER);navigation.addView(t,new LinearLayout.LayoutParams(0,unit*5,1));
+        }
+        previous.setContentDescription(Language.t("Volver"));next.setContentDescription(Language.t("Siguiente"));
+        root.addView(navigation);
         List<JSONObject> rows=new ArrayList<>();
         BaseAdapter adapter=new BaseAdapter(){
-            public int getCount(){return rows.size();}
-            public Object getItem(int i){return rows.get(i);}
+            public int getCount(){return Math.min(pageSize,Math.max(0,rows.size()-page[0]*pageSize));}
+            public Object getItem(int i){return rows.get(page[0]*pageSize+i);}
             public long getItemId(int i){return i;}
             public boolean areAllItemsEnabled(){return false;}
-            public boolean isEnabled(int i){return allowLocked || rows.get(i).optBoolean("available",true);}
+            public boolean isEnabled(int i){return allowLocked || ((JSONObject)getItem(i)).optBoolean("available",true);}
             public View getView(int i,View old,ViewGroup parent){
                 LinearLayout row=(LinearLayout)old;
                 if(row==null){
@@ -290,7 +302,7 @@ final class Picker {
                     text.setTextSize(tiles?13:16);
                     row.addView(text);
                 }
-                JSONObject item=rows.get(i);
+                JSONObject item=(JSONObject)getItem(i);
                 if(portraits){
                     FrameLayout frame=(FrameLayout)row.getChildAt(0);
                     portrait((ImageView)frame.getChildAt(0),item.optInt("id")%60000);
@@ -309,7 +321,17 @@ final class Picker {
             .setNegativeButton(Language.t("Cerrar"),null);
         if(create!=null)builder.setPositiveButton(Language.t("Crear página de runas"),(d,i)->create.run());
         AlertDialog dialog=builder.create();
-        list.setOnItemClickListener((v,row,i,id)->{dialog.dismiss();choose.accept(rows.get(i));});
+        list.setOnItemClickListener((v,row,i,id)->{dialog.dismiss();choose.accept((JSONObject)adapter.getItem(i));});
+        Runnable refreshPage=()->{
+            int pages=Math.max(1,(rows.size()+pageSize-1)/pageSize);
+            page[0]=Math.max(0,Math.min(page[0],pages-1));
+            navigation.setVisibility(pages>1?View.VISIBLE:View.GONE);
+            pageLabel.setText((page[0]+1)+" / "+pages);
+            previous.setEnabled(page[0]>0);next.setEnabled(page[0]+1<pages);
+            adapter.notifyDataSetChanged();list.setSelection(0);
+        };
+        previous.setOnClickListener(v->{page[0]--;refreshPage.run();});
+        next.setOnClickListener(v->{page[0]++;refreshPage.run();});
         Runnable filter=()->{
             String query=key(search.getText().toString());
             rows.clear();
@@ -322,27 +344,23 @@ final class Picker {
             if(portraits)Collections.sort(rows,(x,y)->Boolean.compare(
                 ChampionFavorites.contains(favorites,y.optInt("id"),roleKeys[role[0]]),
                 ChampionFavorites.contains(favorites,x.optInt("id"),roleKeys[role[0]])));
-            adapter.notifyDataSetChanged();
-            list.setSelection(0);
+            page[0]=0;refreshPage.run();
         };
         if(portraits){
-            HorizontalScrollView strip=new HorizontalScrollView(a);
-            strip.setHorizontalScrollBarEnabled(false);
             LinearLayout buttons=new LinearLayout(a);
-            strip.addView(buttons);
             TextView[] tabs=new TextView[roleKeys.length];
             Runnable highlight=()->{
                 for(int j=0;j<tabs.length;j++)Rift.buttonStyle(tabs[j],j==role[0]);
             };
             for(int j=0;j<tabs.length;j++){
                 final int index=j;
-                TextView tab=Rift.text(a,Language.t(roleLabels[j]),14,Rift.IVORY);
-                tab.setGravity(Gravity.CENTER);tab.setPadding(unit,unit,unit,unit);
-                tabs[j]=tab;buttons.addView(tab);
+                TextView tab=Rift.text(a,Language.t(roleLabels[j]),10,Rift.IVORY);
+                tab.setGravity(Gravity.CENTER);tab.setSingleLine();
+                tabs[j]=tab;buttons.addView(tab,new LinearLayout.LayoutParams(0,unit*5,1));
                 tab.setOnClickListener(v->{role[0]=index;highlight.run();filter.run();});
             }
             highlight.run();
-            root.addView(strip,0);
+            root.addView(buttons,0);
         }
         search.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}

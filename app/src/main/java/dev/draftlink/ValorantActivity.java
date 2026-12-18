@@ -49,6 +49,8 @@ public final class ValorantActivity extends Activity {
     private String previous="";
     private JSONObject last;
     private final Runnable tick=()->poll();
+    private ScrollView viewport;
+    private int agentPage;
     private int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
@@ -66,6 +68,7 @@ public final class ValorantActivity extends Activity {
             }
         }else bridge=QueueAlerts.connection;
         ScrollView scroll=new ScrollView(this);
+        viewport=scroll;
         scroll.setBackground(new ValorantStyle.Backdrop());
         panel=new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -81,6 +84,10 @@ public final class ValorantActivity extends Activity {
         footer.setMargins(dp(16),dp(6),dp(16),dp(10));root.addView(lockFooter,footer);
         lockFooter.setVisibility(View.GONE);
         setContentView(root);
+        scroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,orr,ob)->{
+            if(b-t!=ob-ot && last!=null && "select".equals(last.optString("phase")))
+                v.post(()->{if(last!=null)render(last);});
+        });
     }
     @Override public void onResume(){super.onResume();active=true;timer.post(tick);timer.post(clockTick);}
     @Override public void onPause(){active=false;timer.removeCallbacks(tick);timer.removeCallbacks(clockTick);super.onPause();}
@@ -107,6 +114,7 @@ public final class ValorantActivity extends Activity {
                 if(!phase.equals(phaseSeen)){
                     if(phase.equals("queue"))queueSince=SystemClock.elapsedRealtime();
                     if(phase.equals("select")){
+                        agentPage=0;
                         if(demo!=null)Toast.makeText(this,Language.t("¡Partida encontrada!"),Toast.LENGTH_SHORT).show();
                         else ValorantAlerts.found(this,data.optString("match"));
                     }
@@ -319,17 +327,15 @@ public final class ValorantActivity extends Activity {
         heading("Tu equipo",18,ValorantStyle.WHITE);
         compactRoster(team,data.optString("self"),agents);
         heading("Filtrar por rol",16,ValorantStyle.MUTED);
-        HorizontalScrollView strip=new HorizontalScrollView(this);
-        strip.setHorizontalScrollBarEnabled(false);
-        LinearLayout tabs=new LinearLayout(this);strip.addView(tabs);panel.addView(strip);
+        LinearLayout tabs=new LinearLayout(this);panel.addView(tabs);
         for(String role:ValorantAgents.ROLES){
-            TextView tab=tileText(Language.t(agentRoleLabel(role)),13,role.equals(agentRole)?ValorantStyle.BASE:ValorantStyle.WHITE);
-            tab.setGravity(Gravity.CENTER);tab.setPadding(dp(12),0,dp(12),0);
+            TextView tab=tileText(Language.t(agentRoleLabel(role)),11,role.equals(agentRole)?ValorantStyle.BASE:ValorantStyle.WHITE);
+            tab.setGravity(Gravity.CENTER);tab.setSingleLine();tab.setPadding(0,0,0,0);
             tab.setBackground(ValorantStyle.frame(role.equals(agentRole)?ValorantStyle.RED:ValorantStyle.PANEL,
                 role.equals(agentRole)?ValorantStyle.RED:ValorantStyle.LINE,dp(18)));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(36));lp.rightMargin=dp(6);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(36),1);lp.rightMargin=dp(2);
             tabs.addView(tab,lp);
-            tab.setOnClickListener(v->{agentRole=role;render(data);});
+            tab.setOnClickListener(v->{agentRole=role;agentPage=0;render(data);});
         }
         java.util.Set<String> occupied=new java.util.HashSet<>();
         JSONObject self=null;
@@ -339,9 +345,19 @@ public final class ValorantActivity extends Activity {
             else if("locked".equals(player.optString("state")))occupied.add(player.optString("agent"));
         }
         java.util.List<JSONObject> items=ValorantAgents.filter(agents,agentRole);
+        int columns=Math.max(3,Math.min(6,getResources().getConfiguration().screenWidthDp/60));
+        int space=Math.max(0,ScreenSpace.remaining(panel,viewport,getResources().getConfiguration().screenHeightDp-110)-dp(42));
+        int minimum=dp(60);
+        int rows=Math.max(1,space/minimum);
+        if(items.size()>rows*columns)rows=Math.max(1,(space-dp(42))/minimum);
+        int pageSize=rows*columns;
+        int pages=Math.max(1,(items.size()+pageSize-1)/pageSize);
+        agentPage=Math.min(agentPage,pages-1);
+        int start=agentPage*pageSize,end=Math.min(items.size(),start+pageSize);
+        int tileHeight=Math.min(dp(78),Math.max(minimum, (space-(pages>1?dp(42):0))/rows));
         LinearLayout row=null;
-        for(int i=0;i<items.size();i++){
-            if(i%4==0){row=new LinearLayout(this);panel.addView(row);}
+        for(int i=start;i<end;i++){
+            if((i-start)%columns==0){row=new LinearLayout(this);panel.addView(row);}
             JSONObject item=items.get(i);
             boolean available=item.optBoolean("available",true) && !occupied.contains(item.optString("id"));
             boolean selected=self!=null && self.optString("agent").equals(item.optString("id"));
@@ -349,18 +365,33 @@ public final class ValorantActivity extends Activity {
             tile.setGravity(Gravity.CENTER);tile.setPadding(dp(3),dp(4),dp(3),dp(4));
             tile.setBackground(ValorantStyle.frame(selected?ValorantStyle.DARK_RED:ValorantStyle.PANEL,
                 selected?ValorantStyle.RED:ValorantStyle.LINE,dp(7)));
+            FrameLayout portrait=new FrameLayout(this);
+            tile.addView(portrait,-1,Math.max(dp(24),tileHeight-dp(25)));
             ImageView icon=new ImageView(this);icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            icon.setAlpha(available?1f:.38f);tile.addView(icon,-1,dp(54));load(icon,item.optString("image"));
-            TextView name=tileText(item.optString("name")+(available?"":" 🔒"),12,ValorantStyle.WHITE);
-            name.setGravity(Gravity.CENTER);name.setSingleLine();tile.addView(name);
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(87),1);
-            lp.setMargins(dp(2),dp(4),dp(2),dp(4));row.addView(tile,lp);
+            icon.setAlpha(available?1f:.38f);portrait.addView(icon,new FrameLayout.LayoutParams(-1,-1));load(icon,item.optString("image"));
+            if(!available){
+                TextView lock=tileText("🔒",9,ValorantStyle.MUTED);
+                portrait.addView(lock,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END));
+            }
+            TextView name=tileText(item.optString("name"),11,ValorantStyle.WHITE);
+            name.setGravity(Gravity.CENTER);name.setSingleLine();name.setEllipsize(android.text.TextUtils.TruncateAt.END);tile.addView(name);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,tileHeight-dp(4),1);
+            lp.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(tile,lp);
             if(available && (self==null || !"locked".equals(self.optString("state"))))
                 tile.setOnClickListener(v->send("valSelect",item.optString("id"),null,null));
         }
-        if(items.size()%4!=0 && row!=null)for(int j=items.size()%4;j<4;j++){
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(87),1);
-            lp.setMargins(dp(2),dp(4),dp(2),dp(4));row.addView(new View(this),lp);
+        if((end-start)%columns!=0 && row!=null)for(int j=(end-start)%columns;j<columns;j++){
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,tileHeight-dp(4),1);
+            lp.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(new View(this),lp);
+        }
+        if(pages>1){
+            LinearLayout nav=new LinearLayout(this);panel.addView(nav,-1,dp(40));
+            TextView prev=tileText("‹",20,ValorantStyle.WHITE),next=tileText("›",20,ValorantStyle.WHITE);
+            TextView page=tileText((agentPage+1)+" / "+pages,14,ValorantStyle.MUTED);
+            for(TextView t:new TextView[]{prev,page,next}){t.setGravity(Gravity.CENTER);nav.addView(t,new LinearLayout.LayoutParams(0,-1,1));}
+            prev.setEnabled(agentPage>0);next.setEnabled(agentPage+1<pages);
+            prev.setContentDescription(Language.t("Volver"));next.setContentDescription(Language.t("Siguiente"));
+            prev.setOnClickListener(v->{agentPage--;render(data);});next.setOnClickListener(v->{agentPage++;render(data);});
         }
         if(self!=null && "selected".equals(self.optString("state")) && lockFooter!=null){
             String agent=self.optString("agent");lockFooter.setVisibility(View.VISIBLE);

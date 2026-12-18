@@ -814,17 +814,17 @@ public class MainActivity extends Activity {
             boolean chosen=group[mode]==i;
             LinearLayout tile=new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);tile.setGravity(Gravity.CENTER);
-            tile.addView(new ModeIcon(this,i,chosen),dp(72),dp(72));
+            tile.addView(new ModeIcon(this,i,chosen),dp(48),dp(48));
             String caption=i==0?"SUMMONER’S\nRIFT":i==1?"CLASSIC\nRIFT":categories[i].toUpperCase(java.util.Locale.ROOT);
             TextView name=Rift.text(this,caption,12,chosen?0xffffe2a8:Rift.GOLD);
             name.setGravity(Gravity.CENTER);name.setMaxLines(2);
-            tile.addView(name,-1,dp(42));
-            tile.addView(new MenuAccent(this,chosen?Rift.GOLD:0x00000000,false),dp(68),dp(8));
+            tile.addView(name,-1,dp(34));
+            tile.addView(new MenuAccent(this,chosen?Rift.GOLD:0x00000000,false),dp(52),dp(6));
             tile.setOnClickListener(v->{
                 for(int k=0;k<group.length;k++)if(group[k]==category){mode=k;break;}
                 modes(back);
             });
-            tabs.addView(tile,new LinearLayout.LayoutParams(0,dp(130),1));
+            tabs.addView(tile,new LinearLayout.LayoutParams(0,dp(92),1));
         }
         add(tabs);
         TextView training=control("✧  "+Language.t(categories[4]),group[mode]==4?Rift.BLUE:Rift.GOLD,()->{
@@ -834,7 +834,7 @@ public class MainActivity extends Activity {
         LinearLayout trainingRow=new LinearLayout(this);trainingRow.setGravity(Gravity.CENTER_VERTICAL);
         trainingRow.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
         training.setTextSize(15);
-        trainingRow.addView(training,dp(172),dp(40));
+        trainingRow.addView(training,dp(172),dp(34));
         trainingRow.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
         add(trainingRow);
         panel.addView(new MenuAccent(this,Rift.GOLD,false),-1,dp(7));
@@ -864,11 +864,11 @@ public class MainActivity extends Activity {
             }
             choice.addView(labels);
             choice.setOnClickListener(v->{mode=index;modes(back);});
-            panel.addView(choice,-1,dp(selected && i==0?58:48));
+            panel.addView(choice,-1,dp(selected && i==0?48:38));
         }
         spacer();
         Button confirm=button("Confirmar",()->request("lobby",queues[mode],null));
-        confirm.setTextSize(18);confirm.setMinHeight(dp(60));
+        confirm.setTextSize(18);confirm.setMinHeight(dp(48));
         if(back)menuLink("Volver a la sala",()->render(latest));
         else button(demo==null?"Desconectar":"Salir de la demo",this::pairing);
         if(!back)button(MatchSound.enabled(this)?"Sonido de partida: activado":"Sonido de partida: silenciado",()->{
@@ -881,7 +881,7 @@ public class MainActivity extends Activity {
         LinearLayout row=new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setBackground(Rift.lobbyCard(this));
-        row.setPadding(dp(10),dp(7),dp(10),dp(7));
+        row.setPadding(dp(8),dp(3),dp(8),dp(3));
         ImageView avatar=new ImageView(this);
         Picker.profile(avatar,p.optInt("icon"));
         avatar.setBackground(Rift.frame(Rift.INK,Rift.GOLD,dp(1)));
@@ -890,7 +890,7 @@ public class MainActivity extends Activity {
         avatar.setOutlineProvider(new ViewOutlineProvider(){
             public void getOutline(View view,android.graphics.Outline out){out.setRoundRect(0,0,view.getWidth(),view.getHeight(),dp(3));}
         });
-        row.addView(avatar,dp(52),dp(52));
+        row.addView(avatar,dp(40),dp(40));
         View divider=new View(this);divider.setBackgroundColor(0xff806e47);
         LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),dp(34));
         line.leftMargin=dp(8);row.addView(divider,line);
@@ -910,9 +910,9 @@ public class MainActivity extends Activity {
             actions.setGravity(Gravity.CENTER);
             actions.setContentDescription(Language.t("Gestionar a ")+p.optString("name"));
             actions.setOnClickListener(v->manageMember(v,p.optString("name"),target));
-            row.addView(actions,dp(48),dp(48));
+            row.addView(actions,dp(44),dp(44));
         }
-        if(!showRoles){add(row);return;}
+        if(!showRoles){addLobbyMember(row);return;}
         LinearLayout preferences=new LinearLayout(this);
         preferences.setGravity(Gravity.CENTER_VERTICAL);
         for(String key:new String[]{"first","second"}){
@@ -924,7 +924,11 @@ public class MainActivity extends Activity {
             TextView text=Rift.text(this,label,12,Rift.GOLD);
             text.setPadding(0,0,dp(8),0);preferences.addView(text);
         }
-        names.addView(preferences);add(row);
+        names.addView(preferences);addLobbyMember(row);
+    }
+    private void addLobbyMember(View row){
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.bottomMargin=dp(4);panel.addView(row,lp);
     }
     private void lobbyTeamHeader(JSONObject state,int count){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
