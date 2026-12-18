@@ -202,7 +202,11 @@ public class MainActivity extends Activity {
         add(b);
         return b;
     }
-    private void clear() { dock.removeAllViews();panel.removeViews(3,panel.getChildCount()-3); }
+    private void clear() {
+        dock.removeAllViews();panel.removeViews(3,panel.getChildCount()-3);
+        View scroll=(View)panel.getParent();
+        if(!(scroll.getBackground() instanceof Rift))scroll.setBackground(new Rift());
+    }
     private void refreshLanguage(){
         autoAccept.setText(Language.t("Autoaceptar partidas"));
         if(demo!=null && latest!=null){render(latest);return;}
@@ -641,8 +645,19 @@ public class MainActivity extends Activity {
             add(actions);
         }
     }
+    private void menuLink(String title,Runnable action){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
+        TextView link=Rift.text(this,Language.t(title).toUpperCase(java.util.Locale.ROOT),15,Rift.GOLD);
+        link.setGravity(Gravity.CENTER);link.setPadding(dp(10),0,dp(10),0);
+        row.addView(link,-2,dp(44));
+        row.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
+        row.setOnClickListener(v->action.run());add(row);
+    }
     private void modes(boolean back){
         clear();status.setText(Language.t("Crear sala"));
+        ((View)panel.getParent()).setBackgroundResource(R.drawable.mode_landscape);
+        autoAccept.setVisibility(View.GONE);
         if(!back && latest!=null)invitations(latest);
         LinearLayout tabs=new LinearLayout(this);
         for(int i=0;i<4;i++){
@@ -650,31 +665,36 @@ public class MainActivity extends Activity {
             boolean chosen=group[mode]==i;
             LinearLayout tile=new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);tile.setGravity(Gravity.CENTER);
-            tile.addView(new ModeIcon(this,i,chosen),dp(52),dp(52));
-            TextView name=Rift.text(this,categories[i].replace(" · 5v5","").toUpperCase(java.util.Locale.ROOT),12,chosen?Rift.IVORY:Rift.GOLD);
+            tile.addView(new ModeIcon(this,i,chosen),dp(72),dp(72));
+            String caption=i==0?"SUMMONER’S\nRIFT":i==1?"CLASSIC\nRIFT":categories[i].toUpperCase(java.util.Locale.ROOT);
+            TextView name=Rift.text(this,caption,12,chosen?0xffffe2a8:Rift.GOLD);
             name.setGravity(Gravity.CENTER);name.setMaxLines(2);
-            tile.addView(name,-1,dp(36));
-            View underline=new View(this);
-            underline.setBackgroundColor(chosen?Rift.GOLD:0x00000000);
-            tile.addView(underline,dp(42),dp(2));
+            tile.addView(name,-1,dp(42));
+            tile.addView(new MenuAccent(this,chosen?Rift.GOLD:0x00000000,false),dp(68),dp(8));
             tile.setOnClickListener(v->{
                 for(int k=0;k<group.length;k++)if(group[k]==category){mode=k;break;}
                 modes(back);
             });
-            tabs.addView(tile,new LinearLayout.LayoutParams(0,dp(98),1));
+            tabs.addView(tile,new LinearLayout.LayoutParams(0,dp(130),1));
         }
         add(tabs);
         TextView training=control("✧  "+Language.t(categories[4]),group[mode]==4?Rift.BLUE:Rift.GOLD,()->{
             for(int k=0;k<group.length;k++)if(group[k]==4){mode=k;break;}
             modes(back);
         });
-        LinearLayout trainingRow=new LinearLayout(this);trainingRow.setGravity(Gravity.CENTER);
-        trainingRow.addView(training,dp(175),dp(38));add(trainingRow);
+        LinearLayout trainingRow=new LinearLayout(this);trainingRow.setGravity(Gravity.CENTER_VERTICAL);
+        trainingRow.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
+        training.setTextSize(15);
+        trainingRow.addView(training,dp(172),dp(40));
+        trainingRow.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
+        add(trainingRow);
+        panel.addView(new MenuAccent(this,Rift.GOLD,false),-1,dp(7));
         TextView description=Rift.text(this,Language.t(new String[]{
             "Partidas en la Grieta del Invocador.","Partidas en Classic Rift.",
             "Combate en el Abismo de los Lamentos.","Combates en la Arena.","Practica con tu campeón."
         }[group[mode]]),14,Rift.IVORY);
-        description.setPadding(dp(6),dp(14),dp(6),dp(8));add(description);
+        description.setTypeface(android.graphics.Typeface.SERIF,android.graphics.Typeface.ITALIC);
+        description.setPadding(dp(6),dp(5),dp(6),dp(8));add(description);
         for(int i=0;i<modes.length;i++){
             if(group[i]!=group[mode])continue;
             int index=i;
@@ -682,17 +702,25 @@ public class MainActivity extends Activity {
             LinearLayout choice=new LinearLayout(this);choice.setGravity(Gravity.CENTER_VERTICAL);
             choice.setPadding(dp(12),0,dp(8),0);
             choice.setBackground(Rift.queueRow(selected));
-            choice.addView(Rift.text(this,selected?"◈":"◇",20,selected?Rift.BLUE:Rift.GOLD),dp(30),-2);
+            if(selected)choice.addView(new MenuAccent(this,Rift.BLUE,true),dp(32),dp(32));
+            else choice.addView(Rift.text(this,"◇",22,Rift.GOLD),dp(32),-2);
             LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);
-            labels.addView(Rift.text(this,modes[i].toUpperCase(java.util.Locale.ROOT),16,selected?Rift.BLUE:Rift.IVORY));
-            if(selected && i==0)labels.addView(Rift.text(this,"Partidas más rápidas",12,Rift.IVORY));
+            labels.setPadding(dp(6),0,0,0);
+            TextView title=Rift.text(this,modes[i].toUpperCase(java.util.Locale.ROOT),17,selected?Rift.BLUE:Rift.IVORY);
+            title.setLetterSpacing(.06f);labels.addView(title);
+            if(selected && i==0){
+                TextView detail=Rift.text(this,"Partidas más rápidas",14,Rift.IVORY);
+                detail.setTypeface(android.graphics.Typeface.SERIF,android.graphics.Typeface.ITALIC);
+                labels.addView(detail);
+            }
             choice.addView(labels);
             choice.setOnClickListener(v->{mode=index;modes(back);});
-            panel.addView(choice,-1,dp(selected && i==0?58:45));
+            panel.addView(choice,-1,dp(selected && i==0?58:48));
         }
         spacer();
-        button("Confirmar",()->request("lobby",queues[mode],null));
-        if(back)button("Volver a la sala",()->render(latest));
+        Button confirm=button("Confirmar",()->request("lobby",queues[mode],null));
+        confirm.setTextSize(18);confirm.setMinHeight(dp(60));
+        if(back)menuLink("Volver a la sala",()->render(latest));
         else button(demo==null?"Desconectar":"Salir de la demo",this::pairing);
         if(!back)button(MatchSound.enabled(this)?"Sonido de partida: activado":"Sonido de partida: silenciado",()->{
             MatchSound.setEnabled(this,!MatchSound.enabled(this));
@@ -940,6 +968,7 @@ public class MainActivity extends Activity {
         dialog.show();Rift.skin(dialog);
     }
     private void render(JSONObject state) {
+        autoAccept.setVisibility(View.VISIBLE);
         penaltyNotice=null;
         draftClock=null;
         draftProgressBar=null;

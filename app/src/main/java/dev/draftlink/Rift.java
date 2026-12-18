@@ -39,7 +39,11 @@ final class Rift extends Drawable {
                 paint.setColor(GOLD);canvas.drawPath(path,paint);
                 r.inset(3*density,3*density);
                 if(r.width()>cut*2 && r.height()>0){
-                    outline(r,cut*.85f);paint.setStrokeWidth(density);
+                    outline(r,cut*.85f);
+                    if(accent){
+                        paint.setColor(0x6647e4f0);paint.setStrokeWidth(4*density);canvas.drawPath(path,paint);
+                    }
+                    paint.setStrokeWidth(density);
                     paint.setColor(accent?BLUE:0xff6e603e);canvas.drawPath(path,paint);
                 }
             }
@@ -65,9 +69,15 @@ final class Rift extends Drawable {
                 }
                 p.setShader(new LinearGradient(b.left,b.top,b.right,b.top,
                     new int[]{0x002f6870,selected?BLUE:0x887d693f,0x002f6870},null,Shader.TileMode.CLAMP));
-                p.setStrokeWidth(1);
-                c.drawLine(b.left,b.bottom-1,b.right,b.bottom-1,p);
-                if(selected)c.drawLine(b.left,b.top,b.right,b.top,p);
+                float line=selected?Math.max(1,b.height()*.025f):1;
+                c.drawRect(b.left,b.bottom-line,b.right,b.bottom,p);
+                if(selected){
+                    c.drawRect(b.left,b.top,b.right,b.top+line,p);
+                    c.save();c.scale(1,line*4/b.width(),b.exactCenterX(),b.bottom);
+                    p.setShader(new RadialGradient(b.exactCenterX(),b.bottom,b.width()*.5f,
+                        0x5564e0e5,0x0064e0e5,Shader.TileMode.CLAMP));
+                    c.drawCircle(b.exactCenterX(),b.bottom,b.width()*.5f,p);c.restore();
+                }
                 p.setShader(null);
             }
             public void setAlpha(int alpha){}
