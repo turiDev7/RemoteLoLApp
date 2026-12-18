@@ -91,7 +91,7 @@ public class MainActivity extends Activity {
     private final String[] categories={"Summoner’s Rift · 5v5","Classic Rift","ARAM","Arena","Entrenamiento"};
     private final int[] group={0,0,0,0,1,2,2,3,4,3};
     private final String[] roles={"TOP","JUNGLE","MIDDLE","BOTTOM","UTILITY","FILL"};
-    private final String[] positions={"Superior","Jungla","Central","Inferior","Apoyo","Relleno"};
+    private final String[] positions={"Superior","Jungla","Central","Inferior","Apoyo","Polivalente"};
     private final Runnable poll = () -> request("state", null, null);
 
     public void onCreate(Bundle state) {
