@@ -62,9 +62,10 @@ try {
     do {
         Start-Sleep -Seconds 2
         $boot = (& $adb -s $serial shell getprop sys.boot_completed 2>$null)
-        if ($boot -and $boot.Trim() -eq '1') { break }
+        $packageService = (& $adb -s $serial shell service check package 2>$null) -match 'found'
+        if ($boot -and $boot.Trim() -eq '1' -and $packageService) { break }
     } while ((Get-Date) -lt $deadline)
-    if (!$boot -or $boot.Trim() -ne '1') { throw 'Android Emulator boot timed out.' }
+    if (!$boot -or $boot.Trim() -ne '1' -or !$packageService) { throw 'Android Emulator boot timed out.' }
     & $adb -s $serial install -r -t $apk >> $log 2>&1
     if ($LASTEXITCODE -ne 0) { throw 'Android Dev installation failed.' }
     # Windows PowerShell treats native stderr as an error even for harmless adb warnings.

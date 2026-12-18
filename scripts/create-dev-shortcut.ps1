@@ -14,6 +14,6 @@ $android = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desk
 $android.TargetPath = $shortcut.TargetPath
 $android.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $root 'scripts\open-android-dev.ps1') + '" -ShowErrors'
 $android.WorkingDirectory = $root
-$android.Description = 'Build the latest Android Dev app and open it in the emulator'
+$android.Description = 'Open the emulator with the latest RemoteQueue Android Dev build'
 if ($icon -and (Test-Path -LiteralPath $icon)) { $android.IconLocation = "$icon,0" }
 $android.Save()
