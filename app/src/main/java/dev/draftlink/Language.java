@@ -90,7 +90,7 @@ final class Language {
             "Todavía no hay mensajes.|No messages yet.\nEsperando al chat de League…|Waiting for League chat…\n"+
             "Escribe un mensaje|Write a message\nCerrar|Close\nEnviar|Send\nCancelar|Cancel\nVolver|Back\nAceptar|Accept\nRechazar|Decline\n"+
             "Buscar por nombre|Search by name\nEn línea|Online\nDesconectado|Offline\nDesconectados|Offline\nGeneral|General\n"+
-            "Expulsar|Remove\nDar liderazgo|Transfer leadership\nAspectos|Skins\nAspectos disponibles|Available skins\n"+
+            "Expulsar|Remove\nDar liderazgo|Transfer leadership\n¿Expulsar a %s de la sala?|Remove %s from the lobby?\n¿Dar el liderazgo a %s?|Transfer leadership to %s?\nAspectos|Skins\nAspectos disponibles|Available skins\n"+
             "Colección de aspectos|Skin collection\nElegir agente|Choose agent\nFijar agente|Lock agent\nAgentes|Agents\n"+
             "Selección de agente|Agent selection\nVolver a juegos|Back to games\nSala|Lobby\nEn cola|In queue\nCola|Queue\n"+
             "Finalizar partida de prueba|Finish demo match\nPreseleccionado|Selected\nFijado|Locked\n"+

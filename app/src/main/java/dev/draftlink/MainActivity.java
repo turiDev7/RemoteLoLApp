@@ -786,15 +786,9 @@ public class MainActivity extends Activity {
             TextView actions=Rift.text(this,"⋮",22,Rift.GOLD);
             actions.setGravity(Gravity.CENTER);
             actions.setContentDescription(Language.t("Gestionar a ")+p.optString("name"));
-            actions.setOnClickListener(v->manageMember(p.optString("name"),target));
+            actions.setOnClickListener(v->manageMember(v,p.optString("name"),target));
             row.addView(actions,dp(48),dp(48));
         }
-        View online=new View(this);
-        android.graphics.drawable.GradientDrawable dot=new android.graphics.drawable.GradientDrawable();
-        dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);dot.setColor(Rift.BLUE);
-        online.setBackground(dot);
-        LinearLayout.LayoutParams dotSize=new LinearLayout.LayoutParams(dp(8),dp(8));
-        dotSize.leftMargin=dp(4);row.addView(online,dotSize);
         if(!showRoles){add(row);return;}
         LinearLayout preferences=new LinearLayout(this);
         preferences.setGravity(Gravity.CENTER_VERTICAL);
@@ -834,14 +828,29 @@ public class MainActivity extends Activity {
         if(canChange)row.setOnClickListener(v->request("partyType",open?"closed":"open",null));
         return row;
     }
-    private void manageMember(String name,String target){
-        String[] labels={"Expulsar","Dar liderazgo"};
-        Rift.skin(new AlertDialog.Builder(this).setTitle(name).setItems(labels,(d,i)->
-            Rift.skin(new AlertDialog.Builder(this).setTitle(labels[i])
-                .setMessage(i==0?"¿Expulsar a "+name+" de la sala?":"¿Dar el liderazgo a "+name+"?")
-                .setNegativeButton(Language.t("Cancelar"),null)
-                .setPositiveButton(Language.t("Confirmar"),(confirm,w)->request(i==0?"kick":"promote",target,null)).show())
-        ).show());
+    private void manageMember(View anchor,String name,String target){
+        LinearLayout options=new LinearLayout(this);
+        options.setOrientation(LinearLayout.VERTICAL);
+        options.setPadding(dp(6),dp(6),dp(6),dp(6));
+        PopupWindow menu=new PopupWindow(options,dp(208),-2,true);
+        menu.setBackgroundDrawable(Rift.frame(Rift.INK,Rift.GOLD,dp(1)));
+        menu.setOutsideTouchable(true);menu.setElevation(dp(8));
+        for(int i=0;i<2;i++){
+            final boolean kick=i==0;
+            String label=Language.t(kick?"Expulsar":"Dar liderazgo");
+            TextView item=Rift.text(this,label,16,kick?0xffffa69a:Rift.GOLD);
+            item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(dp(12),0,dp(8),0);
+            options.addView(item,-1,dp(44));
+            item.setOnClickListener(v->{
+                menu.dismiss();
+                String message=String.format(java.util.Locale.ROOT,
+                    Language.t(kick?"¿Expulsar a %s de la sala?":"¿Dar el liderazgo a %s?"),name);
+                Rift.skin(new AlertDialog.Builder(this).setTitle(label).setMessage(message)
+                    .setNegativeButton(Language.t("Cancelar"),null)
+                    .setPositiveButton(Language.t("Confirmar"),(d,w)->request(kick?"kick":"promote",target,null)).show());
+            });
+        }
+        menu.showAsDropDown(anchor,-dp(160),0);
     }
     private void refreshChat(){
         AlertDialog dialog=chatDialog;
@@ -972,7 +981,6 @@ public class MainActivity extends Activity {
         invite.setGravity(Gravity.CENTER);
         invite.setOnClickListener(v->request("friends",null,null));
         row.addView(leave,new LinearLayout.LayoutParams(0,dp(44),1));
-        row.addView(new MenuAccent(this,Rift.GOLD,true),dp(12),dp(20));
         row.addView(invite,new LinearLayout.LayoutParams(0,dp(44),1));
         dock.addView(row,-1,-2);
     }
