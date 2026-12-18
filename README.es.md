@@ -38,11 +38,11 @@ La aplicación está diseñada para la fase previa a la partida. El cliente del 
 | --- | --- | --- |
 | <img src="docs/screenshots/v084-es-league-lobby.png" width="230" alt="Sala"> | <img src="docs/screenshots/v084-es-league-modes.png" width="230" alt="Modos"> | <img src="docs/screenshots/v084-es-league-ready.png" width="230" alt="Confirmación"> |
 
-| Selección | Campeones | Páginas de runas |
+| Selección de campeón | Campeones | Páginas de runas |
 | --- | --- | --- |
 | <img src="docs/screenshots/v084-es-league-draft.png" width="230" alt="Selección"> | <img src="docs/screenshots/v084-es-league-champions.png" width="230" alt="Campeones"> | <img src="docs/screenshots/v084-es-league-runes.png" width="230" alt="Páginas de runas"> |
 
-| Crear página | Editor de runas |
+| Crear página de runas | Editor de runas |
 | --- | --- |
 | <img src="docs/screenshots/v084-es-league-create-rune.png" width="230" alt="Crear página"> | <img src="docs/screenshots/v084-es-league-rune-editor.png" width="230" alt="Editor de runas"> |
 
