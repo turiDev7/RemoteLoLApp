@@ -180,7 +180,9 @@ Desde PowerShell, en la raíz del proyecto:
 
 El script vigila los cambios, recompila Windows y Android y reinicia RemoteQueue Dev en Windows. Con un dispositivo Android autorizado por ADB mediante USB o depuración inalámbrica, instala la versión Dev y la reabre si estaba activa. Vincula ambas versiones Dev por QR o PIN la primera vez.
 
-Antes de empezar, cierra RemoteQueue de producción para liberar los puertos del puente. Android Dev usa el identificador `dev.draftlink.dev` y puede convivir con la app normal. Windows Dev guarda su vínculo por separado. Ctrl+C detiene la vigilancia y deja la aplicación de Windows abierta.
+Windows Dev usa los puertos 18787 y 18788 y puede convivir con el conector de producción. Android Dev usa el identificador `dev.draftlink.dev` y se conecta al conector Dev. Windows Dev guarda su vínculo por separado. Ctrl+C detiene la vigilancia y deja la aplicación de Windows abierta.
+
+Para crear el acceso directo del escritorio, ejecuta `./scripts/create-dev-shortcut.ps1`. Abre **RemoteQueue Dev** para iniciar la vigilancia. Mantén su consola abierta para compilar e instalar los cambios locales mediante ADB.
 
 Requiere .NET Framework 4.8, Node.js 24, SDK Android 36.1, Gradle 9.3.1 y ADB. Si faltan los recursos gráficos, ejecuta `node artwork.mjs` una vez. La primera compilación puede descargar dependencias. El script reutiliza las dependencias de Windows de `build/Windows` o del ZIP local disponible en `outputs/`.
 

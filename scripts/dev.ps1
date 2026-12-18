@@ -8,6 +8,12 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($PSVersionTable.PSVersion.Major -lt 6) {
+    # Windows PowerShell may inherit PowerShell 7 module paths from its parent.
+    $env:PSModulePath = (Join-Path $PSHOME 'Modules') + ';' +
+        (Join-Path $env:USERPROFILE 'Documents\WindowsPowerShell\Modules') + ';' +
+        (Join-Path $env:ProgramFiles 'WindowsPowerShell\Modules')
+}
 $root = Split-Path $PSScriptRoot
 $dev = Join-Path $root 'build/dev'
 $windows = Join-Path $dev 'Windows'
@@ -30,12 +36,7 @@ function Get-SourceStamp([string[]]$Paths) {
 
 function Stop-DevTray {
     $exe = Join-Path $windows 'DraftLink.exe'
-    $processes = @(Get-Process -Name DraftLink -ErrorAction SilentlyContinue)
-    foreach ($process in $processes) {
-        if ($process.Path -ne $exe) {
-            throw 'Cierra RemoteQueue de producción antes de iniciar el puente de desarrollo.'
-        }
-    }
+    $processes = @(Get-Process -Name DraftLink -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe })
     if (!$processes.Count) { return }
     try {
         $signal = [System.Threading.EventWaitHandle]::OpenExisting('Local\DraftLinkDevStop')
@@ -47,14 +48,6 @@ function Stop-DevTray {
 }
 
 function Publish-DevWindows {
-    if (!$BuildOnly) {
-        $exe = Join-Path $windows 'DraftLink.exe'
-        foreach ($process in @(Get-Process -Name DraftLink -ErrorAction SilentlyContinue)) {
-            if ($process.Path -ne $exe) {
-                throw 'Cierra RemoteQueue de producción antes de iniciar el puente de desarrollo.'
-            }
-        }
-    }
     $dependencies = Join-Path $root 'build/Windows'
     $cached = Join-Path $dev 'dependencies'
     if (!(Test-Path (Join-Path $dependencies 'QRCoder.dll')) -and (Test-Path (Join-Path $cached 'QRCoder.dll'))) {
@@ -115,7 +108,6 @@ function Publish-DevWindows {
     $start.FileName = Join-Path $windows 'DraftLink.exe'
     $start.WorkingDirectory = $windows
     $start.UseShellExecute = $false
-    $start.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
     $start.EnvironmentVariables['DRAFTLINK_DEV'] = '1'
     [System.Diagnostics.Process]::Start($start) | Out-Null
     Write-Host 'Windows Dev actualizado.'
@@ -196,6 +188,14 @@ $androidStamp = ''
 $script:installedHash = ''
 $script:installedDevice = ''
 $previousAndroidHome = $env:ANDROID_HOME
+$watcher = New-Object System.Threading.Mutex($false, 'Local\RemoteQueueDevWatcher')
+$ownsWatcher = $false
+try { $ownsWatcher = $watcher.WaitOne(0) }
+catch [System.Threading.AbandonedMutexException] { $ownsWatcher = $true }
+if (!$ownsWatcher) {
+    $watcher.Dispose()
+    throw 'RemoteQueue Dev ya está vigilando el proyecto en otra consola.'
+}
 Push-Location $root
 try {
     Write-Host 'RemoteQueue Dev activo. Ctrl+C detiene la vigilancia.'
@@ -225,4 +225,6 @@ try {
 } finally {
     $env:ANDROID_HOME = $previousAndroidHome
     Pop-Location
+    $watcher.ReleaseMutex()
+    $watcher.Dispose()
 }

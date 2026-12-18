@@ -174,7 +174,9 @@ Android release signing can be configured through the environment variables `DRA
 
 Run `./scripts/dev.ps1` from PowerShell in the repository root. It watches source changes, rebuilds and restarts Windows Dev, and installs Android Dev through ADB when an authorized USB or wireless debugging device is connected. Pair the two Dev apps once using QR or PIN.
 
-Close the production Windows app first to free the bridge ports. Android Dev uses `dev.draftlink.dev`, so it can coexist with the normal app. Windows Dev keeps separate pairing credentials. Ctrl+C stops the watcher and leaves the Windows app running.
+Windows Dev uses ports 18787 and 18788, allowing the production connector to remain open. Android Dev uses `dev.draftlink.dev` and connects to the Dev connector. Windows Dev keeps separate pairing credentials. Ctrl+C stops the watcher and leaves the Windows app running.
+
+To create the desktop shortcut, run `./scripts/create-dev-shortcut.ps1`. Open **RemoteQueue Dev** to start the watcher. Keep its console open for automatic local builds and ADB installation.
 
 Requirements are .NET Framework 4.8, Node.js 24, Android SDK 36.1, Gradle 9.3.1 and ADB. Run `node artwork.mjs` once if artwork is missing. The first build may download dependencies. Windows dependencies are reused from `build/Windows` or the local ZIP in `outputs/`.
 

@@ -101,6 +101,8 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
         icon.Text=T(devMode?"RemoteQueue Dev · Doble clic para conectar":"RemoteQueue · Doble clic para conectar");
     }
     static readonly bool devMode=Environment.GetEnvironmentVariable("DRAFTLINK_DEV")=="1";
+    static string TrayMutex {get{return devMode?@"Local\DraftLinkDevTray":@"Local\DraftLinkTray";}}
+    static string ShowEvent {get{return devMode?@"Local\RemoteQueueDevShow":@"Local\RemoteQueueShow";}}
     readonly NotifyIcon icon = new NotifyIcon();
     readonly PictureBox image = new PictureBox();
     readonly Label caption = new Label(), pin = new Label();
@@ -115,12 +117,12 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
     [STAThread] static void Main(string[] args){
         if(args.Length>0 && args[0]=="--apply-update"){Updates.Apply(args);return;}
         bool first;
-        using(var mutex = new System.Threading.Mutex(true,@"Local\DraftLinkTray",out first)){
+        using(var mutex = new System.Threading.Mutex(true,TrayMutex,out first)){
             if(!first){
                 if(Array.IndexOf(args,"--background")>=0)return;
                 for(int attempt=0;attempt<20;attempt++){
                     try{
-                        using(var open=System.Threading.EventWaitHandle.OpenExisting(@"Local\RemoteQueueShow"))open.Set();
+                        using(var open=System.Threading.EventWaitHandle.OpenExisting(ShowEvent))open.Set();
                         break;
                     }catch(System.Threading.WaitHandleCannotBeOpenedException){System.Threading.Thread.Sleep(100);}
                 }
@@ -138,7 +140,7 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
     }
 
     void WatchOpen(){
-        var signal=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,@"Local\RemoteQueueShow");
+        var signal=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,ShowEvent);
         var thread=new System.Threading.Thread(()=>{
             using(signal){
                 while(signal.WaitOne()){
@@ -465,7 +467,7 @@ Idioma|Language".Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)
             }));};
             p.Start();
             p.BeginOutputReadLine();
-            p.StandardInput.WriteLine(serializer.Serialize(new {ip,pfx,passphrase,fingerprint,token}));
+            p.StandardInput.WriteLine(serializer.Serialize(new {ip,pfx,passphrase,fingerprint,token,dev=devMode}));
         } catch(Exception e){Stop();Caption("No se pudo iniciar: "+e.Message);}
     }
 

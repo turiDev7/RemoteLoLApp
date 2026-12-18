@@ -8,6 +8,8 @@ import javax.net.ssl.*;
 import org.json.JSONObject;
 
 final class Bridge {
+    private static final int BRIDGE_PORT=BuildConfig.REMOTEQUEUE_DEV?18787:8787;
+    private static final int DISCOVERY_PORT=BuildConfig.REMOTEQUEUE_DEV?18788:8788;
     private final URL endpoint;
     private String token;
     private final String fingerprint;
@@ -19,7 +21,7 @@ final class Bridge {
                 || !InetAddress.getByName(parts[0]).isSiteLocalAddress()
                 || !parts[1].matches("[A-F0-9]{64}") || !parts[2].matches("[a-f0-9]{48}|[a-f0-9]{64}"))
             throw new IllegalArgumentException();
-        endpoint = new URL("https://" + parts[0] + ":8787/");
+        endpoint = new URL("https://" + parts[0] + ":"+BRIDGE_PORT+"/");
         token = parts[2];
         fingerprint=parts[1];
         final String pin = parts[1];
@@ -64,7 +66,7 @@ final class Bridge {
             byte[] hello="DRAFTLINK/3".getBytes("UTF-8");
             for(int i=0;i<3;i++){
                 for(InetAddress destination:destinations){
-                    try{socket.send(new DatagramPacket(hello,hello.length,destination,8788));}catch(IOException ignored){}
+                    try{socket.send(new DatagramPacket(hello,hello.length,destination,DISCOVERY_PORT));}catch(IOException ignored){}
                 }
                 long deadline=android.os.SystemClock.elapsedRealtime()+700;
                 while(android.os.SystemClock.elapsedRealtime()<deadline){
@@ -106,7 +108,7 @@ final class Bridge {
             byte[] hello = "DRAFTLINK/2".getBytes("UTF-8");
             java.util.Set<String> seen = new java.util.HashSet<>();
             for (int i=0;i<4;i++) {
-                socket.send(new DatagramPacket(hello,hello.length,InetAddress.getByName("255.255.255.255"),8788));
+                socket.send(new DatagramPacket(hello,hello.length,InetAddress.getByName("255.255.255.255"),DISCOVERY_PORT));
                 DatagramPacket packet = new DatagramPacket(new byte[150],150);
                 try { socket.receive(packet); } catch (SocketTimeoutException ex) { continue; }
                 String[] parts = new String(packet.getData(),0,packet.getLength(),"UTF-8").split(" ");

@@ -29,7 +29,7 @@ function updateInfo(){
 }
 input.on('close',()=>process.exit())
 input.once('line',line=>{
-  const {ip,pfx,passphrase,fingerprint,token}=JSON.parse(line)
+  const {ip,pfx,passphrase,fingerprint,token,dev}=JSON.parse(line)
   const secret=()=>randomBytes(24).toString('hex')
   const pin=String(randomInt(100000000)).padStart(8,'0')
   const qr=secret()
@@ -48,7 +48,7 @@ input.once('line',line=>{
        /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(peer.address))
       discovery.send('DL2 '+ip+' '+fingerprint,peer.port,peer.address)
   })
-  discovery.bind(8788,'0.0.0.0')
+  discovery.bind(dev?18788:8788,'0.0.0.0')
   function claim(){
     if(session.markPaired())console.log('paired')
     return {token}
@@ -125,7 +125,7 @@ input.once('line',line=>{
   server.keepAliveTimeout=5000
   server.maxConnections=12
   server.setTimeout(25000,s=>s.destroy())
-  server.listen(8787,ip,()=>{
+  server.listen(dev?18787:8787,ip,()=>{
     console.log([ip,fingerprint,qr,pin].join(' '))
   })
 })
