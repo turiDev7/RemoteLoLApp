@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 final class Language {
+    private static Bitmap spainFlag;
     private static boolean english;
     private static org.json.JSONObject runeNames;
     private static final Map<String,String> words=new HashMap<>();
@@ -28,7 +29,6 @@ final class Language {
         words.put("Practica con tu campeón.","Practice with your champion.");
         words.put("Partidas más rápidas","Faster matches");
         words.put("Posiciones","Positions");
-        words.put("Editar","Edit");
         words.put("Equipo","Team");
         words.put("Sala abierta","Open lobby");
         words.put("Sala cerrada","Closed lobby");
@@ -166,17 +166,19 @@ final class Language {
             }).setNegativeButton(t("Cancelar"),null).show();
     }
     static View flagButton(Context c,Runnable click){
+        if(spainFlag==null)spainFlag=BitmapFactory.decodeResource(c.getResources(),R.drawable.flag_spain);
         View v=new View(c){
-            final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+            final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
             protected void onDraw(Canvas canvas){
                 float w=getWidth(),h=getHeight(),fw=Math.min(w*.52f,h*1.15f),fh=fw*.62f;
-                canvas.save();canvas.translate(w*.13f,(h-fh)/2);canvas.scale(fw/100,fh/62);
-                canvas.clipRect(0,0,100,62);
                 if(!english){
-                    p.setColor(0xffaa151b);canvas.drawRect(0,0,100,62,p);
-                    p.setColor(0xfff1bf00);canvas.drawRect(0,15,100,47,p);
-                    p.setColor(0xffaa151b);canvas.drawRect(25,25,31,37,p);
+                    float flagHeight=fw*84/120;
+                    p.setColor(Color.WHITE);
+                    canvas.drawBitmap(spainFlag,new Rect(4,22,124,106),
+                        new RectF(w*.13f,(h-flagHeight)/2,w*.13f+fw,(h+flagHeight)/2),p);
                 }else{
+                    canvas.save();canvas.translate(w*.13f,(h-fh)/2);canvas.scale(fw/100,fh/62);
+                    canvas.clipRect(0,0,100,62);
                     p.setColor(0xff012169);canvas.drawRect(0,0,100,62,p);
                     p.setColor(0xffffffff);p.setStrokeWidth(12);
                     canvas.drawLine(0,0,100,62,p);canvas.drawLine(100,0,0,62,p);
@@ -184,8 +186,8 @@ final class Language {
                     canvas.drawLine(0,0,100,62,p);canvas.drawLine(100,0,0,62,p);
                     p.setColor(0xffffffff);canvas.drawRect(39,0,61,62,p);canvas.drawRect(0,21,100,41,p);
                     p.setColor(0xffc8102e);canvas.drawRect(44,0,56,62,p);canvas.drawRect(0,26,100,36,p);
+                    canvas.restore();
                 }
-                canvas.restore();
                 float x=w*.83f,y=h/2,r=Math.min(w*.085f,h*.12f);
                 p.setColor(Rift.GOLD);p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(Math.max(1.5f,h*.05f));
