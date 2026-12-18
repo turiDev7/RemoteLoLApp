@@ -19,7 +19,7 @@ public class MainActivity extends Activity {
     private LinearLayout panel,dock;
     private CheckBox autoAccept;
     private final java.util.ArrayDeque<Runnable> waiting=new java.util.ArrayDeque<>();
-    private TextView header, status, info;
+    private TextView header, status, info, lobbyExit;
     private Bridge bridge;
     private String game="";
     private boolean reconnectAttempted;
@@ -142,6 +142,12 @@ public class MainActivity extends Activity {
         LinearLayout headerRow=new LinearLayout(this);
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
         headerRow.addView(header,new LinearLayout.LayoutParams(0,-2,1));
+        lobbyExit=Rift.text(this,"⇥",25,Rift.GOLD);
+        lobbyExit.setGravity(Gravity.CENTER);
+        lobbyExit.setContentDescription(Language.t("Salir de la sala"));
+        lobbyExit.setVisibility(View.GONE);
+        lobbyExit.setOnClickListener(v->confirmLeaveLobby());
+        headerRow.addView(lobbyExit,dp(44),dp(38));
         headerRow.addView(Language.flagButton(this,this::refreshLanguage),dp(56),dp(38));
         add(headerRow);
         status = label("", 34, 0xffffe2a8);
@@ -203,6 +209,7 @@ public class MainActivity extends Activity {
         return b;
     }
     private void clear() {
+        lobbyExit.setVisibility(View.GONE);
         dock.removeAllViews();panel.removeViews(3,panel.getChildCount()-3);
         View scroll=(View)panel.getParent();
         if(!(scroll.getBackground() instanceof Rift))scroll.setBackground(new Rift(this));
@@ -756,17 +763,35 @@ public class MainActivity extends Activity {
             row.addView(actions,dp(48),dp(48));
         }
         if(!showRoles){add(row);return;}
-        names.addView(Rift.text(this,position(p.optString("first"))+"  ·  "+position(p.optString("second")),13,Rift.GOLD));
         LinearLayout preferences=new LinearLayout(this);
         preferences.setGravity(Gravity.CENTER_VERTICAL);
-        preferences.setPadding(dp(4),0,0,0);
         for(String key:new String[]{"first","second"}){
             int role=roleIndex(p.optString(key));
             RoleIcon icon=new RoleIcon(this,role,false);
-            icon.setContentDescription(position(p.optString(key)));
-            preferences.addView(icon,dp(28),dp(28));
+            String label=position(p.optString(key));
+            icon.setContentDescription(label);
+            preferences.addView(icon,dp(24),dp(24));
+            TextView text=Rift.text(this,label,12,Rift.GOLD);
+            text.setPadding(0,0,dp(8),0);preferences.addView(text);
         }
-        row.addView(preferences);add(row);
+        names.addView(preferences);add(row);
+    }
+    private void lobbyPrivacy(JSONObject state){
+        String type=state.optString("partyType");
+        if(!type.equals("open") && !type.equals("closed"))return;
+        boolean open=type.equals("open"),canChange=state.optBoolean("canChangePrivacy");
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0,dp(4),0,dp(4));
+        LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);
+        labels.addView(Rift.text(this,open?"Sala abierta":"Sala cerrada",15,Rift.GOLD));
+        labels.addView(Rift.text(this,open?"Los amigos pueden unirse sin invitación":"Solo con invitación",12,Rift.IVORY));
+        row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+        LobbyPrivacyToggle toggle=new LobbyPrivacyToggle(this,open);
+        row.addView(toggle,dp(70),dp(40));
+        row.setContentDescription(Language.t(open?"Sala abierta":"Sala cerrada"));
+        row.setEnabled(canChange);
+        if(canChange)row.setOnClickListener(v->request("partyType",open?"closed":"open",null));
+        add(row);
     }
     private void manageMember(String name,String target){
         String[] labels={"Expulsar","Dar liderazgo"};
@@ -858,20 +883,41 @@ public class MainActivity extends Activity {
                 autofill.equals("protected")?Rift.BLUE:Rift.GOLD);
             add(status);
         }
-        LinearLayout row=new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(Rift.text(this,"Tus posiciones",15,Rift.GOLD),
-            new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout group=new LinearLayout(this);group.setOrientation(LinearLayout.VERTICAL);
+        group.addView(Rift.text(this,"Tus posiciones",15,Rift.GOLD));
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
         for(int slot=0;slot<2;slot++){
             final int selectedSlot=slot,role=slot==0?first:second;
+            LinearLayout chip=new LinearLayout(this);chip.setGravity(Gravity.CENTER);
+            chip.setBackground(Rift.frame(0xcc09202d,0xff397680,dp(1)));
             RoleIcon icon=new RoleIcon(this,role,true,priorityRole(state,role));
-            icon.setBackground(Rift.frame(0xdd09202d,0xff397680,dp(1)));
-            icon.setContentDescription((slot==0?"Principal":"Secundaria")+": "+(role<0?"Sin elegir":positions[role]));
-            icon.setOnClickListener(v->positions(state,selectedSlot));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(48),dp(48));
-            lp.leftMargin=dp(6);row.addView(icon,lp);
+            chip.addView(icon,dp(30),dp(30));
+            TextView label=Rift.text(this,role<0?"Sin elegir":positions[role],13,Rift.IVORY);
+            chip.addView(label);
+            chip.setContentDescription(Language.t(slot==0?"Posición principal":"Posición secundaria")+
+                ": "+Language.t(role<0?"Sin elegir":positions[role]));
+            chip.setOnClickListener(v->positions(state,selectedSlot,v));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(38),1);
+            lp.rightMargin=dp(5);row.addView(chip,lp);
         }
-        add(row);
+        group.addView(row);add(group);
+    }
+    private void confirmLeaveLobby(){
+        Rift.skin(new AlertDialog.Builder(this).setTitle(Language.t("¿Salir de la sala?"))
+            .setPositiveButton(Language.t("Salir"),(d,i)->request("leave",null,null))
+            .setNegativeButton(Language.t("Volver"),null).show());
+    }
+    private void lobbyActions(){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
+        TextView invite=Rift.text(this,"＋  Invitar a la sala",14,Rift.GOLD);
+        invite.setGravity(Gravity.CENTER);
+        invite.setOnClickListener(v->request("friends",null,null));
+        TextView change=Rift.text(this,"⇄  Cambiar modo",14,Rift.GOLD);
+        change.setGravity(Gravity.CENTER);change.setOnClickListener(v->modes(true));
+        row.addView(invite,new LinearLayout.LayoutParams(0,dp(44),1));
+        row.addView(new MenuAccent(this,Rift.GOLD,true),dp(12),dp(20));
+        row.addView(change,new LinearLayout.LayoutParams(0,dp(44),1));
+        dock.addView(row,-1,-2);
     }
     private boolean priorityRole(JSONObject state,int role){
         JSONArray priority=state.optJSONArray("priorityRoles");
@@ -879,7 +925,7 @@ public class MainActivity extends Activity {
             if(roles[role].equals(priority.optString(i)))return true;
         return false;
     }
-    private void positions(JSONObject state,int slot){
+    private void positions(JSONObject state,int slot,View anchor){
         int first=roleIndex(state.optString("first")),second=roleIndex(state.optString("second"));
         LinearLayout box=new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -888,14 +934,17 @@ public class MainActivity extends Activity {
         title.setGravity(Gravity.CENTER);box.addView(title,-1,-2);
         LinearLayout row=new LinearLayout(this);
         box.addView(row,-1,-2);
-        AlertDialog dialog=new AlertDialog.Builder(this).setView(box).create();
+        PopupWindow dialog=new PopupWindow(box,getResources().getDisplayMetrics().widthPixels-dp(24),-2,true);
+        dialog.setBackgroundDrawable(Rift.frame(Rift.INK,Rift.GOLD,dp(1)));
+        dialog.setOutsideTouchable(true);
+        dialog.setElevation(dp(8));
         for(int i=0;i<roles.length;i++){
             final int choice=i;
             LinearLayout item=new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);item.setGravity(Gravity.CENTER);
             boolean scarce=priorityRole(state,i);
             item.addView(new RoleIcon(this,i,i==first||i==second,scarce),-1,dp(48));
-            TextView label=Rift.text(this,Language.t(positions[i]),11,scarce?Rift.BLUE:Rift.IVORY);
+            TextView label=Rift.text(this,Language.t(positions[i]),i==5?9:11,scarce?Rift.BLUE:Rift.IVORY);
             label.setGravity(Gravity.CENTER);item.addView(label,-1,-2);
             if(scarce){
                 TextView badge=Rift.text(this,Language.t("Prioritario"),10,Rift.BLUE);
@@ -912,9 +961,8 @@ public class MainActivity extends Activity {
             });
             row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
         }
-        dialog.show();Rift.skin(dialog);
-        dialog.getWindow().setLayout(-1,-2);
-        dialog.getWindow().setGravity(Gravity.BOTTOM);
+        int[] location=new int[2];anchor.getLocationOnScreen(location);
+        dialog.showAsDropDown(anchor,dp(12)-location[0],dp(4));
     }
     private long penaltyRemaining(){
         return Math.max(0,(penaltyDeadline-SystemClock.elapsedRealtime()+999)/1000);
@@ -989,23 +1037,28 @@ public class MainActivity extends Activity {
             case "None":modes(false);return;
             case "Lobby":
                 status.setText(Language.t("Sala"));
+                lobbyExit.setVisibility(View.VISIBLE);
+                lobbyExit.setContentDescription(Language.t("Salir de la sala"));
                 queueStart=0;
                 for(int i=0;i<queues.length;i++)if(queues[i]==state.optInt("queue"))mode=i;
-        section(Language.t(categories[group[mode]])+"   /   "+Language.t(modes[mode]));
+                TextView modeCard=Rift.text(this,Language.t(modes[mode])+"\n"+Language.t(categories[group[mode]]),16,Rift.GOLD);
+                modeCard.setPadding(dp(12),dp(8),dp(12),dp(8));
+                modeCard.setBackground(Rift.frame(0x99071924,Rift.GOLD,dp(1)));
+                modeCard.setOnClickListener(v->modes(true));add(modeCard);
                 if(group[mode]==0)lobbyPositions(state);
+                lobbyPrivacy(state);
                 invitations(state);
                 JSONArray members=state.optJSONArray("members");
                 for(int i=0;members!=null && i<members.length();i++)member(members.optJSONObject(i),state.optInt("queue")!=-1);
-                button("＋   Invitar a la sala",()->request("friends",null,null));
-                button("Cambiar modo",()->modes(true));
-                button("Salir de la sala",()->Rift.skin(new AlertDialog.Builder(this).setTitle(Language.t("¿Salir de la sala?"))
-                    .setPositiveButton(Language.t("Salir"),(d,i)->request("leave",null,null)).setNegativeButton(Language.t("Volver"),null).show()));
-                spacer();
-                if(queues[mode]==-1)button("Iniciar práctica",()->request("practice",null,null));
-                else {
-                    Button search=button("Buscar partida",()->request("search",null,null));
-                    search.setEnabled(!penaltyDodge || penaltyRemaining()==0);
-                }
+                lobbyActions();
+                Button search=queues[mode]==-1
+                    ?button("Iniciar práctica",()->request("practice",null,null))
+                    :button("Buscar partida",()->request("search",null,null));
+                search.setEnabled(queues[mode]==-1 || !penaltyDodge || penaltyRemaining()==0);
+                panel.removeView(search);
+                LinearLayout footer=new LinearLayout(this);
+                footer.setPadding(dp(16),dp(4),dp(16),dp(8));
+                footer.addView(search,-1,dp(54));dock.addView(footer,-1,-2);
                 break;
             case "Matchmaking":case "ReadyCheck":
                 status.setText(Language.t("Buscando partida"));

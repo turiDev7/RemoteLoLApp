@@ -27,6 +27,11 @@ final class Language {
         words.put("Combates en la Arena.","Fight in the Arena.");
         words.put("Practica con tu campeón.","Practice with your champion.");
         words.put("Partidas más rápidas","Faster matches");
+        words.put("Sala abierta","Open lobby");
+        words.put("Sala cerrada","Closed lobby");
+        words.put("Los amigos pueden unirse sin invitación","Friends can join without an invitation");
+        words.put("Solo con invitación","Invitation only");
+        words.put("Solo el líder puede cambiar la privacidad de la sala","Only the lobby leader can change privacy");
         String entries=
             "Penalización activa|Active penalty\nVetos de tu equipo|Your team bans\nVetos del rival|Enemy team bans\nInvocador|Summoner\nRival|Opponent\n"+
             "Dodge · Salir de la selección|Dodge · Leave champion select\n¿Dodgear la partida?|Dodge this match?\nSalir puede aplicar una penalización de cola y pérdida de PL.|Leaving may incur a queue penalty and LP loss.\n"+

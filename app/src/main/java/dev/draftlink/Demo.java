@@ -3,6 +3,7 @@ package dev.draftlink;
 import org.json.*;
 
 final class Demo {
+    private String partyType="closed";
     private String phase="Lobby",turn="ban";
     private long started;
     private long penaltyUntil;
@@ -38,8 +39,12 @@ final class Demo {
         pages.getJSONObject(1).put("name",Language.t("Precisión · ADC"));
         switch(action){
             case "roles":first=(String)a;second=(String)b;break;
-            case "lobby":queue=(Integer)a;phase="Lobby";break;
-            case "leave":phase="None";break;
+            case "lobby":queue=(Integer)a;phase="Lobby";partyType="closed";break;
+            case "leave":phase="None";partyType="closed";break;
+            case "partyType":
+                if(!phase.equals("Lobby") || !("open".equals(a)||"closed".equals(a)))
+                    return new JSONObject().put("error","Acción no disponible");
+                partyType=(String)a;break;
             case "reply":
                 if("accept".equals(b)){phase="Lobby";queue=450;}
                 invites.remove(0);break;
@@ -140,6 +145,7 @@ final class Demo {
                     members.put(new JSONObject().put("name",names[i]).put("first",roles[i])
                         .put("second","FILL").put("icon",new int[]{7,12,16,29}[i]));
                 state.put("invites",invites).put("queue",queue).put("first",first).put("second",second).put("members",members);
+                if(phase.equals("Lobby"))state.put("partyType",partyType).put("canChangePrivacy",true);
                 if(queue==400 || queue==420 || queue==440){
                     state.put("priorityRoles",new JSONArray().put("JUNGLE").put("UTILITY"));
                     state.put("autofill","possible");
