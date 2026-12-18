@@ -184,6 +184,12 @@ Use `-Once` for one deployment, `-BuildOnly -Once` to build only, `-SkipWindows`
 
 Connected client changes must also be reflected in the League and VALORANT demos. See [development guidelines](CONTRIBUTING.md).
 
+### Android emulator for development
+
+Open **RemoteQueue Android Dev** on the desktop to build the latest local Android Dev app, start the `Medium_Phone` virtual device, install the APK and open the app. Running it again reuses the emulator and updates the app while preserving its data. Close the emulator when finished.
+
+To recreate the shortcut, run `./scripts/create-dev-shortcut.ps1`. You can also run `./scripts/open-android-dev.ps1` directly and pass `-Avd <name>` to choose another virtual device. The launcher log is in `build/dev/android-emulator-launch.log`.
+
 ### Tests
 
 ```sh

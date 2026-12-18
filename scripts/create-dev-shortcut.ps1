@@ -9,3 +9,11 @@ $shortcut.Description = 'RemoteQueue Dev - rebuild and install Windows and Andro
 $icon = Join-Path $root 'build\dev\Windows\DraftLink.exe'
 if (Test-Path -LiteralPath $icon) { $shortcut.IconLocation = "$icon,0" }
 $shortcut.Save()
+
+$android = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desktop 'RemoteQueue Android Dev.lnk'))
+$android.TargetPath = $shortcut.TargetPath
+$android.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $root 'scripts\open-android-dev.ps1') + '" -ShowErrors'
+$android.WorkingDirectory = $root
+$android.Description = 'Build the latest Android Dev app and open it in the emulator'
+if ($icon -and (Test-Path -LiteralPath $icon)) { $android.IconLocation = "$icon,0" }
+$android.Save()

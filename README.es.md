@@ -198,6 +198,12 @@ Este flujo es local y no publica releases ni modifica las actualizaciones de la 
 
 Los cambios del cliente conectado deben reflejarse también en las demos de League y VALORANT. Consulta las [pautas de desarrollo](CONTRIBUTING.md).
 
+### Emulador Android de desarrollo
+
+Abre **RemoteQueue Android Dev** desde el escritorio para compilar la versión Dev local más reciente, iniciar `Medium_Phone`, instalar el APK y abrir la app. Si lo vuelves a abrir, reutiliza el emulador y actualiza la app conservando sus datos. Cierra el emulador al terminar.
+
+Para recrear el acceso directo, ejecuta `./scripts/create-dev-shortcut.ps1`. También puedes ejecutar `./scripts/open-android-dev.ps1` y usar `-Avd <nombre>` para elegir otro dispositivo virtual. El registro está en `build/dev/android-emulator-launch.log`.
+
 ### Pruebas
 
 ```sh
