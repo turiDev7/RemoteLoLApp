@@ -18,8 +18,8 @@ import java.util.concurrent.*;
 final class Updates {
     static final ExecutorService worker=Executors.newSingleThreadExecutor();
     static final String UPDATE="dev.draftlink.UPDATE", CANCEL="dev.draftlink.CANCEL";
-    private static final String API="https://api.github.com/repos/turiDev7/RemoteLoLApp/releases/latest";
-    private static final String PREFIX="https://github.com/turiDev7/RemoteLoLApp/releases/download/";
+    private static final String API="https://api.github.com/repos/turiDev7/remotequeue/releases/latest";
+    private static final String PREFIX="https://github.com/turiDev7/remotequeue/releases/download/";
     private static final String CHANNEL="draftlink-updates";
     private static final int NOTICE=52;
     static final class Release {

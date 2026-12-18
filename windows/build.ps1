@@ -30,4 +30,23 @@ if ($SigningThumbprint) {
     $signature = Set-AuthenticodeSignature -FilePath "$dist\DraftLink.exe" -Certificate $certificate -HashAlgorithm SHA256 -TimestampServer 'http://timestamp.digicert.com'
     if ($signature.Status -ne 'Valid') { throw 'No se pudo verificar la firma de DraftLink.' }
 }
-Compress-Archive -Path $dist -DestinationPath "$build\DraftLink-Windows.zip" -Force
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$archive = Join-Path $build 'DraftLink-Windows.zip'
+$temporary = "$archive.tmp"
+$files = 'DraftLink.exe','node.exe','QRCoder.dll','bridge.mjs','league.mjs','loadout.mjs',
+    'pairing.mjs','valorant.mjs','LICENSE-node.txt','LICENSE-QR.txt'
+try {
+    $stream = [IO.File]::Open($temporary,[IO.FileMode]::Create)
+    try {
+        $zip = [IO.Compression.ZipArchive]::new($stream,[IO.Compression.ZipArchiveMode]::Create)
+        try {
+            foreach ($file in $files) {
+                [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,(Join-Path $dist $file),
+                    "Windows/$file",[IO.Compression.CompressionLevel]::Optimal) | Out-Null
+            }
+        } finally { $zip.Dispose() }
+    } finally { $stream.Dispose() }
+    Move-Item -LiteralPath $temporary -Destination $archive -Force
+} finally {
+    if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary }
+}

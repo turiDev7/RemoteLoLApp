@@ -16,8 +16,8 @@ using System.Windows.Forms;
 
 static class Updates {
     public const string Version = "0.8.2";
-    const string Api = "https://api.github.com/repos/turiDev7/RemoteLoLApp/releases/latest";
-    const string Prefix = "https://github.com/turiDev7/RemoteLoLApp/releases/download/";
+    const string Api = "https://api.github.com/repos/turiDev7/remotequeue/releases/latest";
+    const string Prefix = "https://github.com/turiDev7/remotequeue/releases/download/";
     static readonly string[] Files = {"DraftLink.exe","node.exe","QRCoder.dll","bridge.mjs",
         "league.mjs","loadout.mjs","pairing.mjs","valorant.mjs","LICENSE-node.txt","LICENSE-QR.txt"};
     public class Release {
