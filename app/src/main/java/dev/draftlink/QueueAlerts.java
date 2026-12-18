@@ -31,9 +31,63 @@ public final class QueueAlerts extends Service {
         context.getSharedPreferences("league",0).edit().putBoolean("autoAccept",enabled).apply();
     }
 
-    static boolean tryAutoAccept(Context context,Bridge client)throws Exception{
-        if(client==null || connection!=client || !autoAccept(context))return false;
-        return client.send("autoAccept",null,null).optBoolean("sent");
+    private static final Handler autoTimer=new Handler(Looper.getMainLooper());
+    private static final java.util.concurrent.ExecutorService autoWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static volatile Bridge modeClient;
+    private static volatile boolean modeEnabled;
+    private static boolean autoRunning;
+    private static int autoAttempts;
+    static volatile boolean autoFailed;
+
+    static void syncAutoAccept(boolean enabled){
+        Bridge client=connection;
+        if(client==null)return;
+        autoWorker.execute(()->{
+            if(connection!=client || (modeClient==client && modeEnabled==enabled))return;
+            try{
+                if(client.send("autoAcceptMode",enabled,null).optBoolean("ok")){
+                    modeClient=client;modeEnabled=enabled;
+                }
+            }catch(Exception ignored){}
+        });
+    }
+
+    static void kickAutoAccept(Context context){
+        Context app=context.getApplicationContext();
+        autoTimer.post(()->{
+            Bridge client=connection;
+            if(client==null || !autoAccept(app) || autoRunning)return;
+            autoRunning=true;
+            autoAttempt(app,client);
+        });
+    }
+
+    private static void autoAttempt(Context app,Bridge client){
+        if(connection!=client || !autoAccept(app)){
+            autoRunning=false;autoAttempts=0;autoFailed=false;return;
+        }
+        autoWorker.execute(()->{
+            JSONObject reply=null;
+            try{reply=client.send("autoAccept",null,null);}catch(Exception ignored){}
+            JSONObject result=reply;
+            autoTimer.post(()->{
+                if(connection!=client || !autoAccept(app)){
+                    autoRunning=false;autoAttempts=0;autoFailed=false;return;
+                }
+                if(result!=null && !result.has("error")){
+                    if(result.optBoolean("accepted")){
+                        autoRunning=false;autoAttempts=0;autoFailed=false;notifyAccepted(app);return;
+                    }
+                    if(!"ReadyCheck".equals(result.optString("phase")) ||
+                        (!result.optBoolean("pending") && !result.optBoolean("sent"))){
+                        autoRunning=false;autoAttempts=0;autoFailed=false;return;
+                    }
+                }
+                autoAttempts++;
+                if(autoAttempts>=6)autoFailed=true;
+                autoTimer.postDelayed(()->autoAttempt(app,client),autoFailed?2000:400);
+            });
+        });
     }
 
     @Override public void onCreate(){
@@ -83,8 +137,8 @@ public final class QueueAlerts extends Service {
             JSONObject state=null;
             boolean didAccept=false;
             try{
-                state=client.send(autoAccept(this)?"autoAccept":"readyStatus",null,null);
-                didAccept=state.optBoolean("sent");
+                state=client.send("readyStatus",null,null);
+                didAccept=state.optBoolean("accepted");
             }catch(Exception ignored){}
             JSONObject result=state;
             boolean sent=didAccept;
@@ -93,6 +147,7 @@ public final class QueueAlerts extends Service {
                 if(connection!=client){timer.post(tick);return;}
                 if(result!=null && result.has("phase")){
                     String phase=result.optString("phase");
+                    if(result.optBoolean("pending") && autoAccept(this))kickAutoAccept(this);
                     if(!phase.equals("ReadyCheck")){accepted=false;found=false;}
                     if(result.optBoolean("pending") && !found){found=true;showFound();}
                     if(sent || result.optBoolean("accepted"))notifyAccepted(this);

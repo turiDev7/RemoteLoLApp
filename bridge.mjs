@@ -2,7 +2,7 @@ import {createServer} from 'node:https'
 import {createSocket} from 'node:dgram'
 import {randomBytes,randomInt,timingSafeEqual} from 'node:crypto'
 import {createInterface} from 'node:readline'
-import {league,execute} from './league.mjs'
+import {league,execute,createAutoAccept} from './league.mjs'
 import {connectionSession,pairing,pairingLimiter} from './pairing.mjs'
 import {executeValorant} from './valorant.mjs'
 
@@ -21,6 +21,7 @@ input.once('line',line=>{
   const pin=String(randomInt(100000000)).padStart(8,'0')
   const qr=secret()
   let busy=false
+  const autoAccept=createAutoAccept(league)
   const session=connectionSession()
   const pair=pairing(pin,fingerprint)
   const discovery=createSocket('udp4')
@@ -68,6 +69,7 @@ input.once('line',line=>{
       if(!matches(auth,token)) return denied()
       if(session.markPaired())console.log('paired')
       if(command.action==='disconnect'){
+        autoAccept.setEnabled(false)
         session.disconnect()
         let notified=false
         const notify=()=>{
@@ -79,6 +81,11 @@ input.once('line',line=>{
         return
       }
       if(command.action==='ping')return send(200,{ok:true})
+      if(command.action==='autoAcceptMode'){
+        if(typeof command.a!=='boolean')return send(400,{error:'Acción no válida'})
+        autoAccept.setEnabled(command.a)
+        return send(200,{ok:true})
+      }
       // Ready checks must remain responsive while a slower state or catalog request runs.
       const priority=['readyStatus','autoAccept'].includes(command.action)
       if(busy && !priority) return send(409,{error:'Ocupado'})

@@ -23,7 +23,7 @@ final class Picker {
     static String name(JSONArray items,int id){
         if(items!=null) for(int i=0;i<items.length();i++){
             JSONObject row=items.optJSONObject(i);
-            if(row.optInt("id")==id)return row.optString("name");
+            if(row.optInt("id")==id)return Language.displayName(row);
         }
         return id==0?"Sin elegir":"#"+id;
     }
@@ -104,13 +104,15 @@ final class Picker {
                 active=variants.optJSONObject(j).optInt("id")==selected;
             if(!available)image.setAlpha(.38f);
             card.addView(image,-1,height);
+            String name=skin.optString("name");
             for(int k=0;art!=null && k<art.length();k++){
                 JSONObject entry=art.optJSONObject(k);
                 if(entry.optInt("id")==skin.optInt("id")){
+                    name=Language.displayName(entry);
                     banner(image,entry.optString("art"),skin.optInt("id")/1000);break;
                 }
             }
-            TextView title=Rift.text(host,(available?"":"🔒  ")+skin.optString("name")+
+            TextView title=Rift.text(host,(available?"":"🔒  ")+name+
                 (active?"  ✓":""),16,Rift.IVORY);
             title.setPadding(16,12,16,12);title.setBackgroundColor(0xcc04111c);
             card.addView(title,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));

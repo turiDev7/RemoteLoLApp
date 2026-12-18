@@ -96,7 +96,12 @@ public class MainActivity extends Activity {
         autoAccept.setChecked(QueueAlerts.autoAccept(this));
         autoAccept.setVisibility(View.GONE);
         autoAccept.setOnCheckedChangeListener((button,checked)->{
-            QueueAlerts.setAutoAccept(this,checked);
+            if(demo!=null)demo.setAutoAccept(checked);
+            else {
+                QueueAlerts.setAutoAccept(this,checked);
+                QueueAlerts.syncAutoAccept(checked);
+                if(checked)QueueAlerts.kickAutoAccept(this);
+            }
             if(currentPhase.equals("ReadyCheck")){
                 if(checked)dismissReady();
                 else showReady();
@@ -253,6 +258,8 @@ public class MainActivity extends Activity {
                 demoMenu=false;
                 try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("demo.json"),"UTF-8"))){
                     demo=new Demo(reader.readLine(),artwork.toString());
+                    autoAccept.setChecked(false);
+                    autoAccept.setVisibility(View.VISIBLE);
                     header.setText(Language.t("◆   R E M O T E Q U E U E     /     DEMO"));
                     poll.run();
                 }catch(Exception e){info.setText(Language.t("No se pudo cargar la demo."));}
@@ -339,12 +346,15 @@ public class MainActivity extends Activity {
                     openLeague();
     }
     private void leaveLeague(){
+        QueueAlerts.syncAutoAccept(false);
         getPreferences(MODE_PRIVATE).edit().putBoolean("resumeLeague",false).apply();
         chooseGame();
     }
     private void openLeague(){
         getPreferences(MODE_PRIVATE).edit().putBoolean("resumeLeague",true).apply();
         game="lol";
+        autoAccept.setChecked(QueueAlerts.autoAccept(this));
+        QueueAlerts.syncAutoAccept(QueueAlerts.autoAccept(this));
         autoAccept.setText(Language.t("Autoaceptar partidas"));
         autoAccept.setVisibility(View.VISIBLE);
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
@@ -411,9 +421,8 @@ public class MainActivity extends Activity {
                 result = preview==null?client.send(action,a,b):preview.send(action,a,b);
                 if(preview==null && read && "ReadyCheck".equals(result.optString("phase")) &&
                     QueueAlerts.autoAccept(this)){
-                    try{
-                        if(QueueAlerts.tryAutoAccept(this,client))runOnUiThread(()->QueueAlerts.notifyAccepted(this));
-                    }catch(Exception ignored){} // The next poll retries while the check is active.
+                    QueueAlerts.syncAutoAccept(true);
+                    QueueAlerts.kickAutoAccept(this);
                 }
             }
             catch (Exception e) { result = null; }
@@ -484,7 +493,8 @@ public class MainActivity extends Activity {
                         draftDeadline=0;draftDuration=0;draftClock=null;draftProgressBar=null;timer.removeCallbacks(tickDraftClock);
                     }
                     if(!data.optString("phase").equals("ChampSelect") && chatDialog!=null)chatDialog.dismiss();
-                    String signature=data.toString()+(draftDeadline>0?":timed":"");
+                    String signature=data.toString()+(draftDeadline>0?":timed":"")+
+                        (QueueAlerts.autoFailed?":autoRetry":"");
                     if (!previous.equals(signature)) {
                         previous = signature;
                         info.setText(Language.t(""));
@@ -534,6 +544,7 @@ public class MainActivity extends Activity {
                 if(result!=null){
                     bridge=result;
                     if(QueueAlerts.connection==client)QueueAlerts.connection=result;
+                    if(game.equals("lol"))QueueAlerts.syncAutoAccept(QueueAlerts.autoAccept(this));
                     new PairStore(this).save(result.savedCode());
                 }
                 if(!waiting.isEmpty()){waiting.remove().run();return;}
@@ -692,17 +703,18 @@ public class MainActivity extends Activity {
     }
     private void refreshChat(){
         AlertDialog dialog=chatDialog;
-        if(!visible || dialog==null || !dialog.isShowing() || bridge==null)return;
+        if(!visible || dialog==null || !dialog.isShowing() || (bridge==null && demo==null))return;
         if(busy || chatLoading){
             timer.postDelayed(chatPoll,500);
             return;
         }
         chatLoading=true;
         Bridge client=bridge;
+        Demo preview=demo;
         worker.execute(()->{
             JSONArray messages=null;
             try{
-                JSONObject result=client.send("chat",null,null);
+                JSONObject result=preview!=null?preview.send("chat",null,null):client.send("chat",null,null);
                 if(result!=null)messages=result.optJSONArray("messages");
             }catch(Exception ignored){}
             JSONArray result=messages;
@@ -875,7 +887,7 @@ public class MainActivity extends Activity {
                 clock.setTextColor(Rift.GOLD);add(clock);clock.start();
                 spacer();
                 if(phase.equals("ReadyCheck")){
-                    if(demo==null && QueueAlerts.autoAccept(this)){
+                    if(demo==null && QueueAlerts.autoAccept(this) && !QueueAlerts.autoFailed){
                         if(ready==null){
                             status.setText(Language.t("Autoaceptando partida…"));
                         }
@@ -896,8 +908,8 @@ public class MainActivity extends Activity {
                 status.setText(Language.t("Selección"));
                 draftHeader(state);
                 incomingSwaps(state);
-                if(demo==null)button("Chat de selección",this::showChat);
-                if(demo==null)button("Dodge · Salir de la selección",()->Rift.skin(
+                button("Chat de selección",this::showChat);
+                button("Dodge · Salir de la selección",()->Rift.skin(
                     new AlertDialog.Builder(this).setTitle(Language.t("¿Dodgear la partida?"))
                     .setMessage(Language.t("Salir puede aplicar una penalización de cola y pérdida de PL."))
                     .setPositiveButton(Language.t("Salir"),(d,i)->request("dodge",null,null))
@@ -1158,10 +1170,10 @@ public class MainActivity extends Activity {
                 String status=swap.optString("state").toUpperCase(java.util.Locale.ROOT);
                 int id=swap.optInt("id");
                 if(status.contains("RECEIV") || status.contains("PENDING_RECEIVED")){
-                    labels.add(label+" · Aceptar");actions.add(()->request(action,id,"accept"));
-                    labels.add(label+" · Rechazar");actions.add(()->request(action,id,"decline"));
+                    labels.add(Language.t(label)+" · "+Language.t("Aceptar"));actions.add(()->request(action,id,"accept"));
+                    labels.add(Language.t(label)+" · "+Language.t("Rechazar"));actions.add(()->request(action,id,"decline"));
                 }else if(!status.contains("SENT") && !status.contains("ACCEPT") && !status.contains("DECLIN")){
-                    labels.add(label);actions.add(()->request(action,id,"request"));
+                    labels.add(Language.t(label));actions.add(()->request(action,id,"request"));
                 }
             }
         }

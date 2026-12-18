@@ -93,6 +93,32 @@ function draftProgress(session,actions){
 }
 let pendingPick=null
 let autoAcceptRequest=null
+// Keep checking on the PC while the paired device has enabled auto-accept.
+export function createAutoAccept(api,{schedule=setTimeout,cancel=clearTimeout}={}){
+  let enabled=false,timer=null,running=false
+  const tick=async()=>{
+    timer=null
+    if(!enabled || running)return
+    running=true
+    let delay=800
+    try{
+      const result=await execute(api,{action:'autoAccept'})
+      if(result.phase==='ReadyCheck' && !result.accepted)delay=350
+    }catch{delay=500}
+    finally{
+      running=false
+      if(enabled && timer===null)timer=schedule(tick,delay)
+      timer?.unref?.()
+    }
+  }
+  return {
+    setEnabled(value){
+      enabled=value===true
+      if(timer!==null){cancel(timer);timer=null}
+      if(enabled && !running)void tick()
+    }
+  }
+}
 let chatCache={path:'',sent:[]}
 async function draftMember(get,player,actions){
   const {cellId,assignedPosition,championId,spell1Id,spell2Id}=player

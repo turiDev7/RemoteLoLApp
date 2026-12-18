@@ -1,6 +1,33 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {execute} from './league.mjs'
+import {execute,createAutoAccept} from './league.mjs'
+
+test('PC auto-accept retries blocked requests until the client confirms, and stops when disabled',async()=>{
+  let response='None',posts=0,fail=true,scheduled=null
+  const api=async(method,path)=>{
+    if(path.endsWith('gameflow-phase'))return 'ReadyCheck'
+    if(method==='GET')return {state:'InProgress',playerResponse:response}
+    posts++
+    if(fail)throw Error('League HTTP 503')
+    response='Accepted'
+    return null
+  }
+  const monitor=createAutoAccept(api,{
+    schedule:callback=>{scheduled=callback;return 1},
+    cancel:()=>{scheduled=null}
+  })
+  monitor.setEnabled(true)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(posts,1)
+  assert.ok(scheduled)
+  fail=false
+  await scheduled()
+  assert.equal(posts,2)
+  await scheduled()
+  assert.equal(posts,2)
+  monitor.setEnabled(false)
+  assert.equal(scheduled,null)
+})
 test('group completed bans by team and actor cell, and report active penalties',async()=>{
   const session={localPlayerCellId:5,myTeam:[{cellId:5,gameName:'Luna'},{cellId:6}],
     theirTeam:[{cellId:0},{cellId:1}],actions:[[

@@ -19,7 +19,7 @@ final class Language {
             "Aspecto base|Base skin\n"+
             "Autofill protegido|Autofill protected\nAutofill posible|Autofill possible\n"+
             "Resaltar roles prioritarios|Highlight priority roles\nPrioritario|Priority\n"+
-            "Prepick|Pre-pick\nVetos|Bans\nElección|Pick\nEligiendo…|Picking…\nPreparación final|Final preparation\nEsperando turno|Waiting for turn\n"+
+            "Solicitud de intercambio de rol|Position swap request\nSolicitud de intercambio de pick order|Pick order swap request\nBanear|Ban\nPrepick|Pre-pick\nVetos|Bans\nElección|Pick\nEligiendo…|Picking…\nPreparación final|Final preparation\nEsperando turno|Waiting for turn\n"+
             "Buscando el PC guardado…|Looking for the saved PC…\n"+
             "No se pudo conectar al PC guardado. Comprueba que RemoteQueue esté abierto y ambos dispositivos estén en la misma red.|Could not connect to the saved PC. Check that RemoteQueue is open and both devices are on the same network.\n"+
             "Conecta tu PC|Connect your PC\n"+
@@ -103,6 +103,9 @@ final class Language {
         }
     }
     static void init(Context c){english=c.getSharedPreferences("language",0).getBoolean("english",false);}
+    static String displayName(org.json.JSONObject item){
+        return english?item.optString("nameEn",item.optString("name")):item.optString("name");
+    }
     static String t(String text){
         if(!english || text==null)return text;
         String exact=words.get(text);
@@ -111,7 +114,11 @@ final class Language {
             if(text.startsWith(prefix))return prefix+t(text.substring(prefix.length()));
         }
         if(text.startsWith("Tú · "))return "You · "+text.substring(5);
-        for(String prefix:new String[]{"Aspectos · ","Cola: ","Jugador ","Aliado ","Invitación de ","Gestionar a ","Intercambios con "}){
+        if(text.startsWith("Invocador "))return "Summoner "+text.substring(10);
+        if(text.startsWith("Banear "))return "Ban "+text.substring(7);
+        if(text.startsWith("Fijar "))return "Lock "+text.substring(6);
+        if(text.equals("⌄  Cambiar"))return "⌄  Change";
+        for(String prefix:new String[]{"Aspectos · ","Cola: ","Invocador ","Jugador ","Aliado ","Invitación de ","Gestionar a ","Intercambios con "}){
             if(text.startsWith(prefix))return words.getOrDefault(prefix,prefix)+text.substring(prefix.length());
         }
         return text;

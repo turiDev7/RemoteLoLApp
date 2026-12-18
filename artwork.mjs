@@ -11,8 +11,10 @@ async function get(url){
   return (await curl('curl',['-fsSL','--retry','2','--max-time','20',url],{encoding:'buffer',maxBuffer:4000000})).stdout
 }
 const full=JSON.parse(await get(cdn+'data/es_ES/championFull.json')).data
+const english=JSON.parse(await get(cdn+'data/en_US/championFull.json')).data
+const englishSkins=new Map(Object.values(english).flatMap(c=>c.skins.map(s=>[Number(s.id),s.num?s.name:c.name+' · Original'])))
 const skins=Object.fromEntries(Object.values(full).map(c=>[c.key,c.skins.filter(s=>s.parentSkin==null).map(s=>({
-  id:Number(s.id),name:s.num?s.name:c.name+' · Original',art:c.id+'_'+s.num
+  id:Number(s.id),name:s.num?s.name:c.name+' · Original',nameEn:englishSkins.get(Number(s.id)),art:c.id+'_'+s.num
 }))]))
 await writeFile(root+'/skins.json',JSON.stringify(skins))
 const files=[]
