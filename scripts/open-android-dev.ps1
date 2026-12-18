@@ -61,8 +61,16 @@ try {
     $deadline = (Get-Date).AddMinutes(5)
     do {
         Start-Sleep -Seconds 2
-        $boot = (& $adb -s $serial shell getprop sys.boot_completed 2>$null)
-        $packageService = (& $adb -s $serial shell service check package 2>$null) -match 'found'
+        # ADB can report the emulator offline while Android is still starting.
+        $ErrorActionPreference = 'Continue'
+        try {
+            $boot = (& $adb -s $serial shell getprop sys.boot_completed 2>$null)
+            $bootCode = $LASTEXITCODE
+            $packageService = $false
+            if ($bootCode -eq 0 -and $boot -and $boot.Trim() -eq '1') {
+                $packageService = (& $adb -s $serial shell service check package 2>$null) -match 'found'
+            }
+        } finally { $ErrorActionPreference = 'Stop' }
         if ($boot -and $boot.Trim() -eq '1' -and $packageService) { break }
     } while ((Get-Date) -lt $deadline)
     if (!$boot -or $boot.Trim() -ne '1' -or !$packageService) { throw 'Android Emulator boot timed out.' }
