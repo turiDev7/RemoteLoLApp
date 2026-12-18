@@ -161,8 +161,9 @@ public class MainActivity extends Activity {
         if(updates!=null && Updates.UPDATE.equals(intent.getAction()))updates.start(intent);
     }
 
-    private String skinData()throws java.io.IOException{
-        try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("art/skins.json"),"UTF-8"))){
+    private String skinData()throws java.io.IOException{return assetLine("art/skins.json");}
+    private String assetLine(String path)throws java.io.IOException{
+        try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open(path),"UTF-8"))){
             return in.readLine();
         }
     }
@@ -362,7 +363,7 @@ public class MainActivity extends Activity {
                 }
                 demoMenu=false;
                 try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("demo.json"),"UTF-8"))){
-                    demo=new Demo(reader.readLine(),artwork.toString());
+                    demo=new Demo(reader.readLine(),artwork.toString(),assetLine("classic-roster.json"));
                     demoBackgroundAlerts=false;
                     autoAccept.setChecked(false);
                     autoAccept.setVisibility(View.VISIBLE);
@@ -381,11 +382,17 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int n,String[] p,int[] grants){
         super.onRequestPermissionsResult(n,p,grants);
         if(n==7 && grants.length>0 && grants[0]==0) scan();
-        else if(n==9){if(game.equals("lol") && bridge!=null)startAlerts();}
         else if(n==12){if(updates!=null)updates.permissionResult();}
         else if(n==19){
             if(grants.length>0 && grants[0]==0 && game.equals("lol") && demo==null && bridge!=null)enableBackgroundAlerts();
-            else Toast.makeText(this,Language.t("Permite las notificaciones para activar los avisos en segundo plano."),Toast.LENGTH_LONG).show();
+            else Rift.skin(new AlertDialog.Builder(this).setTitle(Language.t("Permiso de notificaciones"))
+                .setMessage(Language.t("Permite las notificaciones para recibir los avisos de partida."))
+                .setNegativeButton(Language.t("Cancelar"),null)
+                .setPositiveButton(Language.t("Abrir ajustes"),(d,w)->{
+                    android.content.Intent intent=new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName());
+                    startActivity(intent);
+                }).show());
         }
         else info.setText(Language.t("Puedes usar el PIN sin dar acceso a la cámara."));
     }
@@ -474,9 +481,7 @@ public class MainActivity extends Activity {
         QueueAlerts.syncAutoAccept(QueueAlerts.autoAccept(this));
         autoAccept.setText(Language.t("Autoaceptar partidas"));
         autoAccept.setVisibility(View.VISIBLE);
-        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
-            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},9);
-        else startAlerts();
+        startAlerts();
         clear();status.setText(Language.t("PC conectado"));button("Cambiar juego",this::leaveLeague);
         previous="";poll.run();
     }
@@ -513,7 +518,7 @@ public class MainActivity extends Activity {
         boolean enabled=demo!=null?demoBackgroundAlerts:QueueAlerts.backgroundEnabled(this);
         AlertDialog.Builder dialog=new AlertDialog.Builder(this)
             .setTitle(Language.t("Avisos en segundo plano"))
-            .setMessage(Language.t("Mantiene una conexión local con el PC y muestra una notificación permanente mientras está activo. Puede aumentar el consumo de batería. Los ajustes del sistema pueden limitar la actividad en segundo plano.")+
+            .setMessage(Language.t("Mantiene una conexión local con el PC para recibir avisos de partida. Android requiere un servicio visible. Puedes ajustar su aviso permanente desde las opciones de notificaciones. Puede aumentar el consumo de batería.")+
                 (demo!=null?"\n\n"+Language.t("Demo · Acción simulada"):""))
             .setPositiveButton(Language.t(enabled?"Detener avisos":"Activar avisos"),(d,w)->{
                 previous="";
@@ -567,7 +572,7 @@ public class MainActivity extends Activity {
         Bridge client = bridge;
         Demo preview=demo;
         boolean read = action.equals("state");
-        boolean query=action.equals("skins") || action.equals("catalog") || action.equals("championFavorites") || action.equals("pages") || action.equals("friends") || action.equals("chat");
+        boolean query=action.equals("skins") || action.equals("catalog") || action.equals("championFavorites") || action.equals("pages") || action.equals("friends") || action.equals("chat") || action.equals("quickChampions");
         if (!read) info.setText(Language.t(query?"Cargando…":"Enviando…"));
         worker.execute(() -> {
             JSONObject result;
@@ -633,7 +638,12 @@ public class MainActivity extends Activity {
                     if(!read)Toast.makeText(this,info.getText(),Toast.LENGTH_LONG).show();
                 } else if(query){
                     info.setText(Language.t(""));
-                    if(action.equals("catalog")){
+                    if(action.equals("quickChampions")){
+                        int slot=(Integer)a;
+                        if(latest!=null && latest.has("quickSlots"))
+                            Picker.showChampions(this,"Elegir campeón",data.optJSONArray("champions"),null,false,
+                                c->quickChange(slot,"championId",c.optInt("id")));
+                    } else if(action.equals("catalog")){
                         catalog=data;
                         catalogRetryAt=0;
                         if(latest!=null)render(latest);
@@ -819,7 +829,7 @@ public class MainActivity extends Activity {
             LinearLayout tile=new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);tile.setGravity(Gravity.CENTER);
             tile.addView(new ModeIcon(this,i,chosen),dp(48),dp(48));
-            String caption=i==0?"SUMMONER’S\nRIFT":i==1?"CLASSIC\nRIFT":categories[i].toUpperCase(java.util.Locale.ROOT);
+            String caption=i==0?"SUMMONER’S\nRIFT":i==1?"LEAGUE\nCLASSIC":categories[i].toUpperCase(java.util.Locale.ROOT);
             TextView name=Rift.text(this,caption,12,chosen?0xffffe2a8:Rift.GOLD);
             name.setGravity(Gravity.CENTER);name.setMaxLines(2);
             tile.addView(name,-1,dp(34));
@@ -843,7 +853,7 @@ public class MainActivity extends Activity {
         add(trainingRow);
         panel.addView(new MenuAccent(this,Rift.GOLD,false),-1,dp(7));
         TextView description=Rift.text(this,Language.t(new String[]{
-            "Partidas en la Grieta del Invocador.","Partidas en Classic Rift.",
+            "Partidas en la Grieta del Invocador.","Versión clásica de League of Legends.",
             "Combate en el Abismo de los Lamentos.","Combates en la Arena.","Practica con tu campeón."
         }[group[mode]]),14,Rift.IVORY);
         description.setTypeface(android.graphics.Typeface.SERIF,android.graphics.Typeface.ITALIC);
@@ -859,10 +869,10 @@ public class MainActivity extends Activity {
             else choice.addView(Rift.text(this,"◇",22,Rift.GOLD),dp(32),-2);
             LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);
             labels.setPadding(dp(6),0,0,0);
-            TextView title=Rift.text(this,modes[i].toUpperCase(java.util.Locale.ROOT),17,selected?Rift.BLUE:Rift.IVORY);
+            TextView title=Rift.text(this,modes[i].toUpperCase(java.util.Locale.ROOT)+(modeUnavailable(i)?" · 🔒":""),17,selected?Rift.BLUE:Rift.IVORY);
             title.setLetterSpacing(.06f);labels.addView(title);
-            if(selected && i==0){
-                TextView detail=Rift.text(this,"Partidas más rápidas",14,Rift.IVORY);
+            if(selected && (i==0 || i==4)){
+                TextView detail=Rift.text(this,Language.t(i==0?"Campeones elegidos antes de buscar":"Selección y catálogo de la versión clásica"),14,Rift.IVORY);
                 detail.setTypeface(android.graphics.Typeface.SERIF,android.graphics.Typeface.ITALIC);
                 labels.addView(detail);
             }
@@ -872,6 +882,7 @@ public class MainActivity extends Activity {
         }
         spacer();
         Button confirm=button("Confirmar",()->request("lobby",queues[mode],null));
+        confirm.setEnabled(!modeUnavailable(mode));
         confirm.setTextSize(18);confirm.setMinHeight(dp(48));
         if(back)menuLink("Volver a la sala",()->render(latest));
         else button(demo==null?"Desconectar":"Salir de la demo",this::pairing);
@@ -880,6 +891,12 @@ public class MainActivity extends Activity {
             modes(false);
         });
         if(!back && demo==null)button("Cambiar juego",this::chooseGame);
+    }
+    private boolean modeUnavailable(int index){
+        JSONArray unavailable=latest==null?null:latest.optJSONArray("unavailableModes");
+        for(int i=0;unavailable!=null && i<unavailable.length();i++)
+            if(unavailable.optInt(i)==queues[index])return true;
+        return false;
     }
     private void member(JSONObject p,boolean showRoles){
         LinearLayout row=new LinearLayout(this);
@@ -1055,6 +1072,95 @@ public class MainActivity extends Activity {
     private int roleIndex(String role){
         for(int i=0;i<roles.length;i++)if(roles[i].equals(role))return i;
         return -1;
+    }
+    private void classicPositions(JSONObject state){
+        section("Posiciones");
+        String[] selected={state.optString("first"),state.optString("second"),state.optString("third")};
+        for(int i=0;i<3;i++){
+            final int index=i;
+            String role=selected[i];int number=roleIndex(role);
+            TextView item=control((i+1)+" · "+Language.t(number<0?"Sin elegir":positions[number]),Rift.GOLD,()->{
+                String[] names=new String[5];
+                for(int r=0;r<5;r++)names[r]=Language.t(positions[r]);
+                Rift.skin(new AlertDialog.Builder(this).setTitle(Language.t("Posiciones"))
+                    .setItems(names,(d,r)->{
+                        String old=selected[index],chosen=roles[r];
+                        for(int j=0;j<3;j++)if(j!=index && chosen.equals(selected[j]))selected[j]=old;
+                        selected[index]=chosen;
+                        java.util.HashSet<String> used=new java.util.HashSet<>();
+                        for(int j=0;j<3;j++){
+                            if(roleIndex(selected[j])<0 || !used.add(selected[j])){
+                                for(int k=0;k<5;k++)if(used.add(roles[k])){selected[j]=roles[k];break;}
+                            }
+                        }
+                        request("classicRoles",new JSONArray(java.util.Arrays.asList(selected)),null);
+                    }).setNegativeButton(Language.t("Cancelar"),null).show());
+            });
+            add(item);
+        }
+    }
+    private void quickChange(int slot,String field,Object value){
+        if(latest==null || !latest.optString("phase").equals("Lobby") || !latest.has("quickSlots"))return;
+        try{request("quickSlot",slot,new JSONObject().put("field",field).put("value",value));}
+        catch(org.json.JSONException ignored){}
+    }
+    private void quickLobby(JSONObject state,JSONArray slots){
+        if(slots==null)return;
+        section("Selecciones de Swiftplay");
+        TextView hint=Rift.text(this,Language.t("Elige campeón y posición antes de buscar partida."),13,Rift.IVORY);
+        add(hint);
+        for(int i=0;i<slots.length() && i<(state.optInt("quickPartySize")>=5?1:2);i++){
+            JSONObject slot=slots.optJSONObject(i);
+            if(slot==null)continue;
+            final int index=i;
+            int champion=slot.optInt("championId"),role=roleIndex(slot.optString("positionPreference"));
+            String name=Picker.name(referenceCatalog.optJSONArray("champions"),champion);
+            if(!slot.optString("championName").isEmpty())name=slot.optString("championName");
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackground(Rift.lobbyCard(this));row.setPadding(dp(8),dp(4),dp(8),dp(4));
+            ImageView icon=new ImageView(this);Picker.portrait(icon,champion);
+            row.addView(icon,dp(44),dp(44));
+            LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);
+            labels.setPadding(dp(10),0,0,0);
+            labels.addView(Rift.text(this,Language.t(i==0?"Principal":"Secundaria")+" · "+Language.t(role>=0?positions[role]:"Sin elegir"),14,Rift.GOLD));
+            labels.addView(Rift.text(this,champion>0?name:Language.t("Sin elegir"),17,Rift.IVORY));
+            row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+            row.addView(Rift.text(this,"›",24,Rift.GOLD));
+            row.setOnClickListener(v->quickEditor(slots,index));add(row);
+        }
+    }
+    private void quickEditor(JSONArray slots,int index){
+        JSONObject slot=slots.optJSONObject(index);
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(12),dp(8),dp(12),dp(8));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(Language.t(index==0?"Principal":"Secundaria"))
+            .setView(box).setNegativeButton(Language.t("Cerrar"),null).create();
+        String[] labels={"Elegir campeón","Cambiar posición","Cambiar hechizo D","Cambiar hechizo F"};
+        for(int i=0;i<labels.length;i++){
+            final int action=i;
+            TextView item=Rift.text(this,Language.t(labels[i]),16,Rift.GOLD);
+            item.setGravity(Gravity.CENTER_VERTICAL);box.addView(item,-1,dp(46));
+            item.setOnClickListener(v->{
+                dialog.dismiss();
+                if(action==0){request("quickChampions",index,null);return;}
+                if(action==1){
+                    java.util.ArrayList<Integer> allowed=new java.util.ArrayList<>();
+                    java.util.ArrayList<String> names=new java.util.ArrayList<>();
+                    JSONObject other=slots.optJSONObject(1-index);
+                    for(int r=0;r<5;r++)if(other==null || !roles[r].equals(other.optString("positionPreference"))){
+                        allowed.add(r);names.add(Language.t(positions[r]));
+                    }
+                    Rift.skin(new AlertDialog.Builder(this).setTitle(Language.t("Cambiar posición"))
+                        .setItems(names.toArray(new String[0]),(d,n)->quickChange(index,"positionPreference",roles[allowed.get(n)]))
+                        .setNegativeButton(Language.t("Cancelar"),null).show());
+                }else{
+                    String field=action==2?"spell1":"spell2";
+                    Picker.show(this,"Cambiar hechizo",referenceCatalog.optJSONArray("spells"),false,
+                        spell->quickChange(index,field,spell.optInt("id")));
+                }
+            });
+        }
+        dialog.show();Rift.skin(dialog);
     }
     private void lobbyPositions(JSONObject state){
         int first=roleIndex(state.optString("first")),second=roleIndex(state.optString("second"));
@@ -1266,12 +1372,21 @@ public class MainActivity extends Activity {
                 background.setGravity(Gravity.CENTER);background.setPadding(0,dp(4),0,dp(8));
                 background.setOnClickListener(v->backgroundAlertSettings());
                 add(background);
+                if(demo==null && QueueAlerts.backgroundEnabled(this)){
+                    TextView channel=Rift.text(this,Language.t("Ajustar aviso permanente"),12,Rift.GOLD);
+                    channel.setGravity(Gravity.CENTER);
+                    channel.setOnClickListener(v->QueueAlerts.backgroundNotificationSettings(this));
+                    add(channel);
+                }
                 lobbyModeCard();
-                if(group[mode]==0)lobbyPositions(state);
+                if(state.has("quickSlots"))quickLobby(state,state.optJSONArray("quickSlots"));
+                else if(group[mode]==0 && queues[mode]!=480)lobbyPositions(state);
+                else if(queues[mode]==480)section("Configura los campeones en el cliente de League.");
+                else if(queues[mode]==4310)classicPositions(state);
                 invitations(state);
                 JSONArray members=state.optJSONArray("members");
                 lobbyTeamHeader(state,members==null?0:members.length());
-                for(int i=0;members!=null && i<members.length();i++)member(members.optJSONObject(i),group[mode]==0);
+                for(int i=0;members!=null && i<members.length();i++)member(members.optJSONObject(i),group[mode]==0 && queues[mode]!=480);
                 dock.setBackgroundColor(0xff06141d);
                 lobbyActions();
                 LinearLayout ornament=new LinearLayout(this);ornament.setGravity(Gravity.CENTER_VERTICAL);
@@ -1283,6 +1398,16 @@ public class MainActivity extends Activity {
                     ?button("Iniciar práctica",()->request("practice",null,null))
                     :button("Buscar partida",()->request("search",null,null));
                 search.setEnabled(queues[mode]==-1 || !penaltyDodge || penaltyRemaining()==0);
+                if(queues[mode]==480){
+                    JSONArray slots=state.optJSONArray("quickSlots");
+                    int required=state.optInt("quickPartySize")>=5?1:2;
+                    boolean ready=slots!=null && slots.length()>=required;
+                    for(int i=0;ready && i<required;i++){
+                        JSONObject slot=slots.optJSONObject(i);
+                        ready=slot!=null && slot.optInt("championId")>0 && slot.optInt("spell1")>0 && slot.optInt("spell2")>0;
+                    }
+                    search.setEnabled(ready && (!penaltyDodge || penaltyRemaining()==0));
+                }
                 panel.removeView(search);
                 LinearLayout footer=new LinearLayout(this);
                 footer.setPadding(dp(16),dp(4),dp(16),dp(8));
@@ -1730,12 +1855,17 @@ public class MainActivity extends Activity {
         }
         LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(6),dp(3),dp(6),dp(4));
-        JSONObject page=state.optJSONObject("page");
-        TextView pages=draftControl((page==null?"Runas":page.optString("name"))+"  ▾",Rift.IVORY,()->request("pages",false,null));
-        bar.addView(pages,new LinearLayout.LayoutParams(0,dp(38),1));
-        TextView pencil=draftControl("✎",Rift.GOLD,()->request("pages",true,null));
-        pencil.setTextSize(25);pencil.setContentDescription(Language.t("Editar página de runas"));
-        bar.addView(pencil,dp(38),dp(38));
+        if(state.optBoolean("classic")){
+            TextView note=Rift.text(this,Language.t("Runas y maestrías en el cliente Classic"),12,Rift.GOLD);
+            bar.addView(note,new LinearLayout.LayoutParams(0,dp(38),1));
+        }else{
+            JSONObject page=state.optJSONObject("page");
+            TextView pages=draftControl((page==null?"Runas":page.optString("name"))+"  ▾",Rift.IVORY,()->request("pages",false,null));
+            bar.addView(pages,new LinearLayout.LayoutParams(0,dp(38),1));
+            TextView pencil=draftControl("✎",Rift.GOLD,()->request("pages",true,null));
+            pencil.setTextSize(25);pencil.setContentDescription(Language.t("Editar página de runas"));
+            bar.addView(pencil,dp(38),dp(38));
+        }
         JSONArray choices=draftCatalog().optJSONArray("spells"), active=state.optJSONArray("spells");
         for(int i=0;i<2;i++){
             int slot=i,spell=active==null?0:active.optInt(i);

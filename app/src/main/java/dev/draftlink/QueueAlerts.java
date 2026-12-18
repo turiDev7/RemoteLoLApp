@@ -41,6 +41,18 @@ public final class QueueAlerts extends Service {
         return context.getSharedPreferences("league",0).getBoolean("backgroundAlerts",false);
     }
 
+    static void notificationSettings(Context context,String channel){
+        Intent settings=new Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,context.getPackageName())
+            .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID,channel);
+        context.startActivity(settings);
+    }
+
+    static void backgroundNotificationSettings(Context context){
+        ensureChannels(context);
+        notificationSettings(context,BACKGROUND);
+    }
+
     static void setBackgroundEnabled(Context context,boolean enabled){
         context.getSharedPreferences("league",0).edit().putBoolean("backgroundAlerts",enabled).apply();
     }

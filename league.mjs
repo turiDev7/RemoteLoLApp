@@ -44,6 +44,33 @@ export function league(method, path, body, binary=false) {
 const draft='/lol-champ-select/v1/session'
 const lobby='/lol-lobby/v2/lobby'
 const inbox='/lol-lobby/v2/received-invitations'
+const quickSlots='/lol-lobby/v1/lobby/members/localMember/player-slots'
+const quickRoles=['TOP','JUNGLE','MIDDLE','BOTTOM','UTILITY']
+const slotView=slot=>({championId:slot.championId,positionPreference:slot.positionPreference,
+  skinId:slot.skinId,spell1:slot.spell1,spell2:slot.spell2})
+let quickNames
+async function quickChampionNames(get){
+  if(!quickNames)quickNames=get('/lol-game-data/assets/v1/champion-summary.json')
+    .then(champions=>new Map(champions.map(c=>[c.id,c.name])))
+    .catch(()=>{quickNames=null;return new Map()})
+  return quickNames
+}
+
+export function updateQuickSlot(slots,index,change){
+  if(!Array.isArray(slots) || ![0,1].includes(index) || !slots[index] || !change)throw Error('Acción no disponible')
+  const {field,value}=change
+  const copy=slots.map(s=>({...s})),slot=copy[index]
+  if(field==='championId' && Number.isInteger(value) && value>0 && value<1000){
+    slot.championId=value;slot.skinId=value*1000
+  }else if(field==='positionPreference' && quickRoles.includes(value) && copy[1-index]?.positionPreference!==value){
+    slot.positionPreference=value
+  }else if(['spell1','spell2'].includes(field) && Number.isInteger(value) && value>0){
+    const other=field==='spell1'?'spell2':'spell1'
+    if(slot[other]===value)slot[other]=slot[field]
+    slot[field]=value
+  }else throw Error('Acción no disponible')
+  return copy
+}
 async function pending(get){
   const list=await get(inbox)
   if(!Array.isArray(list))return []
@@ -93,6 +120,20 @@ function draftProgress(session,actions){
     ...(timer.isInfinite || !Number.isFinite(remaining)?{}:{remainingMs:Math.max(0,remaining)})}
 }
 let pendingPick=null
+let draftQueue={gameId:null,id:null}
+let queueAvailability={at:0,unavailable:[]}
+async function unavailableModes(get){
+  if(Date.now()-queueAvailability.at<30000)return queueAvailability.unavailable
+  const queues=await get('/lol-game-queues/v1/queues').catch(()=>null)
+  if(!Array.isArray(queues))return []
+  const unavailable=[480,4310].filter(id=>{
+    const queue=queues.find(q=>q.id===id)
+    return !queue || queue.isEnabled===false || queue.isVisible===false ||
+      (queue.queueAvailability && queue.queueAvailability!=='Available')
+  })
+  queueAvailability={at:Date.now(),unavailable}
+  return unavailable
+}
 let benchSwapTime=0,benchSwapGame=''
 let autoAcceptRequest=null
 let autoAcceptGeneration=0
@@ -268,6 +309,7 @@ export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
     !session.actions.flat().some(x=>x.type==='pick' && x.actorCellId===local.cellId))
   if(action==='state') {
     const state={phase,turn:intent?'intent':current?.type || '',actionId:intent?-1:current?.id ?? -1}
+    if(['None','Lobby'].includes(phase))state.unavailableModes=await unavailableModes(get)
     if(phase==='ReadyCheck'){
       const ready=await get('/lol-matchmaking/v1/ready-check').catch(()=>null)
       if(typeof ready?.timer==='number' && ready.timer>=0 && ready.timer<=60)state.readyRemainingMs=ready.timer*1000
@@ -290,6 +332,14 @@ export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
     if(phase==='Lobby'){
       const room=await get(lobby)
       state.queue=room.gameConfig?.gameMode==='PRACTICETOOL' ? -1 : room.gameConfig?.queueId
+      if(room.gameConfig?.showQuickPlaySlotSelection || state.queue===480){
+        state.quickPartySize=(room.members||[]).length
+        const slots=await get(quickSlots).catch(()=>null)
+        if(Array.isArray(slots)){
+          const names=await quickChampionNames(get)
+          state.quickSlots=slots.map(s=>({...slotView(s),championName:names.get(s.championId)||''}))
+        }
+      }
       const localMember=room.localMember || (room.members||[]).find(p=>p.isLocalPlayer)
       if(['open','closed'].includes(room.partyType)){
         state.partyType=room.partyType
@@ -297,6 +347,7 @@ export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
       }
       state.first=localMember?.firstPositionPreference || ''
       state.second=localMember?.secondPositionPreference || ''
+      state.third=localMember?.thirdPositionPreference || ''
       state.priorityRoles=Array.isArray(room.scarcePositions)?room.scarcePositions.filter(p=>roles.slice(0,5).includes(p)):[]
       if([400,420,440].includes(state.queue) && localMember){
         const protectedFill=localMember.autoFillProtectedForPromos || localMember.autoFillProtectedForRemedy ||
@@ -314,7 +365,13 @@ export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
     }
     if(session) {
       Object.assign(state,draftProgress(session,actions))
-      const page=await get('/lol-perks/v1/currentpage').catch(()=>null)
+      if(session.gameId!==undefined && draftQueue.gameId!==session.gameId){
+        const flow=await get('/lol-gameflow/v1/session').catch(()=>null)
+        if(flow?.gameData?.queue?.id!==undefined)draftQueue={gameId:session.gameId,id:flow.gameData.queue.id}
+      }
+      if(draftQueue.gameId===session.gameId && session.gameId!==undefined)state.queue=draftQueue.id
+      if(state.queue===4310)state.classic=true
+      const page=state.classic?null:await get('/lol-perks/v1/currentpage').catch(()=>null)
       if(page?.id) state.page={id:page.id,name:page.name}
       state.spells=[local?.spell1Id||0,local?.spell2Id||0]
       state.localCell=session.localPlayerCellId
@@ -362,6 +419,41 @@ export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
   if(action==='lobby' && ['None','Lobby'].includes(phase) && [480,400,420,440,4310,2400,450,1700,1750].includes(a))
     return post(lobby,{queueId:a})
   if(phase==='Lobby') {
+    if(action==='classicRoles' && (await get(lobby)).gameConfig?.queueId===4310 &&
+      Array.isArray(a) && a.length===3 && new Set(a).size===3 && a.every(r=>quickRoles.includes(r)))
+      return api('PUT',lobby+'/members/localMember/position-preferences',
+        {firstPreference:a[0],secondPreference:a[1],thirdPreference:a[2]})
+    if(['quickChampions','quickSlot'].includes(action)){
+      const room=await get(lobby)
+      if(!room.gameConfig?.showQuickPlaySlotSelection && room.gameConfig?.queueId!==480)
+        throw Error('Acción no disponible')
+      if(action==='quickChampions'){
+        const champs=await get('/lol-champions/v1/owned-champions-minimal')
+        return {champions:champs.filter(c=>c.id>0 && c.id<1000 && c.active &&
+          (c.ownership?.owned || c.freeToPlay) && !c.disabledQueues?.includes(480))
+          .map(({id,name})=>({id,name,available:true})).sort((x,y)=>x.name.localeCompare(y.name))}
+      }
+      const slots=await get(quickSlots)
+      if(b?.field==='championId'){
+        const champs=await get('/lol-champions/v1/owned-champions-minimal')
+        if(!champs.some(c=>c.id===b.value && c.active && (c.ownership?.owned || c.freeToPlay) &&
+          !c.disabledQueues?.includes(480)))throw Error('Acción no disponible')
+      }
+      const updated=updateQuickSlot(slots,a,b),slot=updated[a]
+      if(['championId','positionPreference'].includes(b?.field) && slot.championId>0){
+        const path='/champion/'+slot.championId+'/position/'+slot.positionPreference
+        const perks=await get('/lol-perks/v1/quick-play-selections'+path)
+        if(typeof perks!=='string' || !perks)throw Error('Acción no disponible')
+        slot.perks=perks
+        if(!slot.spell1 || !slot.spell2){
+          const pages=await get('/lol-perks/v1/recommended-pages'+path+'/map/11')
+          const spells=pages?.[0]?.summonerSpellIds
+          if(!Array.isArray(spells) || spells.length<2)throw Error('Acción no disponible')
+          slot.spell1=spells[0];slot.spell2=spells[1]
+        }
+      }
+      return api('PUT',quickSlots,updated)
+    }
     if(action==='partyType' && ['open','closed'].includes(a)){
       const room=await get(lobby)
       const local=room.localMember || (room.members||[]).find(p=>p.isLocalPlayer)

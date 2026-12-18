@@ -1,6 +1,60 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {execute,createAutoAccept,championFavorites} from './league.mjs'
+import {execute,createAutoAccept,championFavorites,updateQuickSlot} from './league.mjs'
+
+test('Swiftplay edits slots independently and keeps distinct spells and positions',()=>{
+  const slots=[{championId:22,positionPreference:'BOTTOM',spell1:4,spell2:21},
+    {championId:64,positionPreference:'JUNGLE',spell1:11,spell2:4}]
+  const changed=updateQuickSlot(slots,0,{field:'championId',value:103})
+  assert.equal(changed[0].skinId,103000)
+  assert.equal(slots[0].championId,22)
+  assert.throws(()=>updateQuickSlot(slots,0,{field:'positionPreference',value:'JUNGLE'}))
+  assert.deepEqual(updateQuickSlot(slots,0,{field:'spell1',value:21})[0],
+    {...slots[0],spell1:21,spell2:4})
+})
+
+test('Swiftplay initializes empty slots with client recommendations',async()=>{
+  const calls=[]
+  const api=async(method,path,body)=>{
+    calls.push({method,path,body})
+    if(path.endsWith('gameflow-phase'))return 'Lobby'
+    if(path==='/lol-lobby/v2/lobby')return {gameConfig:{queueId:480}}
+    if(path.endsWith('player-slots') && method==='GET')return [
+      {championId:0,positionPreference:'BOTTOM',spell1:0,spell2:0},
+      {championId:0,positionPreference:'MIDDLE',spell1:0,spell2:0}]
+    if(path.endsWith('owned-champions-minimal'))return [{id:22,active:true,freeToPlay:true}]
+    if(path.includes('quick-play-selections'))return '{"perkIds":[1]}'
+    if(path.includes('recommended-pages'))return [{summonerSpellIds:[4,21]}]
+  }
+  await execute(api,{action:'quickSlot',a:0,b:{field:'championId',value:22}})
+  const put=calls.at(-1)
+  assert.equal(put.method,'PUT')
+  assert.equal(put.body[0].perks,'{"perkIds":[1]}')
+  assert.equal(put.body[0].spell2,21)
+  assert.equal(put.body[1].championId,0)
+})
+
+test('Classic uses three distinct position preferences',async()=>{
+  let written
+  const api=async(method,path,body)=>{
+    if(path.endsWith('gameflow-phase'))return 'Lobby'
+    if(method==='GET')return {gameConfig:{queueId:4310}}
+    written=body
+  }
+  await execute(api,{action:'classicRoles',a:['TOP','MIDDLE','JUNGLE']})
+  assert.deepEqual(written,{firstPreference:'TOP',secondPreference:'MIDDLE',thirdPreference:'JUNGLE'})
+  await assert.rejects(execute(api,{action:'classicRoles',a:['TOP','TOP','JUNGLE']}))
+})
+
+test('mode availability follows the client for Swiftplay and Classic',async()=>{
+  const state=await execute(async(_,path)=>{
+    if(path.endsWith('gameflow-phase'))return 'None'
+    if(path.endsWith('/queues'))return [
+      {id:480,isEnabled:true,isVisible:true,queueAvailability:'Available'},
+      {id:4310,isEnabled:false,isVisible:true,queueAvailability:'Unavailable'}]
+  },{action:'state'})
+  assert.deepEqual(state.unavailableModes,[4310])
+})
 
 test('ARAM bench swaps respect cooldown and champion trades use the client endpoint',async()=>{
   const calls=[]

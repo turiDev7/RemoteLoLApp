@@ -31,6 +31,10 @@ public final class ValorantAlerts extends Service {
         m.createNotificationChannel(new NotificationChannel(WATCH,Language.t("Búsqueda de partida"),NotificationManager.IMPORTANCE_LOW));
         m.createNotificationChannel(new NotificationChannel(MATCH,Language.t("Partida encontrada"),NotificationManager.IMPORTANCE_HIGH));
     }
+    static void watchNotificationSettings(Context c){
+        channels(c);
+        QueueAlerts.notificationSettings(c,WATCH);
+    }
     static synchronized void found(Context c,String match){
         if(RemoteQueueApp.visible() || match==null || match.isEmpty())return;
         NotificationManager m=c.getSystemService(NotificationManager.class);

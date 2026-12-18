@@ -13,6 +13,7 @@ final class Demo {
     private int allyChampion=64;
     private int[] spells={14,4};
     private String first="MIDDLE",second="TOP";
+    private String third="JUNGLE";
     private final String[] positions={"MIDDLE","JUNGLE","TOP","BOTTOM","UTILITY"};
     private final String[] positionSwaps={"","AVAILABLE","AVAILABLE","AVAILABLE","AVAILABLE"};
     private final String[] orderSwaps={"","AVAILABLE","AVAILABLE","AVAILABLE","AVAILABLE"};
@@ -22,14 +23,20 @@ final class Demo {
     private int enemyTurn;
     private boolean autoAccept;
     private long autoAcceptAt;
+    private final JSONObject classic;
+    private final JSONArray quickSlots=new JSONArray();
     private final java.util.List<Integer> lobbyGuests=new java.util.ArrayList<>(java.util.Arrays.asList(0,1,2,3));
     private int guestLeader=-1;
     private final JSONArray chat=new JSONArray();
     private final JSONObject catalog,skins;
     private final JSONArray pages=new JSONArray(),invites=new JSONArray();
 
-    Demo(String sample,String roster) throws JSONException {
+    Demo(String sample,String roster)throws JSONException{this(sample,roster,"{}");}
+    Demo(String sample,String roster,String classicRoster) throws JSONException {
         catalog=new JSONObject(sample);skins=new JSONObject(roster);
+        classic=new JSONObject(classicRoster);
+        quickSlots.put(new JSONObject().put("championId",103).put("positionPreference","MIDDLE").put("skinId",103000).put("spell1",14).put("spell2",4));
+        quickSlots.put(new JSONObject().put("championId",64).put("positionPreference","JUNGLE").put("skinId",64000).put("spell1",11).put("spell2",4));
         catalog.put("favorites",new JSONObject().put("30",new JSONArray().put("BOTTOM").put("JUNGLE"))
             .put("103",new JSONArray().put("MIDDLE")).put("222",new JSONArray().put("BOTTOM")));
         for(int i=1;i<=2;i++)pages.put(new JSONObject().put("id",i).put("name",Language.t(i==1?"Valor · Superior":"Precisión · ADC"))
@@ -53,6 +60,10 @@ final class Demo {
         pages.getJSONObject(1).put("name",Language.t("Precisión · ADC"));
         switch(action){
             case "roles":first=(String)a;second=(String)b;break;
+            case "classicRoles":
+                if(queue!=4310 || !(a instanceof JSONArray) || ((JSONArray)a).length()!=3)
+                    return new JSONObject().put("error","Acción no disponible");
+                first=((JSONArray)a).getString(0);second=((JSONArray)a).getString(1);third=((JSONArray)a).getString(2);break;
             case "lobby":
                 if(!phase.equals("Lobby"))resetLobbyMembers();
                 queue=(Integer)a;phase="Lobby";partyType="closed";break;
@@ -73,7 +84,27 @@ final class Demo {
             case "reply":
                 if("accept".equals(b)){phase="Lobby";queue=450;}
                 invites.remove(0);break;
-            case "catalog":return catalog;
+            case "quickChampions": {
+                JSONArray available=new JSONArray(),all=catalog.getJSONArray("champions");
+                for(int i=0;i<all.length();i++)if(all.getJSONObject(i).optInt("id")<1000)available.put(all.getJSONObject(i));
+                return new JSONObject().put("champions",available);
+            }
+            case "quickSlot": {
+                if(queue!=480 || !(a instanceof Integer) || (Integer)a<0 || (Integer)a>1 || !(b instanceof JSONObject))
+                    return new JSONObject().put("error","Acción no disponible");
+                JSONObject change=(JSONObject)b,slot=quickSlots.getJSONObject((Integer)a);
+                String field=change.optString("field");
+                if(!java.util.Arrays.asList("championId","positionPreference","spell1","spell2").contains(field))
+                    return new JSONObject().put("error","Acción no disponible");
+                slot.put(field,change.get("value"));
+                if(field.equals("championId"))slot.put("skinId",slot.optInt("championId")*1000);
+                break;
+            }
+            case "catalog":
+                if(queue!=4310)return catalog;
+                JSONObject classicCatalog=new JSONObject(catalog.toString());
+                classicCatalog.put("champions",classic.getJSONArray("champions")).put("spells",classic.getJSONArray("spells"));
+                return classicCatalog;
             case "championFavorites":return new JSONObject().put("favorites",catalog.getJSONObject("favorites"));
             case "friends":return new JSONObject("{friends:[{name:'Luna#EUW',id:'1',online:true,folder:'General'},{name:'Draco#MID',id:'2',folder:'General'}]}");
             case "pages":return new JSONObject().put("pages",pages).put("canCreate",pages.length()<3)
@@ -98,7 +129,9 @@ final class Demo {
                 phase="Matchmaking";started=System.nanoTime()/1000000L;break;
             case "skipPenalty":penaltyUntil=0;break;
             case "cancel":case "decline":phase="Lobby";break;
-            case "practice":case "accept":phase="ChampSelect";started=System.nanoTime()/1000000L; if(queue==2400 || queue==450){champion=0;skin=0;allyChampion=64;turn="pick";bench[0]=30;bench[1]=103;bench[2]=22;benchCooldownUntil=0;} break;
+            case "playAgain":phase="Lobby";break;
+            case "leaveAfterGame":phase="None";break;
+            case "practice":case "accept":phase=queue==480?"InProgress":"ChampSelect";started=System.nanoTime()/1000000L; if(queue==2400 || queue==450){champion=0;skin=0;allyChampion=64;turn="pick";bench[0]=30;bench[1]=103;bench[2]=22;benchCooldownUntil=0;} break;
             case "dodge":
                 penaltyUntil=System.nanoTime()/1000000L+360000;
                 phase="Lobby";turn="ban";champion=ban=hover=skin=0;
@@ -164,10 +197,11 @@ final class Demo {
                     }
                 }
                 long now=System.nanoTime()/1000000L;
+                if(queue==480 && phase.equals("InProgress") && now-started>12000)phase="EndOfGame";
                 if(phase.equals("Matchmaking") && now-started>3500){phase="ReadyCheck";started=now;autoAcceptAt=0;}
                 if(phase.equals("ReadyCheck") && autoAccept){
                     if(autoAcceptAt==0)autoAcceptAt=now+java.util.concurrent.ThreadLocalRandom.current().nextLong(1000,2001);
-                    if(now>=autoAcceptAt){phase="ChampSelect";started=now;autoAcceptAt=0;}
+                    if(now>=autoAcceptAt){phase=queue==480?"InProgress":"ChampSelect";started=now;autoAcceptAt=0;}
                 }else autoAcceptAt=0;
                 if(phase.equals("ChampSelect") && turn.equals("intent") && System.nanoTime()/1000000L-started>15000){
                     turn="pick";started=System.nanoTime()/1000000L;
@@ -176,6 +210,7 @@ final class Demo {
                     enemyTurn=(enemyTurn+1)%3;started=System.nanoTime()/1000000L;
                 }
                 JSONObject state=new JSONObject().put("phase",phase).put("turn",turn).put("actionId",turn.equals("ban")?1:2);
+                if(queue==4310)state.put("classic",true);
                 if(phase.equals("ReadyCheck"))state.put("readyRemainingMs",Math.max(0,10000-(System.nanoTime()/1000000L-started)));
                 int penalty=(int)Math.max(0,(penaltyUntil-System.nanoTime()/1000000L+999)/1000);
                 state.put("penaltySeconds",penalty).put("dodgePenaltySeconds",penalty);
@@ -189,7 +224,8 @@ final class Demo {
                         .put("second","FILL").put("icon",new int[]{7,12,16,29}[i])
                         .put("leader",guestLeader==i).put("manage",guestLeader==-1?"demo-"+i:""));
                 }
-                state.put("invites",invites).put("queue",queue).put("first",first).put("second",second).put("members",members);
+                state.put("invites",invites).put("queue",queue).put("first",first).put("second",second).put("third",third).put("members",members);
+                if(queue==480 && phase.equals("Lobby"))state.put("quickSlots",quickSlots).put("quickPartySize",1);
                 if(phase.equals("Lobby"))state.put("partyType",partyType).put("canChangePrivacy",guestLeader==-1);
                 if(queue==400 || queue==420 || queue==440){
                     state.put("priorityRoles",new JSONArray().put("JUNGLE").put("UTILITY"));

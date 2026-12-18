@@ -6,6 +6,22 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LeagueDemoTest {
+    @Test public void swiftplayUsesLobbySelectionsAndSkipsDraft() throws Exception {
+        Demo demo=new Demo("{champions:[{id:103,name:'Ahri'}]}","{}");
+        demo.send("lobby",480,null);
+        assertEquals(2,demo.send("state",null,null).getJSONArray("quickSlots").length());
+        demo.send("quickSlot",0,new JSONObject().put("field","championId").put("value",22));
+        assertEquals(22,demo.send("state",null,null).getJSONArray("quickSlots").getJSONObject(0).getInt("championId"));
+        demo.send("accept",null,null);
+        assertEquals("InProgress",demo.send("state",null,null).getString("phase"));
+    }
+    @Test public void classicKeepsItsOwnRosterAndPreferences() throws Exception {
+        Demo demo=new Demo("{champions:[]}","{}","{champions:[{id:60001,name:'Annie'}],spells:[]}");
+        demo.send("lobby",4310,null);
+        demo.send("classicRoles",new JSONArray().put("TOP").put("MIDDLE").put("JUNGLE"),null);
+        assertEquals("JUNGLE",demo.send("state",null,null).getString("third"));
+        assertEquals(60001,demo.send("catalog",null,null).getJSONArray("champions").getJSONObject(0).getInt("id"));
+    }
     @Test public void demoFavoritesIncludeOffRoleChampions() throws Exception {
         Demo demo=new Demo("{}","{}");
         JSONObject favorites=demo.send("championFavorites",null,null).getJSONObject("favorites");

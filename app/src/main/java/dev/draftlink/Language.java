@@ -14,6 +14,21 @@ final class Language {
     private static org.json.JSONObject runeNames;
     private static final Map<String,String> words=new HashMap<>();
     static {
+        words.put("Selecciones de Swiftplay","Swiftplay selections");
+        words.put("Elige campeón y posición antes de buscar partida.","Choose your champion and position before queueing.");
+        words.put("Configura los campeones en el cliente de League.","Configure champions in the League client.");
+        words.put("Cambiar posición","Change position");
+        words.put("Cambiar hechizo D","Change D spell");
+        words.put("Cambiar hechizo F","Change F spell");
+        words.put("Campeones elegidos antes de buscar","Champions selected before queueing");
+        words.put("Selección y catálogo de la versión clásica","Classic selection and roster");
+        words.put("Ajustar aviso permanente","Configure persistent notification");
+        words.put("Permiso de notificaciones","Notification permission");
+        words.put("Permite las notificaciones para recibir los avisos de partida.","Allow notifications to receive match alerts.");
+        words.put("Versión clásica de League of Legends.","Classic version of League of Legends.");
+        words.put("Runas y maestrías en el cliente Classic","Runes and masteries in the Classic client");
+        words.put("Mantiene una conexión local con el PC para recibir avisos de partida. Android requiere un servicio visible. Puedes ajustar su aviso permanente desde las opciones de notificaciones. Puede aumentar el consumo de batería.",
+            "Keeps a local PC connection for match alerts. Android requires a visible service. You can configure its persistent notification in notification settings. Battery use may increase.");
         words.put("Organiza tu equipo y busca partida.","Organize your team and find a match.");
         words.put("Tu equipo","Your team");
         words.put("Intercambios","Swaps");

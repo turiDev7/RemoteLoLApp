@@ -292,6 +292,7 @@ public final class ValorantActivity extends Activity {
             radar.addView(clockText,new FrameLayout.LayoutParams(-1,dp(62),Gravity.CENTER));
             action("Cancelar búsqueda",false,()->send("valCancel",null,null,null));
             action("Colección de aspectos",false,this::collection);
+            if(demo==null)action("Ajustar aviso permanente",false,()->ValorantAlerts.watchNotificationSettings(this));
         }else{
             info.setText(Language.t("Organiza tu equipo y busca partida."));
             JSONArray queues=data.optJSONArray("queues");
