@@ -56,7 +56,7 @@ final class Language {
             "Autoaceptar partidas|Automatically accept matches\nAutoaceptando partida…|Automatically accepting match…\n"+
             "¡Partida encontrada!|Match found!\nHay una confirmación de partida disponible.|A match confirmation is available.\n"+
             "Partida aceptada|Match accepted\nLa confirmación se ha enviado.|The confirmation was sent.\n"+
-            "Selección de campeón|Champion select\nHas entrado en la selección de campeón.|You have entered champion select.\n"+
+            "Selección de campeón|Champ Select\nHas entrado en la selección de campeón.|You have entered champion select.\n"+
             "En partida|In game\nPartida en curso|Match in progress\nModos de juego|Game modes\nCompetitivo|Competitive\n"+
             "Preselección|Hover\n"+
             "Modos estándar|Standard modes\nCombate a muerte|Deathmatch\nModos alternativos|Alternative modes\nOtros modos|Other modes\n"+

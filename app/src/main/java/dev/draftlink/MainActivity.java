@@ -20,7 +20,7 @@ public class MainActivity extends Activity {
     private CheckBox autoAccept;
     private final java.util.ArrayDeque<Runnable> waiting=new java.util.ArrayDeque<>();
     private TextView status, info;
-    private LinearLayout headerRow;
+    private AppHeader headerRow;
     private Bridge bridge;
     private String game="";
     private boolean reconnectAttempted;
@@ -239,6 +239,8 @@ public class MainActivity extends Activity {
     }
     private void clear() {
         placeAutoAccept(false);
+        headerRow.setCompact(false);
+        panel.setPadding(dp(16),dp(20),dp(16),dp(14));
         root.setBackgroundColor(Rift.INK);
         headerRow.setBackgroundColor(Rift.INK);
         headerRow.setVisibility(View.VISIBLE);
@@ -1138,7 +1140,14 @@ public class MainActivity extends Activity {
         if(!phase.equals(currentPhase))((ScrollView)panel.getParent()).scrollTo(0,0);
         currentPhase=phase;
         if(!phase.equals("ChampSelect"))catalog=null;
-        headerRow.setVisibility(phase.equals("ChampSelect") && demo==null?View.GONE:View.VISIBLE);
+        boolean selecting=phase.equals("ChampSelect");
+        headerRow.setVisibility(View.VISIBLE);
+        headerRow.setCompact(selecting);
+        if(selecting){
+            autoAccept.setVisibility(View.GONE);
+            panel.setPadding(dp(8),dp(4),dp(8),dp(4));
+            info.setVisibility(View.GONE);
+        }
         status.setTextSize(phase.equals("ChampSelect")?21:34);
         if(!phase.equals("ReadyCheck"))dismissReady();
         status.setText(phase);
@@ -1202,7 +1211,7 @@ public class MainActivity extends Activity {
                 section("Partida en curso");
                 break;
             case "ChampSelect":
-                status.setText(Language.t("Selección"));
+                status.setText(Language.t("Selección de campeón"));
                 draftHeader(state);
                 incomingSwaps(state);
                 Runnable dodge=()->Rift.skin(
@@ -1211,16 +1220,16 @@ public class MainActivity extends Activity {
                     .setPositiveButton(Language.t("Salir"),(d,i)->request("dodge",null,null))
                     .setNegativeButton(Language.t("Volver"),null).show());
                 LinearLayout tools=new LinearLayout(this);
-                tools.addView(control("Champ Select Chat",Rift.GOLD,this::showChat),new LinearLayout.LayoutParams(0,dp(42),1));
+                tools.addView(draftControl("Champ Select Chat",Rift.GOLD,this::showChat),new LinearLayout.LayoutParams(0,dp(36),1));
                 if(demo==null && state.optJSONObject("banTeams")!=null)
-                    tools.addView(control(Language.t("Vetos"),Rift.GOLD,()->showDraftBans(state)),new LinearLayout.LayoutParams(0,dp(42),1));
-                tools.addView(control("Dodge",Rift.GOLD,dodge),new LinearLayout.LayoutParams(0,dp(42),1));
+                    tools.addView(draftControl(Language.t("Vetos"),Rift.GOLD,()->showDraftBans(state)),new LinearLayout.LayoutParams(0,dp(36),1));
+                tools.addView(draftControl("Dodge",Rift.GOLD,dodge),new LinearLayout.LayoutParams(0,dp(36),1));
                 add(tools);
                 draft(state);
                 break;
             default:section("Esperando al cliente de League…");
         }
-        if(!phase.equals("Lobby"))
+        if(!phase.equals("Lobby") && !selecting)
             button(demo==null?"Desconectar":"Salir de la demo",this::pairing).setTextSize(12);
     }
 
@@ -1237,8 +1246,8 @@ public class MainActivity extends Activity {
         LinearLayout row=new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setBackground(Rift.frame(Rift.INK,0xff397680,dp(1)));
-        row.setPadding(dp(12),dp(8),dp(12),dp(8));
-        row.addView(Rift.text(this,label,18,Rift.GOLD),new LinearLayout.LayoutParams(0,-2,1));
+        row.setPadding(dp(12),dp(4),dp(12),dp(4));
+        row.addView(Rift.text(this,label,16,Rift.GOLD),new LinearLayout.LayoutParams(0,-2,1));
         if(demo!=null){
             TextView simulate=Rift.text(this,"⇄",24,Rift.BLUE);
             simulate.setGravity(Gravity.CENTER);
@@ -1333,7 +1342,7 @@ public class MainActivity extends Activity {
             ScrollView scroll=(ScrollView)panel.getParent();
             int available=scroll.getHeight()-v.getTop()-dp(27)-panel.getPaddingBottom()-dp(10);
             if(available<=0)return;
-            int height=Math.max(dp(52),Math.min(dp(112),available/count));
+            int height=Math.max(dp(36),Math.min(dp(100),available/count));
             if(rows.get(0).getLayoutParams().height==height)return;
             v.post(()->{
                 for(LinearLayout row:rows){
@@ -1527,12 +1536,18 @@ public class MainActivity extends Activity {
         Rift.buttonStyle(t,color==Rift.BLUE);
         t.setOnClickListener(v->onClick.run());return t;
     }
+    private TextView draftControl(String name,int color,Runnable onClick){
+        TextView t=control(name,color,onClick);
+        t.setBackground(ConnectionStyle.background(this,color==Rift.BLUE));
+        t.setTextSize(13);
+        return t;
+    }
     private void draftDock(JSONObject state,JSONArray champs,String turn,int id){
         boolean ban=turn.equals("ban");
         if(ban||turn.equals("pick")||turn.equals("intent")){
             int hover=state.optInt("hover");
             LinearLayout buttons=new LinearLayout(this);
-            TextView open=control(hover>0?"⌄  Cambiar":ban?"⌄   Elegir campeón para banear":"⌄   Elegir campeón",Rift.GOLD,()->
+            TextView open=draftControl(hover>0?"⌄  Cambiar":ban?"⌄   Elegir campeón para banear":"⌄   Elegir campeón",Rift.GOLD,()->
                 Picker.show(this,ban?"Banear":"Elegir campeón",champs,true,ban,c->{
                     if(latest!=null && latest.optInt("actionId")==id && turn.equals(latest.optString("turn")))
                         request("hover",c.optInt("id"),id);
@@ -1541,23 +1556,23 @@ public class MainActivity extends Activity {
             if(hover>0){
                 ImageView portrait=Rift.image(this,"champion",hover%60000);
                 portrait.setContentDescription(Picker.name(champs,hover));
-                buttons.addView(portrait,dp(46),dp(46));
+                buttons.addView(portrait,dp(38),dp(38));
             }
-            buttons.addView(open,new LinearLayout.LayoutParams(0,dp(46),1));
+            buttons.addView(open,new LinearLayout.LayoutParams(0,dp(38),1));
             if(hover>0 && !turn.equals("intent")){
-                TextView lock=control((ban?"Banear ":"Fijar ")+Picker.name(champs,hover),Rift.BLUE,()->request(turn,hover,id));
-                buttons.addView(lock,new LinearLayout.LayoutParams(0,dp(46),1.6f));
+                TextView lock=draftControl((ban?"Banear ":"Fijar ")+Picker.name(champs,hover),Rift.BLUE,()->request(turn,hover,id));
+                buttons.addView(lock,new LinearLayout.LayoutParams(0,dp(38),1.6f));
             }
             dock.addView(buttons);
         }
         LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(6),dp(6),dp(6),dp(8));
+        bar.setPadding(dp(6),dp(3),dp(6),dp(4));
         JSONObject page=state.optJSONObject("page");
-        TextView pages=control((page==null?"Runas":page.optString("name"))+"  ▾",Rift.IVORY,()->request("pages",false,null));
-        bar.addView(pages,new LinearLayout.LayoutParams(0,dp(44),1));
-        TextView pencil=control("✎",Rift.GOLD,()->request("pages",true,null));
+        TextView pages=draftControl((page==null?"Runas":page.optString("name"))+"  ▾",Rift.IVORY,()->request("pages",false,null));
+        bar.addView(pages,new LinearLayout.LayoutParams(0,dp(38),1));
+        TextView pencil=draftControl("✎",Rift.GOLD,()->request("pages",true,null));
         pencil.setTextSize(25);pencil.setContentDescription(Language.t("Editar página de runas"));
-        bar.addView(pencil,dp(46),dp(44));
+        bar.addView(pencil,dp(38),dp(38));
         JSONArray choices=catalog.optJSONArray("spells"), active=state.optJSONArray("spells");
         for(int i=0;i<2;i++){
             int slot=i,spell=active==null?0:active.optInt(i);
@@ -1566,7 +1581,7 @@ public class MainActivity extends Activity {
             image.setContentDescription((i==0?"D · ":"F · ")+Picker.name(choices,spell));
             image.setOnClickListener(v->Picker.show(this,"Cambiar hechizo",choices,false,
                 item->request("spell",slot,item.optInt("id"))));
-            bar.addView(image,dp(52),dp(52));
+            bar.addView(image,dp(38),dp(38));
         }
         dock.addView(bar);
     }

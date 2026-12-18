@@ -10,12 +10,17 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 final class AppHeader extends LinearLayout {
+    private final ImageButton github;
+    private final LinearLayout brand;
+    private final TextView title;
+    private final android.view.View flag;
+    private boolean compact;
     AppHeader(Context context,Runnable languageChanged){
         super(context);
         setGravity(Gravity.CENTER_VERTICAL);
         setPadding(dp(16),dp(10),dp(16),dp(8));
         setBackgroundColor(Rift.INK);
-        ImageButton github=new ImageButton(context);
+        github=new ImageButton(context);
         github.setImageResource(R.drawable.ic_github);
         github.setScaleType(android.widget.ImageView.ScaleType.CENTER);
         github.setBackgroundColor(android.graphics.Color.TRANSPARENT);
@@ -29,15 +34,29 @@ final class AppHeader extends LinearLayout {
         });
         addView(github,dp(48),dp(48));
         addView(new MenuAccent(context,Rift.GOLD,false),new LayoutParams(0,dp(8),1));
-        LinearLayout brand=new LinearLayout(context);
+        brand=new LinearLayout(context);
         brand.setOrientation(VERTICAL);brand.setGravity(Gravity.CENTER);
         brand.addView(new MenuAccent(context,Rift.BLUE,true),dp(20),dp(20));
-        TextView title=Rift.text(context,"REMOTEQUEUE",21,Rift.GOLD);
+        title=Rift.text(context,"REMOTEQUEUE",21,Rift.GOLD);
         title.setLetterSpacing(.10f);title.setGravity(Gravity.CENTER);
         title.setPadding(dp(3),0,dp(3),0);brand.addView(title,-2,-2);
         addView(brand,-2,-2);
         addView(new MenuAccent(context,Rift.GOLD,false),new LayoutParams(0,dp(8),1));
-        addView(Language.flagButton(context,languageChanged),dp(48),dp(38));
+        flag=Language.flagButton(context,languageChanged);
+        addView(flag,dp(48),dp(38));
+    }
+    void setCompact(boolean value){
+        if(compact==value)return;
+        compact=value;
+        setPadding(dp(16),dp(value?3:10),dp(16),dp(value?3:8));
+        github.getLayoutParams().width=dp(value?40:48);
+        github.getLayoutParams().height=dp(value?36:48);
+        brand.getChildAt(0).getLayoutParams().width=dp(value?12:20);
+        brand.getChildAt(0).getLayoutParams().height=dp(value?12:20);
+        title.setTextSize(value?17:21);
+        flag.getLayoutParams().width=dp(value?40:48);
+        flag.getLayoutParams().height=dp(value?32:38);
+        requestLayout();
     }
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
 }
