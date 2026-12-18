@@ -21,6 +21,7 @@ final class Demo {
     private int pickOrder=1;
     private int enemyTurn;
     private boolean autoAccept;
+    private long autoAcceptAt;
     private final java.util.List<Integer> lobbyGuests=new java.util.ArrayList<>(java.util.Arrays.asList(0,1,2,3));
     private int guestLeader=-1;
     private final JSONArray chat=new JSONArray();
@@ -39,7 +40,10 @@ final class Demo {
     private void resetLobbyMembers(){
         lobbyGuests.clear();lobbyGuests.addAll(java.util.Arrays.asList(0,1,2,3));guestLeader=-1;
     }
-    synchronized void setAutoAccept(boolean enabled){autoAccept=enabled;}
+    synchronized void setAutoAccept(boolean enabled){
+        if(autoAccept!=enabled)autoAcceptAt=0;
+        autoAccept=enabled;
+    }
     private void swap(boolean role,int target){
         if(role){String old=positions[0];positions[0]=positions[target];positions[target]=old;}
         else {int old=pickOrders[0];pickOrders[0]=pickOrders[target];pickOrders[target]=old;pickOrder=pickOrders[0];}
@@ -159,8 +163,12 @@ final class Demo {
                         swap(false,i);orderSwaps[i]="AVAILABLE";
                     }
                 }
-                if(phase.equals("Matchmaking") && System.nanoTime()/1000000L-started>3500){phase="ReadyCheck";started=System.nanoTime()/1000000L;}
-                if(phase.equals("ReadyCheck") && autoAccept){phase="ChampSelect";started=System.nanoTime()/1000000L;}
+                long now=System.nanoTime()/1000000L;
+                if(phase.equals("Matchmaking") && now-started>3500){phase="ReadyCheck";started=now;autoAcceptAt=0;}
+                if(phase.equals("ReadyCheck") && autoAccept){
+                    if(autoAcceptAt==0)autoAcceptAt=now+java.util.concurrent.ThreadLocalRandom.current().nextLong(1000,2001);
+                    if(now>=autoAcceptAt){phase="ChampSelect";started=now;autoAcceptAt=0;}
+                }else autoAcceptAt=0;
                 if(phase.equals("ChampSelect") && turn.equals("intent") && System.nanoTime()/1000000L-started>15000){
                     turn="pick";started=System.nanoTime()/1000000L;
                 }

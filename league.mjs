@@ -1,6 +1,7 @@
 import {catalog,loadPages,savePage,createPage,friends} from './loadout.mjs'
 import https from 'node:https'
 import {readFileSync} from 'node:fs'
+import {randomInt} from 'node:crypto'
 
 export function league(method, path, body, binary=false) {
   const file = process.env.LEAGUE_LOCKFILE || 'C:/Riot Games/League of Legends/lockfile'
@@ -94,8 +95,10 @@ function draftProgress(session,actions){
 let pendingPick=null
 let benchSwapTime=0,benchSwapGame=''
 let autoAcceptRequest=null
+let autoAcceptGeneration=0
+const waitForAccept=()=>new Promise(resolve=>setTimeout(resolve,randomInt(1000,2001)))
 // Keep checking on the PC while the paired device has enabled auto-accept.
-export function createAutoAccept(api,{schedule=setTimeout,cancel=clearTimeout}={}){
+export function createAutoAccept(api,{schedule=setTimeout,cancel=clearTimeout,wait=waitForAccept}={}){
   let enabled=false,timer=null,running=false
   const tick=async()=>{
     timer=null
@@ -103,7 +106,7 @@ export function createAutoAccept(api,{schedule=setTimeout,cancel=clearTimeout}={
     running=true
     let delay=350
     try{
-      const result=await execute(api,{action:'autoAccept'})
+      const result=await execute(api,{action:'autoAccept'},{wait})
       if(result.phase==='ReadyCheck' && !result.accepted)delay=250
     }catch{delay=300}
     finally{
@@ -115,6 +118,7 @@ export function createAutoAccept(api,{schedule=setTimeout,cancel=clearTimeout}={
   return {
     setEnabled(value){
       enabled=value===true
+      if(!enabled)autoAcceptGeneration++
       if(timer!==null){cancel(timer);timer=null}
       if(enabled && !running)void tick()
     }
@@ -182,7 +186,8 @@ export function championFavorites(grid){
   return favorites
 }
 
-export async function execute(api,{action,a,b}) {
+export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
+  const generation=autoAcceptGeneration
   const get=path=>api('GET',path)
   const post=(path,data)=>api('POST',path,data)
 
@@ -201,6 +206,14 @@ export async function execute(api,{action,a,b}) {
       const pending=check.state==='InProgress' && (!check.playerResponse || ['None','Pending'].includes(check.playerResponse))
       const readyPhase=pending?'ReadyCheck':phase
       if(action==='autoAccept' && pending){
+        await wait()
+        if(generation!==autoAcceptGeneration)return {phase:readyPhase,pending:false}
+        const currentPhase=await get('/lol-gameflow/v1/gameflow-phase')
+        if(!['ReadyCheck','Lobby','Matchmaking'].includes(currentPhase))return {phase:currentPhase,pending:false}
+        const current=await get('/lol-matchmaking/v1/ready-check')
+        if(generation!==autoAcceptGeneration || current?.state!=='InProgress' ||
+          (current.playerResponse && !['None','Pending'].includes(current.playerResponse)))
+          return {phase:currentPhase,pending:false,...(current?.playerResponse==='Accepted'?{accepted:true}:{})}
         await post('/lol-matchmaking/v1/ready-check/accept')
         return {phase:readyPhase,pending:false,sent:true}
       }

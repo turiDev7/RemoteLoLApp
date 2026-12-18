@@ -64,7 +64,7 @@ test('accept a ready check before gameflow changes and retry transient client fa
     if(++posts===1)throw Error('League HTTP 503')
     return null
   }
-  const monitor=createAutoAccept(api,{schedule:cb=>{scheduled=cb;return 1},cancel:()=>{scheduled=null}})
+  const monitor=createAutoAccept(api,{wait:async()=>{},schedule:cb=>{scheduled=cb;return 1},cancel:()=>{scheduled=null}})
   monitor.setEnabled(true)
   await new Promise(resolve=>setImmediate(resolve))
   assert.equal(posts,1)
@@ -84,6 +84,7 @@ test('PC auto-accept retries blocked requests until the client confirms, and sto
     return null
   }
   const monitor=createAutoAccept(api,{
+    wait:async()=>{},
     schedule:callback=>{scheduled=callback;return 1},
     cancel:()=>{scheduled=null}
   })
@@ -213,14 +214,49 @@ test('auto-accepts a pending ready check once across concurrent requests and ret
     response='Accepted'
     return null
   }
-  await assert.rejects(execute(api,{action:'autoAccept'}))
+  const options={wait:async()=>{}}
+  await assert.rejects(execute(api,{action:'autoAccept'},options))
   fail=false
-  const results=await Promise.all([execute(api,{action:'autoAccept'}),execute(api,{action:'autoAccept'})])
+  const results=await Promise.all([execute(api,{action:'autoAccept'},options),execute(api,{action:'autoAccept'},options)])
   assert.ok(results.every(r=>r.sent))
   assert.equal(posts,2)
   assert.equal((await execute(api,{action:'autoAccept'})).accepted,true)
   assert.equal(posts,2)
   assert.deepEqual(await execute(async()=> 'Lobby',{action:'autoAccept'}),{phase:'Lobby',pending:false})
+})
+
+test('auto-accept waits and rechecks the ready check before sending',async()=>{
+  let release,started,check={state:'InProgress',playerResponse:'Pending'},posts=0
+  const waiting=new Promise(resolve=>{started=resolve})
+  const wait=()=>new Promise(resolve=>{release=resolve;started()})
+  const api=async(method,path)=>{
+    if(path.endsWith('gameflow-phase'))return 'ReadyCheck'
+    if(method==='GET')return check
+    posts++
+  }
+  const result=execute(api,{action:'autoAccept'},{wait})
+  await waiting
+  assert.equal(posts,0)
+  check={state:'InProgress',playerResponse:'Accepted'}
+  release()
+  assert.equal((await result).accepted,true)
+  assert.equal(posts,0)
+})
+
+test('disabling auto-accept cancels a pending delay',async()=>{
+  let release,started,posts=0
+  const waiting=new Promise(resolve=>{started=resolve})
+  const monitor=createAutoAccept(async(method,path)=>{
+    if(path.endsWith('gameflow-phase'))return 'ReadyCheck'
+    if(method==='GET')return {state:'InProgress',playerResponse:'Pending'}
+    posts++
+  },{wait:()=>new Promise(resolve=>{release=resolve;started()})})
+  monitor.setEnabled(true)
+  await waiting
+  monitor.setEnabled(false)
+  release()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(posts,0)
 })
 
 test('only expose display fields for lobby members',async()=>{

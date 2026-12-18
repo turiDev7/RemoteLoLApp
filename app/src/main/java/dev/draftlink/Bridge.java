@@ -161,7 +161,7 @@ final class Bridge {
             http.setInstanceFollowRedirects(false);
             boolean notification="notification".equals(b);
             http.setConnectTimeout(notification?2000:action.equals("ping")?1500:3500);
-            http.setReadTimeout(notification?3500:action.equals("ping")?2500:action.startsWith("val")?22000:6500);
+            http.setReadTimeout(notification?3500:action.equals("ping")?2500:action.startsWith("val")?22000:action.equals("autoAccept")?12000:6500);
             http.setRequestMethod("POST");
             http.setDoOutput(true);
             http.setRequestProperty("Authorization", "Bearer " + token);
