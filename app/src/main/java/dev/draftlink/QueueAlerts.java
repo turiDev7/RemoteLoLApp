@@ -12,7 +12,6 @@ public final class QueueAlerts extends Service {
     private static QueueAlerts active;
     private static final java.util.concurrent.ExecutorService offerWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private String previousPhase="";
-    private volatile boolean accepted;
     private Bridge lastClient;
     private boolean found;
     private final Handler timer=new Handler(Looper.getMainLooper());
@@ -109,6 +108,9 @@ public final class QueueAlerts extends Service {
         notifications=getSystemService(NotificationManager.class);
         Language.init(this);
         notifications.cancel(40);
+        notifications.cancel(41);
+        notifications.cancel(43);
+        notifications.cancel(45);
         ensureChannels(this);
         if(!running){running=true;timer.post(tick);}
     }
@@ -168,8 +170,8 @@ public final class QueueAlerts extends Service {
     private void poll(){
         Bridge client=connection;
         if(!running)return;
-        if(client==null){lastClient=null;accepted=false;found=false;clearOffer();timer.postDelayed(tick,1200);return;}
-        if(lastClient!=client){lastClient=client;accepted=false;found=false;clearOffer();}
+        if(client==null){lastClient=null;found=false;clearOffer();timer.postDelayed(tick,1200);return;}
+        if(lastClient!=client){lastClient=client;found=false;clearOffer();}
         worker.execute(()->{
             JSONObject state=null;
             boolean didAccept=false;
@@ -185,11 +187,11 @@ public final class QueueAlerts extends Service {
                 if(result!=null && result.has("phase")){
                     String phase=result.optString("phase");
                     if(result.optBoolean("pending") && autoAccept(this))kickAutoAccept(this);
-                    if(!phase.equals("ReadyCheck")){accepted=false;found=false;}
+                    if(!phase.equals("ReadyCheck"))found=false;
                     if(result.optBoolean("pending") && !found){found=true;showFound();}
                     if(sent || result.optBoolean("accepted"))notifyAccepted(this);
                     if(phase.equals("ChampSelect") && !previousPhase.equals(phase))showChampSelect();
-                    if(!phase.equals("ChampSelect") && previousPhase.equals("ChampSelect"))notifications.cancel(43);
+                    if(!phase.equals("ChampSelect") && !phase.equals(previousPhase))notifications.cancel(43);
                     previousPhase=phase;
                     if(!result.optBoolean("pending"))handled=false;
                     if(result.optBoolean("pending") && !autoAccept(this) && !responding && !handled){
@@ -203,9 +205,15 @@ public final class QueueAlerts extends Service {
 
     static void notifyAccepted(Context context){
         QueueAlerts service=active;
-        if(service==null || service.accepted)return;
-        service.accepted=true;
-        service.notice(45,"Partida aceptada","La confirmación se ha enviado.");
+        if(service==null){
+            NotificationManager manager=context.getSystemService(NotificationManager.class);
+            manager.cancel(41);
+            manager.cancel(45);
+            return;
+        }
+        service.handled=true;
+        service.clearOffer();
+        service.notifications.cancel(45);
     }
 
     private void notice(int id,String title,String message){
