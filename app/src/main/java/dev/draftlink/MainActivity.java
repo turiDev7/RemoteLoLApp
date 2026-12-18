@@ -42,6 +42,23 @@ public class MainActivity extends Activity {
     private long draftDeadline;
     private final DraftCountdown countdown=new DraftCountdown();
     private long draftDuration;
+    private final DraftCountdown penaltyClock=new DraftCountdown();
+    private long penaltyDeadline;
+    private boolean penaltyDodge,penaltySeen;
+    private AlertDialog penaltyDialog;
+    private TextView penaltyDialogTime,penaltyNotice;
+    private final Runnable tickPenalty=new Runnable(){
+        public void run(){
+            long seconds=penaltyRemaining();
+            if(penaltyDialogTime!=null)penaltyDialogTime.setText(formatPenalty(seconds));
+            if(penaltyNotice!=null)penaltyNotice.setText(penaltyTitle()+" · "+formatPenalty(seconds));
+            if(seconds==0){
+                if(penaltyDialog!=null)penaltyDialog.dismiss();
+                return;
+            }
+            if(visible)timer.postDelayed(this,250);
+        }
+    };
     private TextView draftClock;
     private ProgressBar draftProgressBar;
     private final java.util.ArrayList<TextView> pickClocks=new java.util.ArrayList<>();
@@ -200,6 +217,8 @@ public class MainActivity extends Activity {
         generation++;
         header.setVisibility(View.VISIBLE);status.setTextSize(34);
         currentPhase=""; queueStart=0; dismissReady();
+        penaltyClock.clear();penaltyDeadline=0;penaltySeen=false;penaltyDodge=false;penaltyNotice=null;
+        timer.removeCallbacks(tickPenalty);if(penaltyDialog!=null)penaltyDialog.dismiss();
         stateFailures=0;
         timer.removeCallbacks(poll);
         Bridge closing=bridge;
@@ -393,13 +412,14 @@ public class MainActivity extends Activity {
         }
         timer.removeCallbacks(retryConnection);
         timer.removeCallbacks(tickDraftClock);timer.post(tickDraftClock);
+        timer.removeCallbacks(tickPenalty);timer.post(tickPenalty);
         if(bridge==null && demo==null)timer.post(retryConnection);
         if(demo!=null || game.equals("lol"))poll.run();
         else if(bridge!=null && game.equals("valorant"))chooseGame();
         if(chatDialog!=null && chatDialog.isShowing())timer.post(chatPoll);
     }
-    public void onPause() { visible=false; QueueAlerts.inApp=false; if(updates!=null)updates.pause(); timer.removeCallbacks(poll);timer.removeCallbacks(chatPoll);timer.removeCallbacks(retryConnection);timer.removeCallbacks(tickDraftClock); super.onPause(); }
-    public void onDestroy() { stopAlerts(); timer.removeCallbacks(chatPoll); if(chatDialog!=null)chatDialog.dismiss(); generation++; if(updates!=null)updates.close(); worker.shutdownNow(); super.onDestroy(); }
+    public void onPause() { visible=false; QueueAlerts.inApp=false; if(updates!=null)updates.pause(); timer.removeCallbacks(poll);timer.removeCallbacks(chatPoll);timer.removeCallbacks(retryConnection);timer.removeCallbacks(tickDraftClock);timer.removeCallbacks(tickPenalty); super.onPause(); }
+    public void onDestroy() { stopAlerts(); timer.removeCallbacks(chatPoll); timer.removeCallbacks(tickPenalty); if(chatDialog!=null)chatDialog.dismiss(); if(penaltyDialog!=null)penaltyDialog.dismiss(); generation++; if(updates!=null)updates.close(); worker.shutdownNow(); super.onDestroy(); }
 
     private void request(String action, Object a, Object b) {
         if (bridge == null && demo == null) return;
@@ -484,6 +504,7 @@ public class MainActivity extends Activity {
                             item->request("skin",item.optInt("id"),a));
                     } else pages(data.optJSONArray("pages"),Boolean.TRUE.equals(a),data.optBoolean("canCreate",true));
                 } else if (read) {
+                    updatePenalty(data);
                     if(data.optString("phase").equals("ChampSelect")){
                         long remaining=data.has("remainingMs")?Math.max(0,data.optLong("remainingMs")-data.optLong("timerAgeMs",0)):-1;
                         String turnKey=data.optString("draftId")+":"+data.optString("draftStage");
@@ -502,6 +523,7 @@ public class MainActivity extends Activity {
                     }
                     if(!data.optString("phase").equals("ChampSelect") && chatDialog!=null)chatDialog.dismiss();
                     String signature=data.toString()+(draftDeadline>0?":timed":"")+
+                        (penaltyRemaining()>0?":penalty:"+penaltyDodge:"")+
                         (QueueAlerts.autoFailed?":autoRetry":"");
                     if (!previous.equals(signature)) {
                         previous = signature;
@@ -867,7 +889,58 @@ public class MainActivity extends Activity {
         dialog.getWindow().setLayout(-1,-2);
         dialog.getWindow().setGravity(Gravity.BOTTOM);
     }
+    private long penaltyRemaining(){
+        return Math.max(0,(penaltyDeadline-SystemClock.elapsedRealtime()+999)/1000);
+    }
+    private String formatPenalty(long seconds){
+        return seconds>=3600?String.format(java.util.Locale.ROOT,"%d:%02d:%02d",seconds/3600,(seconds/60)%60,seconds%60):
+            String.format(java.util.Locale.ROOT,"%02d:%02d",seconds/60,seconds%60);
+    }
+    private String penaltyTitle(){
+        return Language.t(penaltyDodge?"Dodge reciente":"Penalización de cola");
+    }
+    private void updatePenalty(JSONObject state){
+        if(!state.has("penaltySeconds"))return;
+        long seconds=state.optLong("penaltySeconds");
+        long dodge=state.optLong("dodgePenaltySeconds");
+        state.remove("penaltySeconds");state.remove("dodgePenaltySeconds");
+        long old=penaltyDeadline;
+        boolean wasDodge=penaltyDodge;
+        if(seconds<=0 && dodge<=0){
+            penaltyClock.clear();penaltyDeadline=0;penaltyDodge=false;penaltySeen=false;
+            if(penaltyDialog!=null)penaltyDialog.dismiss();
+            timer.removeCallbacks(tickPenalty);return;
+        }
+        penaltyDodge=dodge>0;
+        penaltyDeadline=penaltyClock.update("queue",(dodge>0?dodge:seconds)*1000,SystemClock.elapsedRealtime());
+        if(old==0 || penaltyDeadline>old+3000 || wasDodge!=penaltyDodge)penaltySeen=false;
+        if(visible && penaltyRemaining()>0){
+            if(!penaltySeen)showPenalty();
+            timer.removeCallbacks(tickPenalty);timer.post(tickPenalty);
+        }
+    }
+    private void showPenalty(){
+        if(penaltyRemaining()==0 || (penaltyDialog!=null && penaltyDialog.isShowing()))return;
+        penaltySeen=true;
+        LinearLayout box=new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);box.setGravity(Gravity.CENTER);
+        box.setPadding(dp(20),dp(12),dp(20),dp(16));
+        TextView message=Rift.text(this,Language.t(penaltyDodge?
+            "Has dodgeado recientemente. Espera antes de buscar otra partida.":
+            "Espera antes de buscar otra partida."),16,Rift.IVORY);
+        message.setGravity(Gravity.CENTER);box.addView(message);
+        penaltyDialogTime=Rift.text(this,formatPenalty(penaltyRemaining()),32,Rift.GOLD);
+        penaltyDialogTime.setGravity(Gravity.CENTER);box.addView(penaltyDialogTime);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(penaltyTitle()).setView(box)
+            .setPositiveButton("OK",null).create();
+        penaltyDialog=dialog;
+        dialog.setOnDismissListener(d->{
+            if(penaltyDialog==dialog){penaltyDialog=null;penaltyDialogTime=null;}
+        });
+        dialog.show();Rift.skin(dialog);
+    }
     private void render(JSONObject state) {
+        penaltyNotice=null;
         draftClock=null;
         draftProgressBar=null;
         pickClocks.clear();
@@ -880,11 +953,9 @@ public class MainActivity extends Activity {
         status.setTextSize(phase.equals("ChampSelect")?21:34);
         if(!phase.equals("ReadyCheck"))dismissReady();
         status.setText(phase);
-        int penalty=state.optInt("penaltySeconds");
-        if(penalty>0){
-            TextView notice=Rift.text(this,Language.t("Penalización activa")+" · "+
-                String.format(java.util.Locale.ROOT,"%d:%02d",penalty/60,penalty%60),16,Rift.GOLD);
-            notice.setGravity(Gravity.CENTER);add(notice);
+        if(penaltyRemaining()>0){
+            penaltyNotice=control(penaltyTitle()+" · "+formatPenalty(penaltyRemaining()),Rift.GOLD,this::showPenalty);
+            add(penaltyNotice);
         }
         switch(phase){
             case "None":modes(false);return;
@@ -903,7 +974,10 @@ public class MainActivity extends Activity {
                     .setPositiveButton(Language.t("Salir"),(d,i)->request("leave",null,null)).setNegativeButton(Language.t("Volver"),null).show()));
                 spacer();
                 if(queues[mode]==-1)button("Iniciar práctica",()->request("practice",null,null));
-                else button("Buscar partida",()->request("search",null,null));
+                else {
+                    Button search=button("Buscar partida",()->request("search",null,null));
+                    search.setEnabled(!penaltyDodge || penaltyRemaining()==0);
+                }
                 break;
             case "Matchmaking":case "ReadyCheck":
                 status.setText(Language.t("Buscando partida"));

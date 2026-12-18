@@ -13,6 +13,10 @@ final class Language {
     private static org.json.JSONObject runeNames;
     private static final Map<String,String> words=new HashMap<>();
     static {
+        words.put("Dodge reciente","Recent dodge");
+        words.put("Penalización de cola","Queue penalty");
+        words.put("Has dodgeado recientemente. Espera antes de buscar otra partida.","You recently dodged. Wait before searching for another match.");
+        words.put("Espera antes de buscar otra partida.","Wait before searching for another match.");
         words.put("Partidas en la Grieta del Invocador.","Matches on Summoner’s Rift.");
         words.put("Partidas en Classic Rift.","Classic Rift matches.");
         words.put("Combate en el Abismo de los Lamentos.","Fight in the Howling Abyss.");

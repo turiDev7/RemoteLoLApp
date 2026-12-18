@@ -6,6 +6,14 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LeagueDemoTest {
+    @Test public void dodgeSimulatesQueueWait() throws Exception {
+        Demo demo=new Demo("{}","{}");
+        demo.send("practice",null,null);
+        demo.send("dodge",null,null);
+        JSONObject state=demo.send("state",null,null);
+        assertTrue(state.getInt("dodgePenaltySeconds")>0);
+        assertTrue(demo.send("search",null,null).has("error"));
+    }
     @Test public void draftProvidesBothTeamsAndSupportsSwaps() throws Exception {
         Demo demo=new Demo("{}", "{}");
         demo.send("practice",null,null);

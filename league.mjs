@@ -240,9 +240,17 @@ export async function execute(api,{action,a,b}) {
     if(['None','Lobby'].includes(phase))state.invites=await pending(get).catch(()=>[])
     if(['None','Lobby','Matchmaking','ChampSelect'].includes(phase)){
       const search=await get('/lol-matchmaking/v1/search').catch(()=>null)
-      const remaining=Math.max(0,...(Array.isArray(search?.errors)?search.errors:[])
-        .map(e=>Number(e.penaltyTimeRemaining)).filter(Number.isFinite))
-      if(remaining>0)state.penaltySeconds=remaining
+      if(search){
+        const errors=Array.isArray(search.errors)?search.errors:[]
+        const priority=search.lowPriorityData
+        const seconds=x=>Number.isFinite(Number(x))?Math.max(0,Number(x)):0
+        const dodge=Math.max(
+          /dodge/i.test(priority?.reason || '')?seconds(priority?.penaltyTimeRemaining):0,
+          ...errors.filter(e=>/dodge/i.test(e?.errorType || '')).map(e=>seconds(e?.penaltyTimeRemaining)))
+        const remaining=Math.max(dodge,...errors.map(e=>seconds(e?.penaltyTimeRemaining)))
+        state.penaltySeconds=Math.ceil(remaining)
+        state.dodgePenaltySeconds=Math.ceil(dodge)
+      }
     }
     if(phase==='Lobby'){
       const room=await get(lobby)

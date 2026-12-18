@@ -5,6 +5,7 @@ import org.json.*;
 final class Demo {
     private String phase="Lobby",turn="ban";
     private long started;
+    private long penaltyUntil;
     private int champion,ban,hover,skin,queue=400,pageId=1;
     private int[] spells={14,4};
     private String first="MIDDLE",second="TOP";
@@ -61,10 +62,13 @@ final class Demo {
                 int index=(Integer)a;
                 if(spells[1-index]==(Integer)b)spells[1-index]=spells[index];
                 spells[index]=(Integer)b;break;
-            case "search":phase="Matchmaking";started=System.nanoTime()/1000000L;break;
+            case "search":
+                if(System.nanoTime()/1000000L<penaltyUntil)return new JSONObject().put("error","Penalización de cola");
+                phase="Matchmaking";started=System.nanoTime()/1000000L;break;
             case "cancel":case "decline":phase="Lobby";break;
             case "practice":case "accept":phase="ChampSelect";started=System.nanoTime()/1000000L;break;
             case "dodge":
+                penaltyUntil=System.nanoTime()/1000000L+360000;
                 phase="Lobby";turn="ban";champion=ban=hover=skin=0;
                 java.util.Arrays.fill(positionSwaps,"AVAILABLE");
                 java.util.Arrays.fill(orderSwaps,"AVAILABLE");
@@ -126,6 +130,8 @@ final class Demo {
                     enemyTurn=(enemyTurn+1)%3;started=System.nanoTime()/1000000L;
                 }
                 JSONObject state=new JSONObject().put("phase",phase).put("turn",turn).put("actionId",turn.equals("ban")?1:2);
+                int penalty=(int)Math.max(0,(penaltyUntil-System.nanoTime()/1000000L+999)/1000);
+                state.put("penaltySeconds",penalty).put("dodgePenaltySeconds",penalty);
                 JSONArray members=new JSONArray().put(new JSONObject().put("name",Language.t("Tú"))
                     .put("leader",true).put("first",first).put("second",second).put("icon",29));
                 String[] names={"Luna#EUW","Draco#MID","Raptor","Scuttle Crab"};

@@ -69,6 +69,20 @@ test('dodge only leaves during champion select',async()=>{
     {method:'DELETE',path:'/lol-lobby/v2/lobby',body:undefined})
   await assert.rejects(execute(fake('InProgress'),{action:'dodge'}))
 })
+test('reports dodge waits from search errors and priority data',async()=>{
+  const api=async(_,path)=>{
+    if(path.endsWith('gameflow-phase'))return 'None'
+    if(path.endsWith('/search'))return {errors:[{errorType:'QUEUE_DODGE',penaltyTimeRemaining:29.2}],
+      lowPriorityData:{reason:'LeaverBusted',penaltyTimeRemaining:90}}
+    return []
+  }
+  const state=await execute(api,{action:'state'})
+  assert.equal(state.penaltySeconds,30)
+  assert.equal(state.dodgePenaltySeconds,30)
+  const priority=async(_,path)=>path.endsWith('gameflow-phase')?'None':
+    path.endsWith('/search')?{errors:[],lowPriorityData:{reason:'QueueDodge',penaltyTimeRemaining:360}}:[]
+  assert.equal((await execute(priority,{action:'state'})).dodgePenaltySeconds,360)
+})
 function fake(phase){
   return async(method,path,body)=>{
     if(method!=='GET') return {method,path,body}
