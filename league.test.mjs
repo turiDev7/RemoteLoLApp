@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {execute,createAutoAccept,championFavorites,updateQuickSlot} from './league.mjs'
+import {execute,createAutoAccept,championFavorites,updateQuickSlot,equippedPage} from './league.mjs'
+
+test('equipped rune page uses the current page name, including system pages',async()=>{
+  assert.deepEqual(await equippedPage(async()=>({id:0,name:'Recomendada'})),{id:0,name:'Recomendada'})
+  assert.deepEqual(await equippedPage(async path=>path.endsWith('currentpage')?{id:7,name:''}:
+    [{id:6,name:'Otra'},{id:7,name:'Mi página'}]),{id:7,name:'Mi página'})
+  assert.deepEqual(await equippedPage(async path=>path.endsWith('currentpage')?null:
+    [{id:4,name:'Activa',isActive:true}]),{id:4,name:'Activa'})
+  assert.equal(await equippedPage(async()=>{throw Error('offline')}),null)
+})
 
 test('Swiftplay edits slots independently and keeps distinct spells and positions',()=>{
   const slots=[{championId:22,positionPreference:'BOTTOM',spell1:4,spell2:21},

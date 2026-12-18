@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
     private Demo demo;
     private boolean demoMenu, valorantPreview;
     private boolean demoBackgroundAlerts;
+    private LeagueAlertPhase.Kind demoAlertKind=LeagueAlertPhase.Kind.NONE;
     private JSONObject catalog;
     private JSONObject referenceCatalog=new JSONObject();
     private long catalogRetryAt;
@@ -304,6 +305,7 @@ public class MainActivity extends Activity {
         bridge = null;
         if(updates!=null)updates.disconnected();
         game="";
+        if(demo!=null){QueueAlerts.demoNotice(this,LeagueAlertPhase.Kind.NONE);demoAlertKind=LeagueAlertPhase.Kind.NONE;}
         demo=null;
         catalog=null; latest=null; waiting.clear();
         busy = false;
@@ -384,7 +386,8 @@ public class MainActivity extends Activity {
         if(n==7 && grants.length>0 && grants[0]==0) scan();
         else if(n==12){if(updates!=null)updates.permissionResult();}
         else if(n==19){
-            if(grants.length>0 && grants[0]==0 && game.equals("lol") && demo==null && bridge!=null)enableBackgroundAlerts();
+            if(grants.length>0 && grants[0]==0 && demo!=null){demoBackgroundAlerts=true;previous="";}
+            else if(grants.length>0 && grants[0]==0 && game.equals("lol") && bridge!=null)enableBackgroundAlerts();
             else Rift.skin(new AlertDialog.Builder(this).setTitle(Language.t("Permiso de notificaciones"))
                 .setMessage(Language.t("Permite las notificaciones para recibir los avisos de partida."))
                 .setNegativeButton(Language.t("Cancelar"),null)
@@ -553,11 +556,18 @@ public class MainActivity extends Activity {
         boolean enabled=demo!=null?demoBackgroundAlerts:QueueAlerts.backgroundEnabled(this);
         AlertDialog.Builder dialog=new AlertDialog.Builder(this)
             .setTitle(Language.t("Avisos en segundo plano"))
-            .setMessage(Language.t("Mantiene una conexión local con el PC para recibir avisos de partida. Android requiere un servicio visible. Puedes ajustar su aviso permanente desde las opciones de notificaciones. Puede aumentar el consumo de batería.")+
+            .setMessage(Language.t("Recibe avisos de partida y selección de campeón mientras Android mantenga la app activa. El sistema puede suspender los avisos en segundo plano.")+
                 (demo!=null?"\n\n"+Language.t("Demo · Acción simulada"):""))
             .setPositiveButton(Language.t(enabled?"Detener avisos":"Activar avisos"),(d,w)->{
                 previous="";
-                if(demo!=null){demoBackgroundAlerts=!enabled;return;}
+                if(demo!=null){
+                    if(!enabled && Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
+                        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},19);return;
+                    }
+                    demoBackgroundAlerts=!enabled;
+                    if(enabled){QueueAlerts.demoNotice(this,LeagueAlertPhase.Kind.NONE);demoAlertKind=LeagueAlertPhase.Kind.NONE;}
+                    return;
+                }
                 if(enabled){
                     QueueAlerts.setBackgroundEnabled(this,false);QueueAlerts.stopBackground(this);return;
                 }
@@ -594,7 +604,7 @@ public class MainActivity extends Activity {
         if(chatDialog!=null && chatDialog.isShowing())timer.post(chatPoll);
     }
     public void onPause() { visible=false; QueueAlerts.inApp=false; if(updates!=null)updates.pause(); timer.removeCallbacks(checkConnection);timer.removeCallbacks(poll);timer.removeCallbacks(chatPoll);timer.removeCallbacks(retryConnection);timer.removeCallbacks(tickDraftClock);timer.removeCallbacks(tickPenalty); super.onPause(); }
-    public void onDestroy() { stopAlerts(); timer.removeCallbacks(chatPoll); timer.removeCallbacks(tickPenalty); if(chatDialog!=null)chatDialog.dismiss(); if(penaltyDialog!=null)penaltyDialog.dismiss(); generation++; if(updates!=null)updates.close(); worker.shutdownNow(); super.onDestroy(); }
+    public void onDestroy() { stopAlerts(); if(demo!=null)QueueAlerts.demoNotice(this,LeagueAlertPhase.Kind.NONE); timer.removeCallbacks(chatPoll); timer.removeCallbacks(tickPenalty); if(chatDialog!=null)chatDialog.dismiss(); if(penaltyDialog!=null)penaltyDialog.dismiss(); generation++; if(updates!=null)updates.close(); worker.shutdownNow(); super.onDestroy(); }
 
     private void request(String action, Object a, Object b) {
         if (bridge == null && demo == null) return;
@@ -1372,6 +1382,10 @@ public class MainActivity extends Activity {
         pickClocks.clear();
         clear();
         String phase=state.optString("phase");
+        if(demo!=null && demoBackgroundAlerts){
+            LeagueAlertPhase.Kind kind=LeagueAlertPhase.forPhase(phase,true);
+            if(kind!=demoAlertKind){QueueAlerts.demoNotice(this,kind);demoAlertKind=kind;}
+        }
         if(!phase.equals(currentPhase))((ScrollView)panel.getParent()).scrollTo(0,0);
         currentPhase=phase;
         if(!phase.equals("ChampSelect")){
@@ -1404,12 +1418,6 @@ public class MainActivity extends Activity {
                 background.setGravity(Gravity.CENTER);background.setPadding(0,dp(4),0,dp(8));
                 background.setOnClickListener(v->backgroundAlertSettings());
                 add(background);
-                if(demo==null && QueueAlerts.backgroundEnabled(this)){
-                    TextView channel=Rift.text(this,Language.t("Ajustar aviso permanente"),12,Rift.GOLD);
-                    channel.setGravity(Gravity.CENTER);
-                    channel.setOnClickListener(v->QueueAlerts.backgroundNotificationSettings(this));
-                    add(channel);
-                }
                 lobbyModeCard();
                 if(state.has("quickSlots"))quickLobby(state,state.optJSONArray("quickSlots"));
                 else if(group[mode]==0 && queues[mode]!=480)lobbyPositions(state);
@@ -1892,7 +1900,8 @@ public class MainActivity extends Activity {
             bar.addView(note,new LinearLayout.LayoutParams(0,dp(38),1));
         }else{
             JSONObject page=state.optJSONObject("page");
-            TextView pages=draftControl((page==null?"Runas":page.optString("name"))+"  ▾",Rift.IVORY,()->request("pages",false,null));
+            String pageName=page==null?"":page.optString("name","").trim();
+            TextView pages=draftControl((pageName.isEmpty()?Language.t("Página equipada sin nombre"):pageName)+"  ▾",Rift.IVORY,()->request("pages",false,null));
             bar.addView(pages,new LinearLayout.LayoutParams(0,dp(38),1));
             TextView pencil=draftControl("✎",Rift.GOLD,()->request("pages",true,null));
             pencil.setTextSize(25);pencil.setContentDescription(Language.t("Editar página de runas"));

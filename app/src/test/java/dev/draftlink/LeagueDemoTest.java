@@ -6,6 +6,13 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LeagueDemoTest {
+    @Test public void demoReportsTheEquippedRunePage() throws Exception {
+        Demo demo=new Demo("{}","{}");
+        demo.send("practice",null,null);
+        assertEquals("Valor · Superior",demo.send("state",null,null).getJSONObject("page").getString("name"));
+        demo.send("runes",2,null);
+        assertEquals("Precisión · ADC",demo.send("state",null,null).getJSONObject("page").getString("name"));
+    }
     @Test public void swiftplayUsesLobbySelectionsAndSkipsDraft() throws Exception {
         Demo demo=new Demo("{champions:[{id:103,name:'Ahri'}]}","{}");
         demo.send("lobby",480,null);

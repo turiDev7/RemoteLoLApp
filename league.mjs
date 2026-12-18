@@ -227,6 +227,17 @@ export function championFavorites(grid){
   return favorites
 }
 
+export async function equippedPage(get){
+  const current=await get('/lol-perks/v1/currentpage').catch(()=>null)
+  if(current?.name?.trim())return {id:current.id,name:current.name}
+  const pages=await get('/lol-perks/v1/pages').catch(()=>[])
+  const list=Array.isArray(pages)?pages:[]
+  const selected=(current?.id!=null && list.find(p=>p.id===current.id)) ||
+    list.find(p=>p.current===true || p.isActive===true)
+  const page=selected || current
+  return page?{id:page.id,name:page.name||''}:null
+}
+
 export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
   const generation=autoAcceptGeneration
   const get=path=>api('GET',path)
@@ -371,8 +382,8 @@ export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
       }
       if(draftQueue.gameId===session.gameId && session.gameId!==undefined)state.queue=draftQueue.id
       if(state.queue===4310)state.classic=true
-      const page=state.classic?null:await get('/lol-perks/v1/currentpage').catch(()=>null)
-      if(page?.id) state.page={id:page.id,name:page.name}
+      const page=state.classic?null:await equippedPage(get)
+      if(page)state.page=page
       state.spells=[local?.spell1Id||0,local?.spell2Id||0]
       state.localCell=session.localPlayerCellId
       state.locked=locked?local.championId:0

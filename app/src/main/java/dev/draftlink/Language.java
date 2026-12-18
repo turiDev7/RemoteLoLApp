@@ -14,6 +14,9 @@ final class Language {
     private static org.json.JSONObject runeNames;
     private static final Map<String,String> words=new HashMap<>();
     static {
+        words.put("Página equipada sin nombre","Unnamed equipped page");
+        words.put("Recibe avisos de partida y selección de campeón mientras Android mantenga la app activa. El sistema puede suspender los avisos en segundo plano.",
+            "Receive match and champion select alerts while Android keeps the app active. The system may suspend background alerts.");
         words.put("El PC generó códigos nuevos. Vincula el móvil de nuevo.","The PC generated new codes. Pair the phone again.");
         words.put("Selecciones de Swiftplay","Swiftplay selections");
         words.put("Elige campeón y posición antes de buscar partida.","Choose your champion and position before queueing.");
