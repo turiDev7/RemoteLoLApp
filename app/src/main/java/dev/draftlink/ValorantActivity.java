@@ -37,6 +37,9 @@ public final class ValorantActivity extends Activity {
                 StringBuilder json=new StringBuilder();String line;
                 while((line=in.readLine())!=null)json.append(line);
                 demo=new ValorantDemo(json.toString());
+                try(java.util.Scanner roles=new java.util.Scanner(getAssets().open("valorant/agent-roles.json"),"UTF-8").useDelimiter("\\A")){
+                    demo.setAgentRoles(new JSONObject(roles.next()));
+                }
             }catch(Exception e){
                 Toast.makeText(this,Language.t("No se pudo cargar la demo."),Toast.LENGTH_LONG).show();
                 finish();return;
@@ -127,7 +130,7 @@ public final class ValorantActivity extends Activity {
                     " · "+(agent==null?Language.t("Sin elegir"):agent.optString("name"))+" · "+selectionState(p.optString("state")),16,Rift.IVORY);
                 if(agent!=null){ImageView icon=new ImageView(this);panel.addView(icon,dp(48),dp(48));load(icon,agent.optString("image"));}
             }
-            button("Elegir agente",()->picker("Agentes",agents,false,item->send("valSelect",item.optString("id"),null,null)));
+            button("Elegir agente",()->agentPicker(agents,item->send("valSelect",item.optString("id"),null,null)));
             JSONObject self=null;
             for(int i=0;team!=null && i<team.length();i++)if(team.optJSONObject(i).optString("id").equals(data.optString("self")))self=team.optJSONObject(i);
             if(self!=null && self.optString("state").equals("selected")){
@@ -403,31 +406,65 @@ public final class ValorantActivity extends Activity {
         for(int i=0;list!=null && i<list.length();i++)if(list.optJSONObject(i).optString("id").equalsIgnoreCase(id))return list.optJSONObject(i);
         return null;
     }
-    private void picker(String title,JSONArray items,boolean skins,Consumer<JSONObject> choose){
+    private String agentRoleLabel(String role){
+        switch(role){
+            case "Duelist":return "Duelista";
+            case "Initiator":return "Iniciador";
+            case "Controller":return "Controlador";
+            case "Sentinel":return "Centinela";
+            default:return "Todos";
+        }
+    }
+    private void agentPicker(JSONArray items,Consumer<JSONObject> choose){
         if(items==null)return;
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(8),dp(8),dp(8),0);root.setBackgroundColor(Rift.INK);
+        HorizontalScrollView strip=new HorizontalScrollView(this);
+        strip.setHorizontalScrollBarEnabled(false);
+        LinearLayout tabs=new LinearLayout(this);strip.addView(tabs);root.addView(strip);
         ListView list=new ListView(this);
-        list.setAdapter(new BaseAdapter(){
-            public int getCount(){return items.length();}
-            public Object getItem(int i){return items.optJSONObject(i);}
+        java.util.List<JSONObject> rows=ValorantAgents.filter(items,"");
+        BaseAdapter adapter=new BaseAdapter(){
+            public int getCount(){return rows.size();}
+            public Object getItem(int i){return rows.get(i);}
             public long getItemId(int i){return i;}
             public boolean areAllItemsEnabled(){return false;}
-            public boolean isEnabled(int i){return items.optJSONObject(i).optBoolean("available",true);}
+            public boolean isEnabled(int i){return rows.get(i).optBoolean("available",true);}
             public View getView(int i,View old,ViewGroup parent){
-                JSONObject item=items.optJSONObject(i);
+                JSONObject item=rows.get(i);
                 LinearLayout row=new LinearLayout(ValorantActivity.this);
                 row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(6),dp(8),dp(6));
                 ImageView image=new ImageView(ValorantActivity.this);
                 image.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 boolean available=item.optBoolean("available",true);
                 image.setAlpha(available?1f:.4f);
-                row.addView(image,dp(skins?112:64),dp(64));load(image,item.optString("image"));
-                TextView text=Rift.text(ValorantActivity.this,(!available?"🔒  ":"")+
-                    item.optString("name")+(item.optBoolean("equipped")?" ✓":""),16,Rift.IVORY);
-                text.setPadding(dp(8),0,0,0);row.addView(text);return row;
+                row.addView(image,dp(64),dp(64));load(image,item.optString("image"));
+                LinearLayout text=new LinearLayout(ValorantActivity.this);text.setOrientation(LinearLayout.VERTICAL);
+                text.setPadding(dp(8),0,0,0);
+                text.addView(Rift.text(ValorantActivity.this,(!available?"🔒  ":"")+item.optString("name"),16,Rift.IVORY));
+                String role=item.optString("role");
+                if(!role.isEmpty())text.addView(Rift.text(ValorantActivity.this,agentRoleLabel(role),13,Rift.GOLD));
+                row.addView(text);return row;
             }
-        });
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title).setView(list).setNegativeButton(Language.t("Cerrar"),null).show();
-        list.setOnItemClickListener((p,v,i,id)->{dialog.dismiss();choose.accept(items.optJSONObject(i));});
+        };
+        list.setAdapter(adapter);
+        root.addView(list,-1,Math.min(dp(420),getResources().getDisplayMetrics().heightPixels*55/100));
+        TextView[] buttons=new TextView[ValorantAgents.ROLES.length];
+        for(int i=0;i<buttons.length;i++){
+            final int index=i;
+            TextView tab=Rift.text(this,Language.t(agentRoleLabel(ValorantAgents.ROLES[i])),13,Rift.IVORY);
+            tab.setGravity(Gravity.CENTER);tab.setPadding(dp(8),0,dp(8),0);
+            Rift.buttonStyle(tab,i==0);buttons[i]=tab;
+            tabs.addView(tab,-2,dp(40));
+            tab.setOnClickListener(v->{
+                for(int j=0;j<buttons.length;j++)Rift.buttonStyle(buttons[j],j==index);
+                rows.clear();rows.addAll(ValorantAgents.filter(items,ValorantAgents.ROLES[index]));
+                adapter.notifyDataSetChanged();list.setSelection(0);
+            });
+        }
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(Language.t("Agentes")).setView(root)
+            .setNegativeButton(Language.t("Cerrar"),null).show();
+        list.setOnItemClickListener((p,v,i,id)->{dialog.dismiss();choose.accept(rows.get(i));});
         Rift.skin(dialog);
     }
     private void load(ImageView image,JSONObject item){

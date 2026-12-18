@@ -1,9 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {executeValorant,ownedSkinOptions,weaponCollection} from './valorant.mjs'
+import {executeValorant,ownedSkinOptions,weaponCollection,agentRole} from './valorant.mjs'
 
 const id='11111111-1111-1111-1111-111111111111'
 const partyId='22222222-2222-2222-2222-222222222222'
+test('maps agent roles independently of the catalog language',()=>{
+  assert.equal(agentRole({uuid:'DBE8757E-9E92-4ED4-B39F-9DFC589691D4',displayName:'Duelista'}),'Duelist')
+  assert.equal(agentRole({uuid:'1b47567f-8f7b-444b-aae3-b0c634622d10'}),'Initiator')
+  assert.equal(agentRole(null),'')
+})
 test('reads lobby and joins only the current party queue',async()=>{
   const calls=[]
   const session=async()=>({id,local:async()=>({}),remote:async(host,path,method='GET',body)=>{

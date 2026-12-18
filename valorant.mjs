@@ -6,6 +6,13 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const platform=Buffer.from(JSON.stringify({platformType:'PC',platformOS:'Windows',
   platformOSVersion:'10.0.19042.1.256.64bit',platformChipset:'Unknown'})).toString('base64')
 const fail=message=>{throw Error('Acción Valorant: '+message)}
+const agentRoles={
+  'dbe8757e-9e92-4ed4-b39f-9dfc589691d4':'Duelist',
+  '1b47567f-8f7b-444b-aae3-b0c634622d10':'Initiator',
+  '4ee40330-ecdd-4f2f-98a8-eb1243428373':'Controller',
+  '5fc02f99-4091-4486-a531-98459a3e95e9':'Sentinel'
+}
+export const agentRole=role=>agentRoles[role?.uuid?.toLowerCase()] || ''
 let cachedSession, sessionTime=0
 async function responseText(response,limit=8000000){
   if(Number(response.headers.get('content-length'))>limit)throw Error('Respuesta demasiado larga')
@@ -154,7 +161,7 @@ export async function executeValorant(command,sessionFactory=riotSession){
     const [agents,owned]=await Promise.all([catalog('agents'),entitlement(agentType)])
     const ids=new Set(owned.map(x=>x.ItemID?.toLowerCase()))
     return agents.filter(x=>x.isPlayableCharacter).map(x=>({id:x.uuid,name:x.displayName,
-      image:x.displayIcon,available:!!x.isBaseContent || ids.has(x.uuid.toLowerCase())}))
+      image:x.displayIcon,role:agentRole(x.role),available:!!x.isBaseContent || ids.has(x.uuid.toLowerCase())}))
   }
   const getLoadout=async()=>{
     const current=await missing(pd('/personalization/v3/players/'+id+'/playerloadout'))

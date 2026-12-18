@@ -13,6 +13,12 @@ final class ValorantDemo {
     private final LongSupplier clock;
 
     ValorantDemo(String json)throws JSONException{this(json,System::currentTimeMillis);}
+    void setAgentRoles(JSONObject roles)throws JSONException{
+        for(int i=0;i<agents.length();i++){
+            JSONObject agent=agents.getJSONObject(i);
+            agent.put("role",roles.optString(agent.optString("id")));
+        }
+    }
     ValorantDemo(String json,LongSupplier clock)throws JSONException{
         this.clock=clock;
         JSONObject catalog=new JSONObject(json);

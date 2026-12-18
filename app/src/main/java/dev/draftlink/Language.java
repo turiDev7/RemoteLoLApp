@@ -13,6 +13,10 @@ final class Language {
     private static org.json.JSONObject runeNames;
     private static final Map<String,String> words=new HashMap<>();
     static {
+        words.put("Duelista","Duelist");
+        words.put("Iniciador","Initiator");
+        words.put("Controlador","Controller");
+        words.put("Centinela","Sentinel");
         words.put("Dodge reciente","Recent dodge");
         words.put("Penalización de cola","Queue penalty");
         words.put("Has dodgeado recientemente. Espera antes de buscar otra partida.","You recently dodged. Wait before searching for another match.");
