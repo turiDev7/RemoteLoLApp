@@ -19,7 +19,7 @@ public class MainActivity extends Activity {
     private LinearLayout panel,dock;
     private CheckBox autoAccept;
     private final java.util.ArrayDeque<Runnable> waiting=new java.util.ArrayDeque<>();
-    private TextView header, status, info, lobbyExit;
+    private TextView header, status, info;
     private LinearLayout headerRow;
     private View languageButton;
     private boolean themedHeader;
@@ -145,12 +145,6 @@ public class MainActivity extends Activity {
         headerRow=new LinearLayout(this);
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
         headerRow.addView(header,new LinearLayout.LayoutParams(0,-2,1));
-        lobbyExit=Rift.text(this,"⇥",25,Rift.GOLD);
-        lobbyExit.setGravity(Gravity.CENTER);
-        lobbyExit.setContentDescription(Language.t("Salir de la sala"));
-        lobbyExit.setVisibility(View.GONE);
-        lobbyExit.setOnClickListener(v->confirmLeaveLobby());
-        headerRow.addView(lobbyExit,dp(44),dp(38));
         languageButton=Language.flagButton(this,this::refreshLanguage);
         headerRow.addView(languageButton,dp(56),dp(38));
         add(headerRow);
@@ -214,8 +208,7 @@ public class MainActivity extends Activity {
     }
     private void clear() {
         lobbyHeader(false);
-        lobbyExit.setVisibility(View.GONE);
-        status.setContentDescription(null);
+        status.setVisibility(View.VISIBLE);
         dock.setBackgroundColor(0xff020a13);
         dock.removeAllViews();panel.removeViews(3,panel.getChildCount()-3);
         View scroll=(View)panel.getParent();
@@ -225,7 +218,7 @@ public class MainActivity extends Activity {
         if(themedHeader==themed)return;
         themedHeader=themed;headerRow.removeAllViews();
         if(themed){
-            headerRow.addView(languageButton,dp(56),dp(38));
+            headerRow.addView(new View(this),dp(56),dp(38));
             headerRow.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
             LinearLayout mark=new LinearLayout(this);mark.setOrientation(LinearLayout.VERTICAL);
             mark.setGravity(Gravity.CENTER);
@@ -235,10 +228,9 @@ public class MainActivity extends Activity {
             brand.setPadding(dp(5),0,dp(5),0);mark.addView(brand,-2,-2);
             headerRow.addView(mark,-2,-2);
             headerRow.addView(new MenuAccent(this,Rift.GOLD,false),new LinearLayout.LayoutParams(0,dp(8),1));
-            headerRow.addView(lobbyExit,dp(44),dp(38));
+            headerRow.addView(languageButton,dp(56),dp(38));
         }else{
             headerRow.addView(header,new LinearLayout.LayoutParams(0,-2,1));
-            headerRow.addView(lobbyExit,dp(44),dp(38));
             headerRow.addView(languageButton,dp(56),dp(38));
         }
     }
@@ -952,24 +944,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(38),1);
             lp.rightMargin=dp(5);row.addView(chip,lp);
         }
-        TextView edit=Rift.text(this,"✎  "+Language.t("Editar"),13,Rift.GOLD);
-        edit.setGravity(Gravity.CENTER);
-        edit.setOnClickListener(v->positions(state,0,v));
-        row.addView(edit,dp(64),dp(40));
         group.addView(row);add(group);
-    }
-    private void lobbyHero(){
-        lobbyHeader(true);
-        String title=Language.t("Sala"),badge=demo==null?Language.t("En línea"):"Demo";
-        android.text.SpannableString styled=new android.text.SpannableString(title+"  \uFFFC");
-        styled.setSpan(new LobbyStatusSpan(badge,getResources().getDisplayMetrics().density),
-            styled.length()-1,styled.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        status.setText(styled);status.setContentDescription(title+", "+badge);
-        LinearLayout line=new LinearLayout(this);line.setGravity(Gravity.CENTER_VERTICAL);
-        line.addView(new MenuAccent(this,Rift.GOLD,false),dp(90),dp(8));
-        line.addView(new MenuAccent(this,Rift.GOLD,true),dp(12),dp(12));
-        line.addView(new MenuAccent(this,Rift.GOLD,false),dp(60),dp(8));
-        add(line);
     }
     private void lobbyModeCard(){
         LinearLayout card=new LinearLayout(this);card.setGravity(Gravity.CENTER_VERTICAL);
@@ -991,14 +966,14 @@ public class MainActivity extends Activity {
     }
     private void lobbyActions(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
-        TextView invite=Rift.text(this,"＋  Invitar a la sala",14,Rift.GOLD);
+        TextView leave=Rift.text(this,"⇥  "+Language.t("Salir de la sala"),14,Rift.GOLD);
+        leave.setGravity(Gravity.CENTER);leave.setOnClickListener(v->confirmLeaveLobby());
+        TextView invite=Rift.text(this,"＋  "+Language.t("Invitar a la sala"),14,Rift.GOLD);
         invite.setGravity(Gravity.CENTER);
         invite.setOnClickListener(v->request("friends",null,null));
-        TextView change=Rift.text(this,"⇄  Cambiar modo",14,Rift.GOLD);
-        change.setGravity(Gravity.CENTER);change.setOnClickListener(v->modes(true));
-        row.addView(invite,new LinearLayout.LayoutParams(0,dp(44),1));
+        row.addView(leave,new LinearLayout.LayoutParams(0,dp(44),1));
         row.addView(new MenuAccent(this,Rift.GOLD,true),dp(12),dp(20));
-        row.addView(change,new LinearLayout.LayoutParams(0,dp(44),1));
+        row.addView(invite,new LinearLayout.LayoutParams(0,dp(44),1));
         dock.addView(row,-1,-2);
     }
     private boolean priorityRole(JSONObject state,int role){
@@ -1118,9 +1093,8 @@ public class MainActivity extends Activity {
         switch(phase){
             case "None":modes(false);return;
             case "Lobby":
-                lobbyHero();
-                lobbyExit.setVisibility(View.VISIBLE);
-                lobbyExit.setContentDescription(Language.t("Salir de la sala"));
+                lobbyHeader(true);
+                status.setVisibility(View.GONE);
                 queueStart=0;
                 for(int i=0;i<queues.length;i++)if(queues[i]==state.optInt("queue"))mode=i;
                 lobbyModeCard();
@@ -1190,7 +1164,8 @@ public class MainActivity extends Activity {
                 break;
             default:section("Esperando al cliente de League…");
         }
-        button(demo==null?"Desconectar":"Salir de la demo",this::pairing).setTextSize(12);
+        if(!phase.equals("Lobby"))
+            button(demo==null?"Desconectar":"Salir de la demo",this::pairing).setTextSize(12);
     }
 
     private void draftHeader(JSONObject state){
