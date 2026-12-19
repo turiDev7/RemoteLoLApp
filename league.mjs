@@ -247,6 +247,32 @@ async function subsetChoices(get,session){
 }
 
 export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
+  if(action==='rank'){
+    const data=await api('GET','/lol-ranked/v1/current-ranked-stats')
+    const ranks=Object.entries(data?.queueMap || {}).filter(([key])=>['RANKED_SOLO_5x5','RANKED_FLEX_SR'].includes(key))
+      .map(([queue,r])=>({queue,tier:r.tier || '',division:r.division || '',points:r.leaguePoints ?? 0,
+        wins:r.wins ?? 0,losses:r.losses ?? 0}))
+    return {ranks}
+  }
+  if(action==='history'){
+    const start=Number.isSafeInteger(a) && a>=0 && a<=1000?a:0
+    const [self,data,champions]=await Promise.all([
+      api('GET','/lol-summoner/v1/current-summoner'),
+      api('GET','/lol-match-history/v1/products/lol/current-summoner/matches?begIndex='+start+'&endIndex='+(start+9)),
+      api('GET','/lol-game-data/assets/v1/champion-summary.json').catch(()=>[])])
+    const names=new Map((Array.isArray(champions)?champions:[]).map(c=>[c.id,c.name]))
+    const games=data?.games?.games || []
+    const matches=games.map(g=>{
+      const identity=g.participantIdentities?.find(p=>(self.puuid && p.player?.puuid===self.puuid) ||
+        (self.summonerId && p.player?.summonerId===self.summonerId))
+      const p=g.participants?.find(p=>p.participantId===identity?.participantId)
+      if(!p)return null
+      return {name:names.get(p.championId) || '#'+p.championId,mode:String(g.queueId || ''),date:g.gameCreation,
+        win:p.stats?.win ?? g.teams?.find(t=>t.teamId===p.teamId)?.win==='Win',
+        kills:p.stats?.kills ?? 0,deaths:p.stats?.deaths ?? 0,assists:p.stats?.assists ?? 0}
+    }).filter(Boolean)
+    return {matches,next:start+games.length,hasMore:games.length===10}
+  }
   const generation=autoAcceptGeneration
   const get=path=>api('GET',path)
   const post=(path,data)=>api('POST',path,data)

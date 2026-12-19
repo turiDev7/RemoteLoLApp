@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {executeValorant,ownedSkinOptions,weaponCollection,agentRole,valorantMember,valorantMap} from './valorant.mjs'
+import {executeValorant,ownedSkinOptions,weaponCollection,agentRole,valorantMember,valorantMap,valorantHistoryView} from './valorant.mjs'
 
 const id='11111111-1111-1111-1111-111111111111'
 const partyId='22222222-2222-2222-2222-222222222222'
@@ -133,4 +133,20 @@ test('rejects invalid agent and invite identifiers',async()=>{
   const session=async()=>({id,local:async()=>({}),remote:async()=>{throw Error('Unexpected request')}})
   await assert.rejects(executeValorant({action:'valSelect',a:'../bad'},session),/Agente inválido/)
   await assert.rejects(executeValorant({action:'valInvite',a:'../bad'},session),/Amigo inválido/)
+})
+
+test('reads the current competitive tier and rating',async()=>{
+  const session=async()=>({id,remote:async(_,path)=>path.includes('competitiveupdates')?
+    {Matches:[{TierAfterUpdate:14,RankedRatingAfterUpdate:42}]}:{QueueSkills:{competitive:{CompetitiveTier:14}}}})
+  assert.deepEqual(await executeValorant({action:'valRank'},session),{ranks:[{queue:'competitive',tier:'14',division:'',points:42}]})
+})
+
+test('history uses the local player and preserves unavailable results',()=>{
+  const entry={QueueID:'competitive',GameStartTime:123}
+  const details={MatchInfo:{MapID:'/Game/Maps/Ascent/Ascent'},Players:[{Subject:id,CharacterID:partyId,TeamID:'Blue',Stats:{Kills:4,Deaths:2,Assists:1}}],
+    Teams:[{TeamID:'Blue',Won:false}]}
+  assert.deepEqual(valorantHistoryView(entry,details,[{uuid:partyId,displayName:'Sage'}],
+    [{mapUrl:'/Game/Maps/Ascent/Ascent',displayName:'Ascent'}],id),
+    {name:'Sage',map:'Ascent',mode:'competitive',date:123,win:false,kills:4,deaths:2,assists:1})
+  assert.equal(valorantHistoryView(entry,null,[],[],id).win,null)
 })

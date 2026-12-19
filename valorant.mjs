@@ -118,6 +118,15 @@ export function valorantMap(maps,id){
   const map=(maps || []).find(m=>[m.uuid,m.mapUrl].some(v=>typeof v==='string' && v.toLowerCase()===key))
   return map?{name:map.displayName,image:map.splash || map.listViewIcon || ''}:null
 }
+export function valorantHistoryView(entry,details,agents,maps,id){
+  const player=details?.Players?.find(p=>p.Subject===id)
+  const team=details?.Teams?.find(t=>t.TeamID===player?.TeamID)
+  const map=maps.find(m=>m.mapUrl?.toLowerCase()===details?.MatchInfo?.MapID?.toLowerCase())
+  const agent=agents.find(a=>a.uuid===player?.CharacterID)
+  return {name:agent?.displayName || '',map:map?.displayName || '',mode:entry.QueueID || '',date:entry.GameStartTime,
+    win:typeof team?.Won==='boolean'?team.Won:null,kills:player?.Stats?.Kills ?? null,
+    deaths:player?.Stats?.Deaths ?? null,assists:player?.Stats?.Assists ?? null}
+}
 const agentType='01bb38e1-da47-4e6a-9b3d-945fe4655707'
 const skinType='e7c63390-eda7-46e0-bb7a-a6abdacd2433'
 const chromaType='3ad1b2b2-acdb-4524-852f-954a76ddae0a'
@@ -170,6 +179,28 @@ export async function executeValorant(command,sessionFactory=riotSession){
   const glz=(path,method,body)=>remote('glz',path,method,body)
   const pd=(path,method,body)=>remote('pd',path,method,body)
   const safeId=x=>typeof x==='string' && uuid.test(x)
+  if(action==='valRank'){
+    const [mmr,updates]=await Promise.all([
+      pd('/mmr/v1/players/'+id),
+      pd('/mmr/v1/players/'+id+'/competitiveupdates?startIndex=0&endIndex=0&queue=competitive').catch(()=>null)])
+    const latest=updates?.Matches?.[0] || mmr?.LatestCompetitiveUpdate
+    const tier=mmr?.QueueSkills?.competitive?.CompetitiveTier ?? latest?.TierAfterUpdate ?? 0
+    const raw=latest?.TierAfterUpdate===tier?latest?.RankedRatingAfterUpdate:null
+    return {ranks:[{queue:'competitive',tier:String(tier),division:'',
+      points:Number.isFinite(raw)?(tier<24?raw%100:raw):null}]}
+  }
+  if(action==='valHistory'){
+    const start=Number.isSafeInteger(a) && a>=0 && a<=1000?a:0
+    const history=await pd('/match-history/v1/history/'+id+'?startIndex='+start+'&endIndex='+(start+4))
+    const entries=Array.isArray(history?.History)?history.History:[]
+    const [agents,maps]=await Promise.all([catalog('agents').catch(()=>[]),catalog('maps').catch(()=>[])])
+    const matches=await Promise.all(entries.map(async entry=>{
+      const details=safeId(entry.MatchID)?await pd('/match-details/v1/matches/'+entry.MatchID).catch(()=>null):null
+      return valorantHistoryView(entry,details,agents,maps,id)
+    }))
+    const next=start+entries.length
+    return {matches,next,hasMore:entries.length>0 && next<(history.Total ?? next)}
+  }
   const missing=async promise=>{try{return await promise}catch(e){if(e.message==='Valorant HTTP 404')return null;throw e}}
   const preg=()=>missing(glz('/pregame/v1/players/'+id))
   const entitlement=async type=>{

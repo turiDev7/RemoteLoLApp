@@ -730,3 +730,19 @@ test('does not preselect before the local ban or after the pick is completed',as
   }
   await assert.rejects(execute(api,{action:'hover',a:103,b:-1}))
 })
+
+test('reads solo and flex rank and paginated personal history',async()=>{
+  const api=async(method,path)=>{
+    assert.equal(method,'GET')
+    if(path.endsWith('current-ranked-stats'))return {queueMap:{RANKED_SOLO_5x5:{tier:'GOLD',division:'II',leaguePoints:42,wins:4,losses:2},RANKED_TFT:{tier:'GOLD'}}}
+    if(path.endsWith('current-summoner'))return {puuid:'me'}
+    if(path.includes('/matches?')){
+      assert.match(path,/begIndex=10&endIndex=19/)
+      return {games:{games:[{gameCreation:123,queueId:420,participantIdentities:[{participantId:2,player:{puuid:'me'}}],
+        participants:[{participantId:2,championId:103,stats:{win:false,kills:2,deaths:3,assists:4}}]}]}}
+    }
+    return [{id:103,name:'Ahri'}]
+  }
+  assert.deepEqual((await execute(api,{action:'rank'})).ranks,[{queue:'RANKED_SOLO_5x5',tier:'GOLD',division:'II',points:42,wins:4,losses:2}])
+  assert.deepEqual(await execute(api,{action:'history',a:10}),{matches:[{name:'Ahri',mode:'420',date:123,win:false,kills:2,deaths:3,assists:4}],next:11,hasMore:false})
+})
