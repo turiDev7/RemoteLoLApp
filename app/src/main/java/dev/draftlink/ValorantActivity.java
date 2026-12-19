@@ -312,7 +312,6 @@ public final class ValorantActivity extends Activity {
             secondaryPair("Invitar amigos",this::invite,"Colección de aspectos",this::collection);
         }
         backLink();
-        if(phase.equals("lobby"))action("Diagnóstico de conexión",false,()->ConnectionDiagnostics.show(this,demo!=null,ConnectionMonitor::checkNow));
         if(phase.equals("lobby"))action("Historial y rango",false,()->HistoryActivity.open(this,true,demo!=null));
         if(demo==null && phase.equals("lobby"))action("Desconectar",false,this::disconnect);
     }

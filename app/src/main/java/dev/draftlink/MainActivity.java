@@ -1476,7 +1476,6 @@ public class MainActivity extends Activity {
                 LinearLayout footer=new LinearLayout(this);
                 footer.setPadding(dp(16),dp(4),dp(16),dp(8));
                 footer.addView(search,-1,dp(54));dock.addView(footer,-1,-2);
-                button("Diagnóstico de conexión",this::showDiagnostics);
                 button("Historial y rango",()->HistoryActivity.open(this,false,demo!=null));
                 break;
             case "Matchmaking":case "ReadyCheck":
