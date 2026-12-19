@@ -673,6 +673,7 @@ test('only equip an available skin for the currently locked champion',async()=>{
   const api=async(method,path,body)=>{
     if(method==='PATCH')return body
     if(path.endsWith('phase'))return 'ChampSelect'
+    if(path.endsWith('my-selection'))return {selectedSkinId:22000}
     if(path.endsWith('skin-ids'))return [22000,22001]
     if(path.endsWith('skins'))return [22000,22001,22002].map(id=>({id,championId:22,name:'Ashe'}))
     return {localPlayerCellId:1,myTeam:[{cellId:1,championId:22}],actions:[[{type:'pick',actorCellId:1,completed}]]}
@@ -697,6 +698,32 @@ test('expose chroma ownership and equip only owned chromas of the locked champio
   assert.deepEqual(skins[0].chromas.map(c=>c.available),[true,false])
   assert.deepEqual(await execute(api,{action:'skin',a:22001,b:22}),{selectedSkinId:22001})
   await assert.rejects(execute(api,{action:'skin',a:22002,b:22}))
+})
+
+test('offers chromas only for the equipped skin, including an equipped chroma',async()=>{
+  let selected=164000
+  const api=async(method,path,body)=>{
+    if(method==='PATCH')return body
+    if(path.endsWith('gameflow-phase'))return 'ChampSelect'
+    if(path.endsWith('my-selection'))return {selectedSkinId:selected}
+    if(path.endsWith('skin-ids'))return [164000,164002,164003]
+    if(path.endsWith('skin-carousel-skins'))return [
+      {id:164000,championId:164,isBase:true},
+      {id:164002,championId:164,chromas:[{id:164003}]},
+      {id:164010,championId:164,chromas:[{id:164011}]}]
+    if(path.endsWith('/session'))return {gameId:99201,localPlayerCellId:0,
+      myTeam:[{cellId:0,championId:164}],actions:[[{type:'pick',actorCellId:0,completed:true}]]}
+    return null
+  }
+  assert.equal((await execute(api,{action:'state'})).canChooseChroma,false)
+  await assert.rejects(execute(api,{action:'skin',a:164003,b:164}))
+  selected=164002
+  assert.equal((await execute(api,{action:'state'})).canChooseChroma,true)
+  assert.deepEqual(await execute(api,{action:'skin',a:164003,b:164}),{selectedSkinId:164003})
+  selected=164003
+  assert.equal((await execute(api,{action:'state'})).canChooseChroma,true)
+  selected=164010
+  assert.equal((await execute(api,{action:'state'})).canChooseChroma,false)
 })
 
 test('load chroma images only for the locked champion',async()=>{

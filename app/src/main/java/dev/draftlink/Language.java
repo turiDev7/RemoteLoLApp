@@ -14,6 +14,8 @@ final class Language {
     private static org.json.JSONObject runeNames;
     private static final Map<String,String> words=new HashMap<>();
     static {
+        words.put("Cambiar croma del aspecto equipado","Change equipped skin chroma");
+        words.put("El aspecto equipado no tiene cromas disponibles","The equipped skin has no available chromas");
         words.put("Tiempo de cola no disponible","Queue time unavailable");
         words.put("Cargando partida","Loading match");
         words.put("La partida está iniciándose","The match is starting");

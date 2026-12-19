@@ -88,6 +88,10 @@ async function wardrobe(get,id){
       name:c.name || c.description || 'Chroma '+c.id,colors:c.colors||[],
       available:!c.disabled && !!(ids?.includes?.(c.id) || c.unlocked || c.ownership?.owned)}))}))
 }
+function equippedSkin(skins,selected){
+  return skins.find(s=>s.id===selected || s.chromas.some(c=>c.id===selected))
+}
+let draftWardrobe={key:'',skins:null}
 const roles=['TOP','JUNGLE','MIDDLE','BOTTOM','UTILITY','FILL']
 // Champion select uses these aliases in team slot order.
 const draftAliases=['Gromp','Murk Wolf','Raptor','Krug','Scuttle Crab']
@@ -460,6 +464,19 @@ export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
       state.localCell=session.localPlayerCellId
       state.locked=locked?local.championId:0
       state.skin=local?.selectedSkinId||0
+      if(locked && action==='state'){
+        const selection=await get(draft+'/my-selection').catch(()=>null)
+        if(Number.isSafeInteger(selection?.selectedSkinId) && selection.selectedSkinId>0)
+          state.skin=selection.selectedSkinId
+        if(!state.skin)state.skin=local.championId*1000
+        const key=String(session.gameId ?? '')+':'+local.championId
+        if(!draftWardrobe.skins || draftWardrobe.key!==key){
+          try{draftWardrobe={key,skins:await wardrobe(get,local.championId)}}catch{}
+        }
+        const skin=equippedSkin(draftWardrobe.key===key && draftWardrobe.skins || [],state.skin)
+        if(skin)state.skinBase=skin.id
+        state.canChooseChroma=!!(skin?.available && skin.chromas.length)
+      }
       state.hover=intent?(pendingPick?.champion || local?.championPickIntent || 0):current?.championId || 0
       state.enemy=(session.theirTeam||[]).map(({cellId,championId})=>({cellId,championId}))
       const allies=new Set((session.myTeam||[]).map(p=>p.cellId))
@@ -627,9 +644,16 @@ export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
     if(locked && action==='chromaImage' && Number.isSafeInteger(a) &&
       a>=0 && Math.floor(a/1000)===local.championId)
       return api('GET','/lol-game-data/assets/v1/champion-chroma-images/'+local.championId+'/'+a+'.png',undefined,true)
-    if(locked && action==='skin' && b===local.championId && (await wardrobe(get,b)).some(s=>
-      (s.id===a && s.available) || (s.available && s.chromas.some(c=>c.id===a && c.available))))
-      return api('PATCH',draft+'/my-selection',{selectedSkinId:a})
+    if(locked && action==='skin' && b===local.championId){
+      const skins=await wardrobe(get,b)
+      const target=skins.find(s=>s.available && s.id===a)
+      if(target)return api('PATCH',draft+'/my-selection',{selectedSkinId:a})
+      const selection=await get(draft+'/my-selection').catch(()=>null)
+      const selected=selection?.selectedSkinId || local.selectedSkinId || local.championId*1000
+      const equipped=equippedSkin(skins,selected)
+      if(equipped?.available && equipped.chromas.some(c=>c.id===a && c.available))
+        return api('PATCH',draft+'/my-selection',{selectedSkinId:a})
+    }
     if(action==='pages') return loadPages(api)
     if(action==='savePage') return savePage(api,a,b)
     if(action==='createPage') return createPage(api,a,b)

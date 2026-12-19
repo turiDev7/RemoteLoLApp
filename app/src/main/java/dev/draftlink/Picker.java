@@ -116,14 +116,10 @@ final class Picker {
                 (active?"  ✓":""),16,Rift.IVORY);
             title.setPadding(16,12,16,12);title.setBackgroundColor(0xcc04111c);
             card.addView(title,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
-            JSONArray variantsList=skin.optJSONArray("chromas");
             rows.addView(card,-1,height);
-            if(available || (variantsList!=null && variantsList.length()>0))card.setOnClickListener(v->{
+            if(available)card.setOnClickListener(v->{
                 dialog.dismiss();
                 if(available && !isSelected(skin,selected))equip.accept(skin);
-                if(variantsList!=null && variantsList.length()>0)
-                    chromas(host,variantsList,skin,available,isSelected(skin,selected)?selected:skin.optInt("id"),
-                        skin.optInt("id")/1000,client,equip);
             });
         }
         dialog.show();Rift.skin(dialog);
@@ -134,6 +130,16 @@ final class Picker {
         JSONArray variants=skin.optJSONArray("chromas");
         for(int i=0;variants!=null && i<variants.length();i++)
             if(variants.optJSONObject(i).optInt("id")==selected)return true;
+        return false;
+    }
+    static boolean equippedChromas(Activity host,JSONArray skins,int selected,Bridge client,Consumer<JSONObject> equip){
+        for(JSONObject skin:availableFirst(skins)){
+            JSONArray variants=skin.optJSONArray("chromas");
+            if(skin.optBoolean("available",true) && isSelected(skin,selected) && variants!=null && variants.length()>0){
+                chromas(host,variants,skin,true,selected,skin.optInt("id")/1000,client,equip);
+                return true;
+            }
+        }
         return false;
     }
     private static final LruCache<Integer,Bitmap> chromaCache=new LruCache<>(32);

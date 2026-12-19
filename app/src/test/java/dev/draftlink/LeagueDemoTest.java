@@ -6,6 +6,26 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LeagueDemoTest {
+    @Test public void demoChromasFollowTheEquippedSkin() throws Exception {
+        long[] time={1000};
+        Demo demo=new Demo("{}","{\"164\":[{\"id\":164000},{\"id\":164002}]}","{}",()->time[0]);
+        demo.send("practice",null,null);
+        demo.send("ban",30,null);
+        time[0]+=6000;
+        for(int i=0;i<8;i++){
+            if("pick".equals(demo.send("state",null,null).optString("turn")))break;
+            time[0]+=2500;
+        }
+        demo.send("pick",164,null);
+        assertFalse(demo.send("state",null,null).optBoolean("canChooseChroma"));
+        assertTrue(demo.send("skin",164002,null).optBoolean("ok"));
+        assertTrue(demo.send("state",null,null).optBoolean("canChooseChroma"));
+        assertTrue(demo.send("skin",164003,null).optBoolean("ok"));
+        assertTrue(demo.send("state",null,null).optBoolean("canChooseChroma"));
+        assertTrue(demo.send("skin",164004,null).has("error"));
+        demo.send("skin",164000,null);
+        assertFalse(demo.send("state",null,null).optBoolean("canChooseChroma"));
+    }
     @Test public void demoMovesFromAramSelectionThroughLoadingIntoGame() throws Exception {
         long[] time={1000};
         Demo demo=new Demo("{}","{}","{}",()->time[0]);

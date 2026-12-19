@@ -58,6 +58,29 @@ final class Demo {
     private void resetLobbyMembers(){
         lobbyGuests.clear();lobbyGuests.addAll(java.util.Arrays.asList(0,1,2,3));guestLeader=-1;
     }
+    private JSONArray wardrobe() throws JSONException {
+        JSONArray source=skins.optJSONArray(String.valueOf(champion));
+        JSONArray result=source==null?new JSONArray():new JSONArray(source.toString());
+        if(champion==164)for(int i=0;i<result.length();i++){
+            JSONObject entry=result.getJSONObject(i);
+            if(entry.optInt("id")==164002)entry.put("chromas",new JSONArray()
+                .put(new JSONObject().put("id",164003).put("name","Tanzanita").put("available",true))
+                .put(new JSONObject().put("id",164004).put("name","Aguamarina").put("available",false))
+                .put(new JSONObject().put("id",164005).put("name","Obsidiana").put("available",true)));
+        }
+        return result;
+    }
+    private boolean equippedHasChromas() throws JSONException {
+        JSONArray list=wardrobe();
+        for(int i=0;i<list.length();i++){
+            JSONObject entry=list.getJSONObject(i);
+            JSONArray variants=entry.optJSONArray("chromas");
+            if(variants==null || variants.length()==0 || !entry.optBoolean("available",true))continue;
+            if(entry.optInt("id")==skin)return true;
+            for(int j=0;j<variants.length();j++)if(variants.getJSONObject(j).optInt("id")==skin)return true;
+        }
+        return false;
+    }
     synchronized void setAutoAccept(boolean enabled){
         if(autoAccept!=enabled)autoAcceptAt=0;
         autoAccept=enabled;
@@ -253,17 +276,27 @@ final class Demo {
                 }
                 if(queue==2400 || queue==450){int slot=0;for(int choice:ARAM_CHOICES)if(choice!=champion)bench[slot++]=choice;bench[2]=64;} break;
             case "skins":
-                JSONArray source=skins.optJSONArray(String.valueOf(champion));
-                JSONArray wardrobe=source==null?new JSONArray():new JSONArray(source.toString());
-                if(champion==164)for(int i=0;i<wardrobe.length();i++){
-                    JSONObject entry=wardrobe.getJSONObject(i);
-                    if(entry.optInt("id")==164002)entry.put("chromas",new JSONArray()
-                        .put(new JSONObject().put("id",164003).put("name","Tanzanita").put("available",true))
-                        .put(new JSONObject().put("id",164004).put("name","Aguamarina").put("available",false))
-                        .put(new JSONObject().put("id",164005).put("name","Obsidiana").put("available",true)));
+                return new JSONObject().put("skins",wardrobe());
+            case "skin":
+                if(!(a instanceof Integer) || champion==0)return new JSONObject().put("error","Acción no disponible");
+                boolean allowed=false;
+                JSONArray options=wardrobe();
+                for(int i=0;i<options.length();i++){
+                    JSONObject option=options.getJSONObject(i);
+                    if(!option.optBoolean("available",true))continue;
+                    if(option.optInt("id")==((Integer)a))allowed=true;
+                    JSONArray colors=option.optJSONArray("chromas");
+                    for(int j=0;colors!=null && j<colors.length();j++){
+                        JSONObject color=colors.getJSONObject(j);
+                        if(color.optInt("id")==((Integer)a) && color.optBoolean("available")){
+                            boolean sameSkin=option.optInt("id")==skin;
+                            for(int k=0;k<colors.length();k++)if(colors.getJSONObject(k).optInt("id")==skin)sameSkin=true;
+                            if(sameSkin)allowed=true;
+                        }
+                    }
                 }
-                return new JSONObject().put("skins",wardrobe);
-            case "skin":skin=(Integer)a;break;
+                if(!allowed)return new JSONObject().put("error","Acción no disponible");
+                skin=(Integer)a;break;
             case "state":
                 for(int i=1;i<5;i++){
                     long now=System.nanoTime()/1000000L;
@@ -327,6 +360,17 @@ final class Demo {
                 state.put("banTeams",new JSONObject().put("ally",allyBans).put("enemy",enemyBans));
                 state.put("locked",champion).put("skin",skin).put("page",pages.getJSONObject(pageId-1))
                     .put("spells",new JSONArray().put(spells[0]).put(spells[1])).put("hover",hover);
+                if(champion>0){
+                    state.put("canChooseChroma",equippedHasChromas());
+                    JSONArray skinOptions=wardrobe();
+                    for(int i=0;i<skinOptions.length();i++){
+                        JSONObject option=skinOptions.getJSONObject(i);
+                        JSONArray colors=option.optJSONArray("chromas");
+                        if(option.optInt("id")==skin)state.put("skinBase",skin);
+                        for(int j=0;colors!=null && j<colors.length();j++)
+                            if(colors.getJSONObject(j).optInt("id")==skin)state.put("skinBase",option.optInt("id"));
+                    }
+                }
                 int duration=turn.equals("intent")?6000:turn.equals("waiting")?DEMO_PICK_MS:30000;
                 state.put("localCell",0).put("draftStage",turn.equals("ban")?"ban":turn.equals("intent")?"planning":turn.equals("pick") || turn.equals("waiting")?"pick":"finalization")
                     .put("totalMs",turn.isEmpty()?0:duration)

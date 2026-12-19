@@ -741,6 +741,10 @@ public class MainActivity extends Activity {
                     } else if(action.equals("skins")){
                         JSONArray list=data.optJSONArray("skins");
                         if(list==null || list.length()==0)notice("No hay aspectos disponibles");
+                        else if(Boolean.TRUE.equals(b)){
+                            if(latest==null || !Picker.equippedChromas(this,list,latest.optInt("skin"),demo==null?bridge:null,
+                                item->request("skin",item.optInt("id"),a)))notice("El aspecto equipado no tiene cromas disponibles");
+                        }
                         else Picker.skins(this,list,artwork.optJSONArray(String.valueOf(a)),
                             latest==null?0:latest.optInt("skin"),demo==null?bridge:null,
                             item->request("skin",item.optInt("id"),a));
@@ -1688,8 +1692,10 @@ public class MainActivity extends Activity {
         draftDock(state,champs,turn,id);
         int locked=state.optInt("locked");
         if(locked>0){
-            String name=Picker.name(artwork.optJSONArray(String.valueOf(locked)),state.optInt("skin"));
+            String name=Picker.name(artwork.optJSONArray(String.valueOf(locked)),state.optInt("skinBase",state.optInt("skin")));
             button("Aspectos · "+(name.startsWith("#")?Picker.name(champs,locked):name),()->request("skins",locked,null));
+            if(state.optBoolean("canChooseChroma"))
+                button("Cambiar croma del aspecto equipado",()->request("skins",locked,true));
         }
         draftRoster(state,champs);
     }
