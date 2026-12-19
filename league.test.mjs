@@ -429,6 +429,21 @@ test('reports the first pick from the original pick order throughout the draft',
   session.benchEnabled=true
   assert.equal((await execute(api,{action:'state'})).firstPick,undefined)
 })
+
+test('follows game loading when the draft session disappears during the transition',async()=>{
+  let phases=0
+  const api=async(_,path)=>{
+    if(path.endsWith('gameflow-phase'))return ++phases===1?'ChampSelect':'GameStart'
+    if(path.endsWith('champ-select/v1/session'))throw Error('League HTTP 404')
+    return null
+  }
+  assert.deepEqual(await execute(api,{action:'state'}),{phase:'GameStart',turn:'',actionId:-1})
+  const stillDraft=async(_,path)=>{
+    if(path.endsWith('gameflow-phase'))return 'ChampSelect'
+    throw Error('League HTTP 404')
+  }
+  await assert.rejects(execute(stillDraft,{action:'state'}),/404/)
+})
 test('reports time spent processing the draft snapshot',async()=>{
   const session={gameId:123,timer:{phase:'BAN_PICK',timeLeftInPhase:7000},
     localPlayerCellId:0,myTeam:[{cellId:0}],actions:[]}

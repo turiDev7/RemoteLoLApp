@@ -32,7 +32,7 @@ public final class HistoryActivity extends Activity {
         setContentView(scroll);load(true);
     }
     @Override protected void onResume(){super.onResume();if(demo)ConnectionMonitor.demo(true);else if(QueueAlerts.connection!=null)Bridge.startHeartbeat(QueueAlerts.connection);}
-    @Override protected void onPause(){Bridge.stopHeartbeat();if(demo)ConnectionMonitor.demo(false);super.onPause();}
+    @Override protected void onPause(){Bridge.pauseHeartbeat();if(demo)ConnectionMonitor.demo(false);super.onPause();}
     @Override protected void onDestroy(){worker.shutdownNow();super.onDestroy();}
     private JSONObject read(String action,int offset)throws Exception{
         if(demo)return action.equals("rank")?StatsDemo.rank(valorant):StatsDemo.history(valorant,offset,System.currentTimeMillis());

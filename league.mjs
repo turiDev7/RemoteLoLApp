@@ -322,7 +322,18 @@ export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
     if(!autoAcceptRequest)autoAcceptRequest=checkStatus().finally(()=>{autoAcceptRequest=null})
     return autoAcceptRequest
   }
-  const session=phase==='ChampSelect' ? await get(draft) : null
+  let session=null
+  if(phase==='ChampSelect'){
+    try{session=await get(draft)}catch(error){
+      // The client can remove the draft session before the next phase is read.
+      if(action==='state'){
+        const next=await get('/lol-gameflow/v1/gameflow-phase').catch(()=>null)
+        if(['GameStart','InProgress','Reconnect','WaitingForStats'].includes(next))
+          return {phase:next,turn:'',actionId:-1}
+      }
+      throw error
+    }
+  }
   const sessionReadAt=session ? performance.now() : 0
   if(action==='championFavorites' && session){
     return {favorites:championFavorites(await get('/lol-champ-select/v1/all-grid-champions'))}

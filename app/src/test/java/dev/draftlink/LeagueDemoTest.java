@@ -6,6 +6,18 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LeagueDemoTest {
+    @Test public void demoMovesFromAramSelectionThroughLoadingIntoGame() throws Exception {
+        long[] time={1000};
+        Demo demo=new Demo("{}","{}","{}",()->time[0]);
+        demo.send("lobby",450,null);
+        demo.send("accept",null,null);
+        demo.send("pick",30,null);
+        assertEquals("ChampSelect",demo.send("state",null,null).getString("phase"));
+        time[0]+=2500;
+        assertEquals("GameStart",demo.send("state",null,null).getString("phase"));
+        time[0]+=4000;
+        assertEquals("InProgress",demo.send("state",null,null).getString("phase"));
+    }
     @Test public void demoReportsFirstPickOnlyForOrderedDrafts() throws Exception {
         Demo demo=new Demo("{}","{}");
         demo.send("practice",null,null);

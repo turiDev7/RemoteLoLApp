@@ -19,6 +19,7 @@ final class Bridge {
     private volatile boolean revoked;
     static void startHeartbeat(Bridge client){ConnectionMonitor.start(client);}
     static void stopHeartbeat(){ConnectionMonitor.stop();}
+    static void pauseHeartbeat(){ConnectionMonitor.pause();}
     void adoptAddress(Bridge verified){
         if(!fingerprint.equals(verified.fingerprint) || !token.equals(verified.token))
             throw new IllegalArgumentException("Identidad de PC distinta");

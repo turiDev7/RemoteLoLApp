@@ -14,6 +14,10 @@ final class Language {
     private static org.json.JSONObject runeNames;
     private static final Map<String,String> words=new HashMap<>();
     static {
+        words.put("Cargando partida","Loading match");
+        words.put("La partida está iniciándose","The match is starting");
+        words.put("Reconectando a la partida","Reconnecting to the match");
+        words.put("Esperando resultados","Waiting for results");
         words.put("Primera elección","First pick");
         words.put("Tu equipo","Your team");
         words.put("Equipo rival","Enemy team");

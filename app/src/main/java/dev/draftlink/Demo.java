@@ -242,6 +242,7 @@ final class Demo {
                     if(champion!=0 || !offered)return new JSONObject().put("error","Acción no disponible");
                 }
                 turn="";champion=(Integer)a;skin=champion*1000;hover=0;
+                if(queue==2400 || queue==450)started=clock.getAsLong();
                 if(queue!=2400 && queue!=450 && draftCell()==0){
                     if(draftStep==7){
                         int partner=finalAlly();
@@ -283,6 +284,11 @@ final class Demo {
                 }else autoAcceptAt=0;
                 long draftNow=clock.getAsLong();
                 if(phase.equals("ChampSelect") && queue!=2400 && queue!=450)advanceDraft(draftNow);
+                if(phase.equals("ChampSelect") && turn.isEmpty() && draftNow-started>=2500){
+                    phase="GameStart";started=draftNow;
+                }else if(phase.equals("GameStart") && draftNow-started>=4000){
+                    phase="InProgress";started=draftNow;
+                }
                 JSONObject state=new JSONObject().put("phase",phase).put("turn",turn).put("actionId",turn.equals("ban")?1:2);
                 if(queue==4310)state.put("classic",true);
                 if(phase.equals("ReadyCheck"))state.put("readyRemainingMs",Math.max(0,10000-(System.nanoTime()/1000000L-started)));

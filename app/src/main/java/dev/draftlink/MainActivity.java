@@ -626,7 +626,7 @@ public class MainActivity extends Activity {
         else if(bridge!=null)timer.post(checkConnection);
         if(chatDialog!=null && chatDialog.isShowing())timer.post(chatPoll);
     }
-    public void onPause() { visible=false; ConnectionMonitor.unlisten(networkRetry); Bridge.stopHeartbeat(); if(demo!=null)ConnectionMonitor.demo(false); QueueAlerts.inApp=false; if(updates!=null)updates.pause(); timer.removeCallbacks(checkConnection);timer.removeCallbacks(poll);timer.removeCallbacks(chatPoll);timer.removeCallbacks(retryConnection);timer.removeCallbacks(tickDraftClock);timer.removeCallbacks(tickPenalty); super.onPause(); }
+    public void onPause() { visible=false; ConnectionMonitor.unlisten(networkRetry); Bridge.pauseHeartbeat(); if(demo!=null)ConnectionMonitor.demo(false); QueueAlerts.inApp=false; if(updates!=null)updates.pause(); timer.removeCallbacks(checkConnection);timer.removeCallbacks(poll);timer.removeCallbacks(chatPoll);timer.removeCallbacks(retryConnection);timer.removeCallbacks(tickDraftClock);timer.removeCallbacks(tickPenalty); super.onPause(); }
     public void onDestroy() { stopAlerts(); if(demo!=null)QueueAlerts.demoNotice(this,LeagueAlertPhase.Kind.NONE); timer.removeCallbacks(chatPoll); timer.removeCallbacks(tickPenalty); if(chatDialog!=null)chatDialog.dismiss(); if(penaltyDialog!=null)penaltyDialog.dismiss(); generation++; if(updates!=null)updates.close(); worker.shutdownNow(); super.onDestroy(); }
 
     private void request(String action, Object a, Object b) {
@@ -672,7 +672,10 @@ public class MainActivity extends Activity {
                     // Keep the last valid screen through temporary PC or League errors.
                     if(data==null && client!=null)ConnectionMonitor.transportFailure(client);
                     stateFailures++;
-                    if(stateFailures>=3)info.setText(Language.t("Reconectando con el PC…"));
+                    if(stateFailures>=3){
+                        info.setVisibility(View.VISIBLE);
+                        info.setText(Language.t(data==null?"Reconectando con el PC…":"Esperando al cliente de League…"));
+                    }
                     if(data==null && client!=null && stateFailures%5==0){
                         recoverLeagueConnection(client,session);
                         return;
@@ -684,6 +687,7 @@ public class MainActivity extends Activity {
                 if(read && stateFailures>0){
                     stateFailures=0;
                     info.setText(Language.t(""));
+                    if(data.optString("phase").equals("ChampSelect"))info.setVisibility(View.GONE);
                 }
                 if(action.equals("catalog") && (data==null || data.has("error"))){
                     info.setText("");
@@ -1501,7 +1505,17 @@ public class MainActivity extends Activity {
                 button("Play again · Volver a la sala",()->request("playAgain",null,null));
                 button("Salir",()->request("leaveAfterGame",null,null));
                 break;
-            case "InProgress":case "GameStart":case "Reconnect":case "WaitingForStats":
+            case "GameStart":
+                status.setText(Language.t("Cargando partida"));
+                section("La partida está iniciándose");
+                break;
+            case "Reconnect":
+                status.setText(Language.t("Reconectando a la partida"));
+                break;
+            case "WaitingForStats":
+                status.setText(Language.t("Esperando resultados"));
+                break;
+            case "InProgress":
                 status.setText(Language.t("En partida"));
                 section("Partida en curso");
                 break;
