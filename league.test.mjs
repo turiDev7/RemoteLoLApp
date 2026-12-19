@@ -381,6 +381,30 @@ test('expose priority positions and local autofill protection for role queues',a
   room.localMember={}
   assert.equal((await execute(api,{action:'state'})).autofill,undefined)
 })
+test('uses the client queue time when attaching during matchmaking',async()=>{
+  const search={isCurrentlyInQueue:true,timeInQueue:125.5}
+  const api=async(_,path)=>path.endsWith('gameflow-phase')?'Matchmaking':path.endsWith('/search')?search:null
+  assert.equal((await execute(api,{action:'state'})).queueElapsedMs,125500)
+  search.isCurrentlyInQueue=false
+  assert.equal((await execute(api,{action:'state'})).queueElapsedMs,undefined)
+})
+
+test('converts elapsed ready-check seconds into a remaining countdown',async()=>{
+  const ready={state:'InProgress',playerResponse:'None',timer:3.25}
+  let phase='ReadyCheck'
+  const api=async(_,path)=>path.endsWith('gameflow-phase')?phase:
+    path.endsWith('ready-check')?ready:path.endsWith('/search')?{readyCheck:ready}:null
+  let state=await execute(api,{action:'state'})
+  assert.equal(state.readyRemainingMs,6750)
+  assert.equal(state.readyTotalMs,10000)
+  assert.equal(state.readyPending,true)
+  phase='Matchmaking';ready.playerResponse='Accepted';ready.timer=12
+  state=await execute(api,{action:'state'})
+  assert.equal(state.phase,'ReadyCheck')
+  assert.equal(state.readyRemainingMs,0)
+  assert.equal(state.readyPending,false)
+})
+
 test('expose draft countdown and active action order without inventing infinite timers',async()=>{
   const session={timer:{phase:'PLANNING',adjustedTimeLeftInPhase:12500,totalTimeInPhase:30000},localPlayerCellId:0,
     myTeam:[{cellId:0}],actions:[[{type:'ban',actorCellId:0}],

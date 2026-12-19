@@ -11,11 +11,8 @@ final class ReadyRing extends View {
     private long deadline,total=10000;
     private float fraction=1;
     ReadyRing(Context c){super(c);art=new Rift(c);}
-    void update(long remaining){
-        if(remaining<0){deadline=0;invalidate();return;}
-        long candidate=SystemClock.elapsedRealtime()+remaining;
-        if(deadline==0){deadline=candidate;total=Math.max(10000,remaining);}
-        else if(candidate<deadline-500)deadline=candidate;
+    void update(long end,long duration){
+        deadline=end;total=Math.max(1,duration);
         invalidate();
     }
     protected void onDraw(Canvas c){

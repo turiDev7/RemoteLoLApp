@@ -14,6 +14,7 @@ final class Language {
     private static org.json.JSONObject runeNames;
     private static final Map<String,String> words=new HashMap<>();
     static {
+        words.put("Tiempo de cola no disponible","Queue time unavailable");
         words.put("Cargando partida","Loading match");
         words.put("La partida está iniciándose","The match is starting");
         words.put("Reconectando a la partida","Reconnecting to the match");

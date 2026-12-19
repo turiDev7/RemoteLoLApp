@@ -52,6 +52,9 @@ public class MainActivity extends Activity {
     private String previous = "";
     private int generation,mode=1,stateFailures;
     private long queueStart;
+    private Chronometer queueClock;
+    private final DraftCountdown readyClock=new DraftCountdown();
+    private long readyDeadline,readyDuration=10000;
     private long draftDeadline;
     private final DraftCountdown countdown=new DraftCountdown();
     private long draftDuration;
@@ -744,6 +747,26 @@ public class MainActivity extends Activity {
                     } else pages(data.optJSONArray("pages"),Boolean.TRUE.equals(a),data.optBoolean("canCreate",true));
                 } else if (read) {
                     updatePenalty(data);
+                    String phase=data.optString("phase");
+                    long now=SystemClock.elapsedRealtime();
+                    if(phase.equals("Matchmaking")){
+                        if(data.has("queueElapsedMs")){
+                            long sampled=Math.max(1,now-Math.max(0,data.optLong("queueElapsedMs")));
+                            if(queueStart==0 || Math.abs(sampled-queueStart)>1500)queueStart=sampled;
+                            if(queueClock!=null)queueClock.setBase(queueStart);
+                        }
+                    }else{queueStart=0;queueClock=null;}
+                    if(phase.equals("ReadyCheck")){
+                        readyDuration=Math.max(1,data.optLong("readyTotalMs",10000));
+                        long sample=data.optLong("readyRemainingMs",-1);
+                        if(sample>=0)readyDeadline=readyClock.update("ready",sample,now);
+                        else if(readyDeadline==0)readyDeadline=readyClock.update("ready",readyDuration,now);
+                        if(readyRing!=null)readyRing.update(readyDeadline,readyDuration);
+                        if(data.has("readyPending") && !data.optBoolean("readyPending") && !readyWaiting){
+                            dismissReady();readyWaiting=true;previous="";
+                        }
+                    }else{readyClock.clear();readyDeadline=0;readyDuration=10000;}
+                    data.remove("queueElapsedMs");data.remove("readyRemainingMs");data.remove("readyTotalMs");
                     if(data.optString("phase").equals("ChampSelect")){
                         long remaining=data.has("remainingMs")?Math.max(0,data.optLong("remainingMs")-data.optLong("timerAgeMs",0)):-1;
                         String turnKey=data.optString("draftId")+":"+data.optString("draftStage");
@@ -761,7 +784,7 @@ public class MainActivity extends Activity {
                         countdown.clear();draftDeadline=0;draftDuration=0;draftClock=null;draftProgressBar=null;timer.removeCallbacks(tickDraftClock);
                     }
                     if(!data.optString("phase").equals("ChampSelect") && chatDialog!=null)chatDialog.dismiss();
-                    String signature=data.toString()+(draftDeadline>0?":timed":"")+
+                    String signature=data.toString()+(phase.equals("Matchmaking") && queueStart>0?":queueClock":"")+(draftDeadline>0?":timed":"")+
                         (penaltyRemaining()>0?":penalty:"+penaltyDodge:"")+
                         (QueueAlerts.autoFailed?":autoRetry":"");
                     if (!previous.equals(signature)) {
@@ -825,7 +848,7 @@ public class MainActivity extends Activity {
         if(readyWaiting){status.setText(Language.t("Esperando al resto de jugadores…"));return;}
         status.setText(Language.t("Partida encontrada"));
         if(readyDialog!=null){
-            if(readyRing!=null && latest!=null && latest.has("readyRemainingMs"))readyRing.update(latest.optLong("readyRemainingMs"));
+            if(readyRing!=null)readyRing.update(readyDeadline,readyDuration);
             return;
         }
         readyDialog=new Dialog(this);
@@ -834,7 +857,7 @@ public class MainActivity extends Activity {
         box.setBackgroundColor(Rift.INK);
         box.setPadding(dp(16),dp(4),dp(16),dp(8));
         readyRing=new ReadyRing(this);
-        if(latest!=null && latest.has("readyRemainingMs"))readyRing.update(latest.optLong("readyRemainingMs"));
+        readyRing.update(readyDeadline,readyDuration);
         box.addView(readyRing,-1,dp(280));
         for(String action:new String[]{"accept","decline"}){
             boolean yes=action.equals("accept");
@@ -1486,12 +1509,15 @@ public class MainActivity extends Activity {
                 button("Historial y rango",()->HistoryActivity.open(this,false,demo!=null));
                 break;
             case "Matchmaking":case "ReadyCheck":
-                status.setText(Language.t("Buscando partida"));
+                status.setText(Language.t(phase.equals("ReadyCheck")?"Partida encontrada":"Buscando partida"));
                 section(modes[mode]);
-                if(queueStart==0)queueStart=SystemClock.elapsedRealtime();
-                Chronometer clock=new Chronometer(this);
-                clock.setBase(queueStart);clock.setTextSize(40);clock.setGravity(Gravity.CENTER);
-                clock.setTextColor(Rift.GOLD);add(clock);clock.start();
+                if(phase.equals("Matchmaking")){
+                    if(queueStart>0){
+                        queueClock=new Chronometer(this);
+                        queueClock.setBase(queueStart);queueClock.setTextSize(40);queueClock.setGravity(Gravity.CENTER);
+                        queueClock.setTextColor(Rift.GOLD);add(queueClock);queueClock.start();
+                    }else section("Tiempo de cola no disponible");
+                }
                 spacer();
                 if(phase.equals("ReadyCheck")){
                     if(demo==null && QueueAlerts.autoAccept(this) && !QueueAlerts.autoFailed){

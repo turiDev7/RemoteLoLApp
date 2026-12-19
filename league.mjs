@@ -379,14 +379,13 @@ export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
   if(action==='state') {
     const state={phase,turn:intent?'intent':current?.type || '',actionId:intent?-1:current?.id ?? -1}
     if(['None','Lobby'].includes(phase))state.unavailableModes=await unavailableModes(get)
-    if(phase==='ReadyCheck'){
-      const ready=await get('/lol-matchmaking/v1/ready-check').catch(()=>null)
-      if(typeof ready?.timer==='number' && ready.timer>=0 && ready.timer<=60)state.readyRemainingMs=ready.timer*1000
-    }
     if(['None','Lobby'].includes(phase))state.invites=await pending(get).catch(()=>[])
     if(['None','Lobby','Matchmaking','ChampSelect'].includes(phase)){
       const search=await get('/lol-matchmaking/v1/search').catch(()=>null)
       if(search){
+        if(phase==='Matchmaking' && search.isCurrentlyInQueue!==false &&
+          Number.isFinite(search.timeInQueue) && search.timeInQueue>=0)state.queueElapsedMs=search.timeInQueue*1000
+        if(phase==='Matchmaking' && search.readyCheck?.state==='InProgress')state.phase='ReadyCheck'
         const errors=Array.isArray(search.errors)?search.errors:[]
         const priority=search.lowPriorityData
         const seconds=x=>Number.isFinite(Number(x))?Math.max(0,Number(x)):0
@@ -396,6 +395,17 @@ export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
         const remaining=Math.max(dodge,...errors.map(e=>seconds(e?.penaltyTimeRemaining)))
         state.penaltySeconds=Math.ceil(remaining)
         state.dodgePenaltySeconds=Math.ceil(dodge)
+      }
+    }
+    if(phase==='ReadyCheck' || state.phase==='ReadyCheck'){
+      const ready=await get('/lol-matchmaking/v1/ready-check').catch(()=>null)
+      if(ready?.state==='InProgress'){
+        state.readyPending=!ready.playerResponse || ['None','Pending'].includes(ready.playerResponse)
+        // The client reports elapsed seconds since the ready check began.
+        if(Number.isFinite(ready.timer) && ready.timer>=0){
+          state.readyTotalMs=10000
+          state.readyRemainingMs=Math.max(0,10000-ready.timer*1000)
+        }
       }
     }
     if(phase==='Lobby'){

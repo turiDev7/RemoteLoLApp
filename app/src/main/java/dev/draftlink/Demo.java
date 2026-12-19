@@ -291,7 +291,9 @@ final class Demo {
                 }
                 JSONObject state=new JSONObject().put("phase",phase).put("turn",turn).put("actionId",turn.equals("ban")?1:2);
                 if(queue==4310)state.put("classic",true);
-                if(phase.equals("ReadyCheck"))state.put("readyRemainingMs",Math.max(0,10000-(System.nanoTime()/1000000L-started)));
+                if(phase.equals("Matchmaking"))state.put("queueElapsedMs",Math.max(0,now-started));
+                if(phase.equals("ReadyCheck"))state.put("readyPending",true).put("readyTotalMs",10000)
+                    .put("readyRemainingMs",Math.max(0,10000-(now-started)));
                 int penalty=(int)Math.max(0,(penaltyUntil-System.nanoTime()/1000000L+999)/1000);
                 state.put("penaltySeconds",penalty).put("dodgePenaltySeconds",penalty);
                 JSONArray members=new JSONArray().put(new JSONObject().put("name",Language.t("Tú"))
