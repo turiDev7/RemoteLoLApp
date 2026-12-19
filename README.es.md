@@ -60,6 +60,9 @@ Las capturas de Android proceden de las demos locales en el emulador. Windows mu
 
 ## Qué puedes hacer
 
+- **Historial y rango** — Consulta partidas recientes y el rango competitivo de League o VALORANT. Las demos incluyen datos de ejemplo.
+- **Widget de Android** — Añade RemoteQueue desde los widgets de la pantalla de inicio. Puedes cambiar su tamaño y abrir el diagnóstico de conexión.
+- **Reconexión** — La app reintenta conectar al PC guardado cuando cambia la red e informa de problemas de red, respuesta o vinculación. Android puede suspender el trabajo en segundo plano.
 - **Conexión** — Vincula Android al puente de Windows mediante QR o PIN en la red privada. Reconecta un PC guardado o desconecta el móvil y genera códigos nuevos.
 - **League** — Crea salas, invita amigos, busca partidas y responde a confirmaciones. Busca campeones, preselecciona, veta y fija cuando la fase lo permita. Consulta turnos, chat e intercambios disponibles de rol y orden.
 - **Modos de League** — Swiftplay configura campeones y hechizos en la sala. Classic utiliza su catálogo y preferencias de posición. ARAM y ARAM Mayhem muestran las elecciones y la reserva para intercambiar campeones, sin filtros de rol ni equipo rival.

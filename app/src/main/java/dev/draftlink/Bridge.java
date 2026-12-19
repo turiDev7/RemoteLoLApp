@@ -12,28 +12,21 @@ final class Bridge {
     static final int RESULT_PC_REVOKED=16;
     private static final int BRIDGE_PORT=BuildConfig.REMOTEQUEUE_DEV?18787:8787;
     private static final int DISCOVERY_PORT=BuildConfig.REMOTEQUEUE_DEV?18788:8788;
-    private final URL endpoint;
+    private volatile URL endpoint;
     private String token;
     private final String fingerprint;
     private final SSLSocketFactory sockets;
     private volatile boolean revoked;
-    private static final ScheduledExecutorService heartbeatWorker=Executors.newSingleThreadScheduledExecutor();
-    private static ScheduledFuture<?> heartbeat;
-    private static Bridge heartbeatOwner;
-    static synchronized void startHeartbeat(Bridge client){
-        if(client==null || heartbeatOwner==client)return;
-        stopHeartbeat();
-        heartbeatOwner=client;
-        heartbeat=heartbeatWorker.scheduleWithFixedDelay(()->{
-            try{client.send("ping",null,null);}catch(Exception ignored){}
-        },0,5000,TimeUnit.MILLISECONDS);
-    }
-    static synchronized void stopHeartbeat(){
-        if(heartbeat!=null)heartbeat.cancel(false);
-        heartbeat=null;heartbeatOwner=null;
+    static void startHeartbeat(Bridge client){ConnectionMonitor.start(client);}
+    static void stopHeartbeat(){ConnectionMonitor.stop();}
+    void adoptAddress(Bridge verified){
+        if(!fingerprint.equals(verified.fingerprint) || !token.equals(verified.token))
+            throw new IllegalArgumentException("Identidad de PC distinta");
+        endpoint=verified.endpoint;
     }
     static final class RevokedException extends IOException {}
     boolean isRevoked(){return revoked;}
+    void markRevoked(){revoked=true;}
 
     Bridge(String code) throws Exception {
         String[] parts = code.trim().split("\\s+");

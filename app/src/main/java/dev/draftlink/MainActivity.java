@@ -25,6 +25,12 @@ public class MainActivity extends Activity {
     private String game="";
     private boolean reconnectAttempted;
     private boolean reconnecting, manualReconnect, manualReconnectOnly;
+    private final Runnable networkRetry=this::onNetworkRetry;
+    private void onNetworkRetry(){
+        if(visible && bridge==null && demo==null && !demoMenu && !manualReconnectOnly){
+            timer.removeCallbacks(retryConnection);timer.post(retryConnection);
+        }
+    }
     private final Runnable retryConnection=new Runnable(){
         public void run(){
             if(!visible || manualReconnectOnly || demoMenu || bridge!=null || demo!=null || new PairStore(MainActivity.this).load()==null)return;
@@ -156,10 +162,12 @@ public class MainActivity extends Activity {
         pairing();
         updates=new UpdateUi(this);
         updates.start(getIntent());
+        if(ConnectionWidget.DIAGNOSTICS.equals(getIntent().getAction()))timer.post(this::showDiagnostics);
     }
     protected void onNewIntent(android.content.Intent intent){
         super.onNewIntent(intent);
         if(updates!=null && Updates.UPDATE.equals(intent.getAction()))updates.start(intent);
+        if(ConnectionWidget.DIAGNOSTICS.equals(intent.getAction()))timer.post(this::showDiagnostics);
     }
 
     private String skinData()throws java.io.IOException{return assetLine("art/skins.json");}
@@ -283,6 +291,7 @@ public class MainActivity extends Activity {
         chooseGame();
     }
     private void pairing() {
+        ConnectionMonitor.demo(false);
         demoMenu=false;
         autoAccept.setVisibility(View.GONE);
         if(bridge!=null)manualReconnectOnly=true;
@@ -351,6 +360,7 @@ public class MainActivity extends Activity {
         });
         if(new PairStore(this).load()!=null)connectionButton("Conectar al último PC guardado",0,false,()->reconnectSaved(true));
         connectionButton("Probar sin PC (Demo)",R.drawable.ic_gamepad,false,()->{if(!busy)showDemoGames();});
+        connectionButton("Diagnóstico de conexión",0,false,this::showDiagnostics);
         connectionButton("Buscar actualizaciones",R.drawable.ic_refresh,false,()->{if(updates!=null)updates.check(true);});
     }
     private void showDemoGames(){
@@ -367,6 +377,7 @@ public class MainActivity extends Activity {
                 demoMenu=false;
                 try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("demo.json"),"UTF-8"))){
                     demo=new Demo(reader.readLine(),artwork.toString(),assetLine("classic-roster.json"));
+                    ConnectionMonitor.demo(true);
                     demoBackgroundAlerts=false;
                     autoAccept.setChecked(false);
                     autoAccept.setVisibility(View.VISIBLE);
@@ -433,6 +444,12 @@ public class MainActivity extends Activity {
     private void connectionStatus(String message){
         info.setVisibility(View.VISIBLE);
         info.setText(Language.t(message));
+    }
+    private void showDiagnostics(){
+        ConnectionDiagnostics.show(this,demo!=null,()->{
+            if(bridge!=null)ConnectionMonitor.checkNow();
+            else if(new PairStore(this).load()!=null)reconnectSaved(true);
+        });
     }
     private void reconnectSaved(boolean manual){
         String code=new PairStore(this).load();
@@ -509,6 +526,7 @@ public class MainActivity extends Activity {
             startActivityForResult(new android.content.Intent(this,ValorantActivity.class),14);
         });
         button("Desconectar",this::pairing);
+        button("Diagnóstico de conexión",this::showDiagnostics);
         timer.removeCallbacks(checkConnection);
         if(visible && bridge!=null)timer.postDelayed(checkConnection,1500);
     }
@@ -586,6 +604,8 @@ public class MainActivity extends Activity {
     }
     public void onResume() {
         super.onResume();visible=true;QueueAlerts.inApp=true;
+        ConnectionMonitor.listen(networkRetry);
+        if(demo!=null)ConnectionMonitor.demo(true);
         if(bridge!=null && bridge.isRevoked()){forgetRevoked();return;}
         if(game.equals("lol"))previous="";
         QueueAlerts.resumeMonitoring();
@@ -606,7 +626,7 @@ public class MainActivity extends Activity {
         else if(bridge!=null)timer.post(checkConnection);
         if(chatDialog!=null && chatDialog.isShowing())timer.post(chatPoll);
     }
-    public void onPause() { visible=false; Bridge.stopHeartbeat(); QueueAlerts.inApp=false; if(updates!=null)updates.pause(); timer.removeCallbacks(checkConnection);timer.removeCallbacks(poll);timer.removeCallbacks(chatPoll);timer.removeCallbacks(retryConnection);timer.removeCallbacks(tickDraftClock);timer.removeCallbacks(tickPenalty); super.onPause(); }
+    public void onPause() { visible=false; ConnectionMonitor.unlisten(networkRetry); Bridge.stopHeartbeat(); if(demo!=null)ConnectionMonitor.demo(false); QueueAlerts.inApp=false; if(updates!=null)updates.pause(); timer.removeCallbacks(checkConnection);timer.removeCallbacks(poll);timer.removeCallbacks(chatPoll);timer.removeCallbacks(retryConnection);timer.removeCallbacks(tickDraftClock);timer.removeCallbacks(tickPenalty); super.onPause(); }
     public void onDestroy() { stopAlerts(); if(demo!=null)QueueAlerts.demoNotice(this,LeagueAlertPhase.Kind.NONE); timer.removeCallbacks(chatPoll); timer.removeCallbacks(tickPenalty); if(chatDialog!=null)chatDialog.dismiss(); if(penaltyDialog!=null)penaltyDialog.dismiss(); generation++; if(updates!=null)updates.close(); worker.shutdownNow(); super.onDestroy(); }
 
     private void request(String action, Object a, Object b) {
@@ -1411,7 +1431,7 @@ public class MainActivity extends Activity {
             add(penaltyNotice);
         }
         switch(phase){
-            case "None":modes(false);return;
+            case "None":modes(false);button("Historial y rango",()->HistoryActivity.open(this,false,demo!=null));return;
             case "Lobby":
                 status.setVisibility(View.GONE);
                 queueStart=0;
@@ -1456,6 +1476,8 @@ public class MainActivity extends Activity {
                 LinearLayout footer=new LinearLayout(this);
                 footer.setPadding(dp(16),dp(4),dp(16),dp(8));
                 footer.addView(search,-1,dp(54));dock.addView(footer,-1,-2);
+                button("Diagnóstico de conexión",this::showDiagnostics);
+                button("Historial y rango",()->HistoryActivity.open(this,false,demo!=null));
                 break;
             case "Matchmaking":case "ReadyCheck":
                 status.setText(Language.t("Buscando partida"));

@@ -94,8 +94,8 @@ public final class ValorantActivity extends Activity {
                 v.post(()->{if(last!=null)render(last);});
         });
     }
-    @Override public void onResume(){super.onResume();active=true;if(bridge!=null)Bridge.startHeartbeat(bridge);timer.post(tick);timer.post(clockTick);}
-    @Override public void onPause(){active=false;Bridge.stopHeartbeat();timer.removeCallbacks(tick);timer.removeCallbacks(clockTick);super.onPause();}
+    @Override public void onResume(){super.onResume();active=true;if(bridge!=null)Bridge.startHeartbeat(bridge);if(demo!=null)ConnectionMonitor.demo(true);timer.post(tick);timer.post(clockTick);}
+    @Override public void onPause(){active=false;Bridge.stopHeartbeat();if(demo!=null)ConnectionMonitor.demo(false);timer.removeCallbacks(tick);timer.removeCallbacks(clockTick);super.onPause();}
     @Override public void onDestroy(){timer.removeCallbacks(tick);timer.removeCallbacks(clockTick);worker.shutdownNow();images.shutdownNow();super.onDestroy();}
     private TextView label(String s,int size,int color){
         TextView t=Rift.text(this,s,size,color);t.setPadding(0,dp(8),0,dp(8));panel.addView(t);return t;
@@ -312,6 +312,8 @@ public final class ValorantActivity extends Activity {
             secondaryPair("Invitar amigos",this::invite,"Colección de aspectos",this::collection);
         }
         backLink();
+        if(phase.equals("lobby"))action("Diagnóstico de conexión",false,()->ConnectionDiagnostics.show(this,demo!=null,ConnectionMonitor::checkNow));
+        if(phase.equals("lobby"))action("Historial y rango",false,()->HistoryActivity.open(this,true,demo!=null));
         if(demo==null && phase.equals("lobby"))action("Desconectar",false,this::disconnect);
     }
     private void renderSelection(JSONObject data){

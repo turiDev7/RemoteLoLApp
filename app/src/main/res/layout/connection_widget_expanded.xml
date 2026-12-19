@@ -1,0 +1,13 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_vertical" android:padding="16dp"
+    android:background="@drawable/widget_background">
+    <TextView android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="RemoteQueue" android:textColor="#E6C681" android:textStyle="bold" android:textSize="20sp"/>
+    <TextView android:id="@+id/widget_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#E4EAF0" android:textSize="15sp" android:maxLines="2" android:ellipsize="end"/>
+    <TextView android:id="@+id/widget_detail" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#A7B7C4" android:textSize="12sp" android:maxLines="2"/>
+    <TextView android:id="@+id/widget_diagnostics" android:layout_width="wrap_content" android:layout_height="48dp"
+        android:gravity="center_vertical" android:textColor="#E6C681" android:textSize="14sp"/>
+</LinearLayout>

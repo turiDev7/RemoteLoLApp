@@ -60,6 +60,9 @@ Android screenshots come from the local demos in the emulator. Windows shows the
 
 ## Features
 
+- **History and rank** — View recent matches and competitive rank for League or VALORANT. Both offline demos include sample data.
+- **Android widget** — Add RemoteQueue from the home screen widget picker. Resize it to show the last verification time and open connection diagnostics.
+- **Connection recovery** — The app retries the saved PC after network changes and reports missing networks, unreachable PCs and expired pairings. Android may suspend background work.
 - **Connection** — Pair Android with the Windows bridge over QR or PIN on a private network. Reconnect a saved PC or disconnect the phone and generate new codes.
 - **League** — Create lobbies, invite friends, search and respond to ready checks. Hover, ban and lock champions when the phase permits. View turns, chat and available role or pick-order swaps.
 - **League modes** — Swiftplay configures champions and spells in the lobby. Classic uses its own catalog and position preferences. ARAM and ARAM Mayhem show initial choices and the bench for champion swaps, without role filters or the enemy team.

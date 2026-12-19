@@ -14,6 +14,29 @@ final class Language {
     private static org.json.JSONObject runeNames;
     private static final Map<String,String> words=new HashMap<>();
     static {
+        String[] statsWords={"Historial y rango|History and rank","Rango competitivo|Competitive rank",
+            "Partidas recientes|Recent matches","Sin rango disponible|Rank unavailable","Sin resultado|Result unavailable",
+            "Victoria|Victory","Derrota|Defeat","Cargar más|Load more","Actualizar|Refresh","Volver|Back",
+            "No se pudieron cargar todos los datos. Comprueba el cliente del juego.|Some data could not be loaded. Check the game client.",
+            "Solo/Dúo|Solo/Duo","Flexible|Flex","Competitivo|Competitive","Sin clasificar|Unrated",
+            "Hierro|Iron","Bronce|Bronze","Plata|Silver","Oro|Gold","Platino|Platinum","Diamante|Diamond",
+            "Ascendente|Ascendant","Inmortal|Immortal","Radiante|Radiant","Esmeralda|Emerald","Maestro|Master",
+            "Gran Maestro|Grandmaster","Retador|Challenger"," PL| LP"," V / | W / "," D| L",
+            "GOLD|Gold","SILVER|Silver","BRONZE|Bronze","IRON|Iron","PLATINUM|Platinum","DIAMOND|Diamond",
+            "EMERALD|Emerald","MASTER|Master","GRANDMASTER|Grandmaster","CHALLENGER|Challenger"};
+        for(String entry:statsWords){String[] pair=entry.split("\\|",2);words.put(pair[0],pair[1]);}
+        String[] connectionWords={"Conectado|Connected","Verificado|Verified","Comprobando…|Checking…","Sin red|No network",
+            "PC sin respuesta|PC not responding","Vinculación caducada|Pairing expired","Demo local|Local demo",
+            "Sin conexión activa|No active connection","Sin vincular|Not paired","Sin verificar|Not verified",
+            "Última verificación|Last verified","Diagnóstico de conexión|Connection diagnostics","Cerrar|Close",
+            "Comprobar de nuevo|Check again","El puente del PC responde correctamente.|The PC bridge is responding.",
+            "Conecta el móvil a la red local del PC.|Connect the phone to the PC's local network.",
+            "Comprueba que RemoteQueue esté abierto en el PC y que ambos estén en la misma red.|Check that RemoteQueue is open on the PC and both devices share a network.",
+            "El PC renovó sus códigos. Vincula el móvil de nuevo.|The PC renewed its codes. Pair the phone again.",
+            "La demo funciona localmente sin conexión al PC.|The demo runs locally without a PC connection.",
+            "Vincula el móvil mediante QR o PIN.|Pair the phone using QR or PIN.",
+            "Conecta al último PC guardado para comprobarlo.|Connect to the last saved PC to check it."};
+        for(String entry:connectionWords){String[] pair=entry.split("\\|",2);words.put(pair[0],pair[1]);}
         words.put("Página equipada sin nombre","Unnamed equipped page");
         words.put("Recibe avisos de partida y selección de campeón mientras Android mantenga la app activa. El sistema puede suspender los avisos en segundo plano.",
             "Receive match and champion select alerts while Android keeps the app active. The system may suspend background alerts.");
@@ -209,6 +232,7 @@ final class Language {
             .setSingleChoiceItems(new String[]{"English","Español"},english?0:1,(d,i)->{
                 english=i==0;
                 c.getSharedPreferences("language",0).edit().putBoolean("english",english).apply();
+                ConnectionWidget.updateAll(c);
                 QueueAlerts.languageChanged(c);
                 d.dismiss();changed.run();
             }).setNegativeButton(t("Cancelar"),null).show();
