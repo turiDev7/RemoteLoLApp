@@ -65,6 +65,13 @@ final class ConnectionMonitor {
     static synchronized void checkNow(){
         if(owner!=null){failures=0;publish(State.CHECKING);schedule(0);}
     }
+    static synchronized void transportFailure(Bridge client){
+        // A single failed request is enough to start recovery. Avoid restarting an
+        // in-flight recovery when other screens also report the same outage.
+        if(owner==client && state==State.CONNECTED){
+            failures=0;publish(State.CHECKING);schedule(0);
+        }
+    }
     static State state(){return state;}
     static synchronized long verifiedAt(){return verifiedAt;}
     private static void publish(State next){

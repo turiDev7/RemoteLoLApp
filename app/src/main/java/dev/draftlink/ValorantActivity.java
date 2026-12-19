@@ -164,6 +164,7 @@ public final class ValorantActivity extends Activity {
         worker.execute(()->{
             JSONObject reply;
             try{reply=demo!=null?demo.send(action,a,b):bridge.send(action,a,b);}catch(Exception e){
+                if(bridge!=null)ConnectionMonitor.transportFailure(bridge);
                 reply=new JSONObject();
                 try{reply.put("error","Sin respuesta del PC");}catch(JSONException ignored){}
             }

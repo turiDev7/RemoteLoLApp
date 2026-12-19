@@ -82,28 +82,52 @@ final class Bridge {
                 for(InetAddress destination:destinations){
                     try{socket.send(new DatagramPacket(hello,hello.length,destination,DISCOVERY_PORT));}catch(IOException ignored){}
                 }
-                long deadline=android.os.SystemClock.elapsedRealtime()+700;
-                while(android.os.SystemClock.elapsedRealtime()<deadline){
-                  try {
-                    socket.setSoTimeout((int)Math.max(1,deadline-android.os.SystemClock.elapsedRealtime()));
-                    DatagramPacket packet=new DatagramPacket(new byte[180],180);socket.receive(packet);
-                    String[] reply=new String(packet.getData(),0,packet.getLength(),"UTF-8").split(" ");
-                    if(reply.length==3 && reply[0].equals("DL3") && reply[2].equals(parts[1])){
-                        // The reply source follows the interface actually used for discovery.
-                        // The advertised address can belong to another Windows adapter.
-                        for(String address:new String[]{packet.getAddress().getHostAddress(),reply[1]}){
-                            try{
-                                Bridge candidate=new Bridge(address+" "+parts[1]+" "+parts[2]);
-                                if(candidate.send("ping",null,null).optBoolean("ok"))return candidate;
-                                if(candidate.isRevoked())throw new RevokedException();
-                            }catch(RevokedException e){throw e;}catch(Exception ignored){}
-                        }
-                    }
-                  }catch(SocketTimeoutException ignored){break;}
+                Bridge found=discoveryReply(socket,parts,700);
+                if(found!=null)return found;
+            }
+            // Some Wi-Fi networks drop broadcasts. Ask only devices on the local subnet;
+            // the reply must still match the saved certificate and pass the TLS ping.
+            java.util.Set<InetAddress> neighbors=new java.util.LinkedHashSet<>();
+            try{
+                java.util.Enumeration<NetworkInterface> interfaces=NetworkInterface.getNetworkInterfaces();
+                while(interfaces!=null && interfaces.hasMoreElements()){
+                    NetworkInterface network=interfaces.nextElement();
+                    if(!network.isUp() || network.isLoopback() || network.isVirtual())continue;
+                    for(InterfaceAddress address:network.getInterfaceAddresses())
+                        neighbors.addAll(LocalDiscovery.neighbors(address));
                 }
+            }catch(SocketException ignored){}
+            for(InetAddress address:neighbors){
+                try{socket.send(new DatagramPacket(hello,hello.length,address,DISCOVERY_PORT));}catch(IOException ignored){}
+            }
+            if(!neighbors.isEmpty()){
+                Bridge found=discoveryReply(socket,parts,1200);
+                if(found!=null)return found;
             }
         }catch(RevokedException e){throw e;}catch(IOException ignored){}
         throw new IOException("No se pudo encontrar el PC guardado");
+    }
+
+    private static Bridge discoveryReply(DatagramSocket socket,String[] parts,int timeout)throws Exception{
+        long deadline=android.os.SystemClock.elapsedRealtime()+timeout;
+        while(android.os.SystemClock.elapsedRealtime()<deadline){
+            try {
+                socket.setSoTimeout((int)Math.max(1,deadline-android.os.SystemClock.elapsedRealtime()));
+                DatagramPacket packet=new DatagramPacket(new byte[180],180);socket.receive(packet);
+                String[] reply=new String(packet.getData(),0,packet.getLength(),"UTF-8").split(" ");
+                if(reply.length==3 && reply[0].equals("DL3") && reply[2].equals(parts[1])){
+                    // The source address follows the interface used for discovery.
+                    for(String address:new String[]{packet.getAddress().getHostAddress(),reply[1]}){
+                        try{
+                            Bridge candidate=new Bridge(address+" "+parts[1]+" "+parts[2]);
+                            if(candidate.send("ping",null,null).optBoolean("ok"))return candidate;
+                            if(candidate.isRevoked())throw new RevokedException();
+                        }catch(RevokedException e){throw e;}catch(Exception ignored){}
+                    }
+                }
+            }catch(SocketTimeoutException ignored){break;}
+        }
+        return null;
     }
 
     Bridge claim() throws Exception {

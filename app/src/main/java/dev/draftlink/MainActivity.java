@@ -537,7 +537,7 @@ public class MainActivity extends Activity {
             if(client.isRevoked()){forgetRevoked();return;}
             if(busy){timer.postDelayed(this,1500);return;}
             worker.execute(()->{
-                try{client.send("ping",null,null);}catch(Exception ignored){}
+                try{client.send("ping",null,null);}catch(Exception ignored){ConnectionMonitor.transportFailure(client);}
                 runOnUiThread(()->{
                     if(!visible || bridge!=client || !game.isEmpty())return;
                     if(client.isRevoked())forgetRevoked();
@@ -654,7 +654,10 @@ public class MainActivity extends Activity {
                     QueueAlerts.kickAutoAccept(this);
                 }
             }
-            catch (Exception e) { result = null; }
+            catch (Exception e) {
+                result = null;
+                if(client!=null && preview==null)ConnectionMonitor.transportFailure(client);
+            }
             JSONObject data = result;
             runOnUiThread(() -> {
                 if (session != generation) return;
@@ -667,6 +670,7 @@ public class MainActivity extends Activity {
                         return;
                     }
                     // Keep the last valid screen through temporary PC or League errors.
+                    if(data==null && client!=null)ConnectionMonitor.transportFailure(client);
                     stateFailures++;
                     if(stateFailures>=3)info.setText(Language.t("Reconectando con el PC…"));
                     if(data==null && client!=null && stateFailures%5==0){
@@ -796,11 +800,10 @@ public class MainActivity extends Activity {
                 if(session!=generation || bridge!=client)return;
                 busy=false;
                 if(result!=null){
-                    bridge=result;
-                    if(visible)Bridge.startHeartbeat(result);
-                    if(QueueAlerts.connection==client)QueueAlerts.connection=result;
+                    client.adoptAddress(result);
+                    if(visible)Bridge.startHeartbeat(client);
                     if(game.equals("lol"))QueueAlerts.syncAutoAccept(QueueAlerts.autoAccept(this));
-                    new PairStore(this).save(result.savedCode());
+                    new PairStore(this).save(client.savedCode());
                 }
                 if(!waiting.isEmpty()){waiting.remove().run();return;}
                 if(visible)timer.postDelayed(poll,result==null?6000:20);
