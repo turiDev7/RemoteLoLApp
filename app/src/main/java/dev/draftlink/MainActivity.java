@@ -1571,6 +1571,13 @@ public class MainActivity extends Activity {
     }
 
     private void draftHeader(JSONObject state){
+        JSONObject bans=state.optJSONObject("banTeams");
+        if(bans!=null && !state.optBoolean("aram")){
+            LinearLayout strip=new LinearLayout(this);
+            strip.addView(banStripView(bans.optJSONArray("ally"),state.optJSONArray("team"),true),new LinearLayout.LayoutParams(0,-2,1));
+            strip.addView(banStripView(bans.optJSONArray("enemy"),state.optJSONArray("enemy"),false),new LinearLayout.LayoutParams(0,-2,1));
+            add(strip);
+        }
         JSONObject first=state.optJSONObject("firstPick");
         if(first!=null){
             boolean ally="ally".equals(first.optString("side"));
@@ -1855,46 +1862,42 @@ public class MainActivity extends Activity {
             ally?0xff94743c:0xff69404b,dp(self||active!=null?2:1)));
         return card;
     }
-    private void showDraftBans(JSONObject state){
-        JSONObject bans=state.optJSONObject("banTeams");
-        LinearLayout box=new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        if(bans!=null)for(boolean ally:new boolean[]{true,false}){
-            View strip=banStripView(bans.optJSONArray(ally?"ally":"enemy"),state.optJSONArray(ally?"team":"enemy"),ally);
-            if(strip!=null)box.addView(strip);
-        }
-        if(box.getChildCount()==0)box.addView(Rift.text(this,Language.t("Sin vetos todavía"),15,Rift.IVORY));
-        Rift.skin(new AlertDialog.Builder(this).setTitle(Language.t("Vetos")).setView(box)
-            .setPositiveButton(Language.t("Cerrar"),null).show());
-    }
     private View banStripView(JSONArray bans,JSONArray players,boolean ally){
-        if(bans==null || bans.length()==0)return null;
         LinearLayout strip=new LinearLayout(this);
         strip.setOrientation(LinearLayout.VERTICAL);
+        strip.setPadding(dp(2),dp(2),dp(2),dp(4));
         TextView heading=Rift.text(this,Language.t(ally?"Vetos de tu equipo":"Vetos del rival"),13,Rift.GOLD);
         heading.setGravity(Gravity.CENTER);strip.addView(heading);
-        LinearLayout row=new LinearLayout(this);
-        for(int i=0;i<bans.length();i++){
+        java.util.ArrayList<Integer> cells=new java.util.ArrayList<>();
+        for(int i=0;players!=null && i<players.length();i++){
+            JSONObject player=players.optJSONObject(i);
+            if(player!=null)cells.add(player.optInt("cellId",-1));
+        }
+        java.util.Collections.sort(cells);
+        int[] champions=new int[5];
+        for(int i=0;bans!=null && i<bans.length();i++){
             JSONObject ban=bans.optJSONObject(i);
-            if(ban==null)continue;
-            int cell=ban.optInt("cellId");
-            String name="";
-            for(int j=0;players!=null && j<players.length();j++){
-                JSONObject p=players.optJSONObject(j);
-                if(p!=null && p.optInt("cellId",-1)==cell){
-                    name=ally?p.optString("name"):"";
-                    if(name.isEmpty())name=Language.t(ally?"Invocador":"Rival")+" "+(j+1);
-                    break;
-                }
+            if(ban==null || ban.optInt("championId")<=0)continue;
+            int slot=cells.indexOf(ban.optInt("cellId",-1));
+            if(slot<0 || slot>=5 || champions[slot]!=0){
+                slot=0;while(slot<5 && champions[slot]!=0)slot++;
             }
-            LinearLayout item=new LinearLayout(this);
-            item.setOrientation(LinearLayout.VERTICAL);item.setGravity(Gravity.CENTER);
-            item.addView(Rift.image(this,"champion",ban.optInt("championId")),dp(32),dp(32));
-            TextView label=Rift.text(this,name,10,ally?Rift.BLUE:Rift.IVORY);
-            label.setGravity(Gravity.CENTER);label.setSingleLine(true);
-            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            item.addView(label,-1,-2);
-            row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
+            if(slot<5)champions[slot]=ban.optInt("championId");
+        }
+        LinearLayout row=new LinearLayout(this);
+        for(int id:champions){
+            View icon;
+            if(id>0){
+                ImageView portrait=Rift.image(this,"champion",id);
+                Picker.portrait(portrait,id);icon=portrait;
+                icon.setContentDescription(Picker.name(draftCatalog().optJSONArray("champions"),id));
+            }else{
+                TextView empty=Rift.text(this,"–",14,0xff82939b);
+                empty.setGravity(Gravity.CENTER);empty.setBackground(Rift.frame(Rift.INK,0xff43515b,dp(1)));
+                icon=empty;
+            }
+            LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(0,dp(32),1);
+            cell.setMargins(dp(1),0,dp(1),0);row.addView(icon,cell);
         }
         strip.addView(row);
         return strip;

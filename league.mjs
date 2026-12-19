@@ -136,6 +136,23 @@ function firstPick(session){
   }
   return undefined
 }
+function draftBans(session,actions){
+  const teams={ally:new Set((session.myTeam||[]).map(p=>p.cellId)),
+    enemy:new Set((session.theirTeam||[]).map(p=>p.cellId))}
+  const result={ally:[],enemy:[]}
+  for(const ban of actions.filter(x=>x.type==='ban' && x.completed && x.championId>0)
+    .sort((a,b)=>a.actorCellId-b.actorCellId)){
+    const side=teams.ally.has(ban.actorCellId)?'ally':teams.enemy.has(ban.actorCellId)?'enemy':null
+    if(side)result[side].push({cellId:ban.actorCellId,championId:ban.championId})
+  }
+  // The client may retain the team ban lists after individual actions disappear.
+  for(const [side,key] of [['ally','myTeamBans'],['enemy','theirTeamBans']]){
+    for(const id of session.bans?.[key] || [])
+      if(Number.isInteger(id) && id>0 && !result[side].some(b=>b.championId===id))
+        result[side].push({championId:id})
+  }
+  return result
+}
 let pendingPick=null
 let draftQueue={gameId:null,id:null}
 let queueAvailability={at:0,unavailable:[]}
@@ -479,14 +496,7 @@ export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
       }
       state.hover=intent?(pendingPick?.champion || local?.championPickIntent || 0):current?.championId || 0
       state.enemy=(session.theirTeam||[]).map(({cellId,championId})=>({cellId,championId}))
-      const allies=new Set((session.myTeam||[]).map(p=>p.cellId))
-      const enemies=new Set((session.theirTeam||[]).map(p=>p.cellId))
-      state.banTeams={ally:[],enemy:[]}
-      for(const ban of actions.filter(x=>x.type==='ban' && x.completed && x.championId>0)
-        .sort((a,b)=>a.actorCellId-b.actorCellId)){
-        const side=allies.has(ban.actorCellId)?'ally':enemies.has(ban.actorCellId)?'enemy':null
-        if(side)state.banTeams[side].push({cellId:ban.actorCellId,championId:ban.championId})
-      }
+      state.banTeams=draftBans(session,actions)
       state.team=await Promise.all(session.myTeam.map(p=>draftMember(get,p,actions)))
       if(session.benchEnabled || session.allowSubsetChampionPicks){
         state.aram=true

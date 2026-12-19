@@ -8,6 +8,7 @@ final class Demo {
     private long started;
     private long penaltyUntil;
     private int champion,ban,hover,skin,queue=400,pageId=1;
+    private long banStarted;
     private final int[] bench={103,22,64};
     private static final int[] ARAM_CHOICES={30,103,22};
     private long benchCooldownUntil;
@@ -91,7 +92,7 @@ final class Demo {
     }
     private void resetDraft(){
         java.util.Arrays.fill(draftPicks,0);
-        draftStep=0;turn="ban";champion=ban=hover=skin=0;
+        draftStep=0;turn="ban";champion=ban=hover=skin=0;banStarted=0;
         int[] initial={5,1,2,3,4};
         System.arraycopy(initial,0,pickOrders,0,initial.length);
         pickOrder=pickOrders[0];
@@ -257,7 +258,7 @@ final class Demo {
                 skin=champion*1000;break;
             case "trade":
                 int oldChampion=champion;champion=allyChampion;allyChampion=oldChampion;skin=champion*1000;break;
-            case "ban":ban=(Integer)a;turn="intent";hover=0;started=clock.getAsLong();break;
+            case "ban":ban=(Integer)a;turn="intent";hover=0;started=banStarted=clock.getAsLong();break;
             case "pick":
                 if(queue==2400 || queue==450){
                     boolean offered=false;
@@ -357,6 +358,15 @@ final class Demo {
                 state.put("enemy",enemies);
                 JSONArray allyBans=new JSONArray(),enemyBans=new JSONArray();
                 if(ban>0)allyBans.put(new JSONObject().put("cellId",0).put("championId",ban));
+                if(ban>0 && !aram && draftNow-banStarted>=1500){
+                    int[] samples={22,64,86,40,103,157,122,99,11};
+                    for(int i=0;i<samples.length;i++){
+                        if(samples[i]==ban)continue;
+                        int cell=i+1;
+                        JSONObject entry=new JSONObject().put("cellId",cell).put("championId",samples[i]);
+                        (cell<5?allyBans:enemyBans).put(entry);
+                    }
+                }
                 state.put("banTeams",new JSONObject().put("ally",allyBans).put("enemy",enemyBans));
                 state.put("locked",champion).put("skin",skin).put("page",pages.getJSONObject(pageId-1))
                     .put("spells",new JSONArray().put(spells[0]).put(spells[1])).put("hover",hover);

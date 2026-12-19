@@ -204,6 +204,10 @@ test('group completed bans by team and actor cell, and report active penalties',
   assert.deepEqual(state.banTeams,{ally:[{cellId:5,championId:10},{cellId:6,championId:64}],
     enemy:[{cellId:1,championId:22}]})
   assert.equal(state.penaltySeconds,360)
+  session.bans={myTeamBans:[10,64,30,-1],theirTeamBans:[22,99]}
+  const updated=await execute(api,{action:'state'})
+  assert.deepEqual(updated.banTeams,{ally:[{cellId:5,championId:10},{cellId:6,championId:64},{championId:30}],
+    enemy:[{cellId:1,championId:22},{championId:99}]})
 })
 test('dodge only leaves during champion select',async()=>{
   assert.deepEqual(await execute(fake('ChampSelect'),{action:'dodge'}),
