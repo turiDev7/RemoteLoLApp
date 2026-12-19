@@ -238,6 +238,14 @@ export async function equippedPage(get){
   return page?{id:page.id,name:page.name||''}:null
 }
 
+async function subsetChoices(get,session){
+  if(!session.allowSubsetChampionPicks && !session.benchEnabled)return []
+  const subset=await get('/lol-lobby-team-builder/champ-select/v1/subset-champion-list').catch(()=>null)
+  const ids=Array.isArray(subset) && subset.length?subset:
+    session.allowSubsetChampionPicks?await get('/lol-champ-select/v1/pickable-champion-ids').catch(()=>[]):[]
+  return [...new Set((Array.isArray(ids)?ids:[]).filter(id=>Number.isInteger(id) && id>0))]
+}
+
 export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
   const generation=autoAcceptGeneration
   const get=path=>api('GET',path)
@@ -399,17 +407,16 @@ export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
         if(side)state.banTeams[side].push({cellId:ban.actorCellId,championId:ban.championId})
       }
       state.team=await Promise.all(session.myTeam.map(p=>draftMember(get,p,actions)))
-      if(session.benchEnabled){
+      if(session.benchEnabled || session.allowSubsetChampionPicks){
         state.aram=true
-        state.benchEnabled=true
+        state.benchEnabled=!!session.benchEnabled
         state.bench=(session.benchChampions||[]).map(({championId})=>championId).filter(id=>id>0)
         state.benchCooldownMs=benchSwapGame===String(session.gameId)?Math.max(0,3000-(performance.now()-benchSwapTime)):0
         const trades=await get(draft+'/champion-swaps').catch(()=>[])
         state.championTrades=Array.isArray(trades)?trades.map(({id,cellId,state})=>({id,cellId,state})):[]
-        if(session.allowSubsetChampionPicks){
-          const choices=await get('/lol-champ-select/v1/pickable-champion-ids').catch(()=>[])
-          state.choices=Array.isArray(choices)?choices:[]
-          state.choiceActionId=current?.type==='pick'?current.id:nextPick?.id ?? -1
+        if(nextPick){
+          state.choices=await subsetChoices(get,session)
+          state.choiceActionId=nextPick.id
         }
       }
       for(const field of ['pickOrderSwaps','positionSwaps'])
@@ -503,9 +510,9 @@ export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
     return post('/lol-matchmaking/v1/ready-check/'+action)
   }
   if(session) {
-    if(action==='pick' && session.allowSubsetChampionPicks && nextPick?.id===b && Number.isInteger(a)){
-      const choices=await get('/lol-champ-select/v1/pickable-champion-ids')
-      if(Array.isArray(choices) && choices.includes(a))
+    if(action==='pick' && (session.allowSubsetChampionPicks || session.benchEnabled) && nextPick && nextPick.id===b && Number.isInteger(a)){
+      const choices=await subsetChoices(get,session)
+      if(choices.includes(a))
         return api('PATCH',draft+'/actions/'+b,{championId:a,completed:true})
       throw Error('Acción no disponible: campeón fuera de las opciones')
     }

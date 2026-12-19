@@ -64,8 +64,12 @@ public class LeagueDemoTest {
             assertTrue(state.getBoolean("benchEnabled"));
             assertEquals(3,state.getJSONArray("choices").length());
             assertEquals(0,state.getInt("locked"));
+            assertTrue(demo.send("pick",64,null).has("error"));
             demo.send("pick",30,null);
-            assertEquals(30,demo.send("state",null,null).getInt("locked"));
+            JSONObject picked=demo.send("state",null,null);
+            assertEquals(30,picked.getInt("locked"));
+            assertFalse(picked.has("choices"));
+            assertTrue(picked.getBoolean("benchEnabled"));
         }
     }
     @Test public void demoReportsTheEquippedRunePage() throws Exception {

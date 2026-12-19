@@ -9,6 +9,7 @@ final class Demo {
     private long penaltyUntil;
     private int champion,ban,hover,skin,queue=400,pageId=1;
     private final int[] bench={103,22,64};
+    private static final int[] ARAM_CHOICES={30,103,22};
     private long benchCooldownUntil;
     private int allyChampion=64;
     private int[] spells={14,4};
@@ -234,7 +235,13 @@ final class Demo {
             case "trade":
                 int oldChampion=champion;champion=allyChampion;allyChampion=oldChampion;skin=champion*1000;break;
             case "ban":ban=(Integer)a;turn="intent";hover=0;started=clock.getAsLong();break;
-            case "pick":turn="";champion=(Integer)a;skin=champion*1000;hover=0;
+            case "pick":
+                if(queue==2400 || queue==450){
+                    boolean offered=false;
+                    for(int choice:ARAM_CHOICES)if(Integer.valueOf(choice).equals(a))offered=true;
+                    if(champion!=0 || !offered)return new JSONObject().put("error","Acción no disponible");
+                }
+                turn="";champion=(Integer)a;skin=champion*1000;hover=0;
                 if(queue!=2400 && queue!=450 && draftCell()==0){
                     if(draftStep==7){
                         int partner=finalAlly();
@@ -243,7 +250,7 @@ final class Demo {
                     draftPicks[0]=champion;draftStep++;turn="waiting";started=clock.getAsLong();
                     advanceDraft(started);
                 }
-                if(queue==2400 || queue==450){int slot=0;for(int choice:new int[]{30,103,22})if(choice!=champion)bench[slot++]=choice;bench[2]=64;} break;
+                if(queue==2400 || queue==450){int slot=0;for(int choice:ARAM_CHOICES)if(choice!=champion)bench[slot++]=choice;bench[2]=64;} break;
             case "skins":
                 JSONArray source=skins.optJSONArray(String.valueOf(champion));
                 JSONArray wardrobe=source==null?new JSONArray():new JSONArray(source.toString());
@@ -333,7 +340,11 @@ final class Demo {
                 state.put("team",team);
                 if(queue==2400 || queue==450){
                     state.put("aram",true).put("benchCooldownMs",Math.max(0,benchCooldownUntil-System.nanoTime()/1000000L));
-                    if(champion==0)state.put("choices",new JSONArray().put(30).put(103).put(22)).put("choiceActionId",2);
+                    if(champion==0){
+                        JSONArray choices=new JSONArray();
+                        for(int choice:ARAM_CHOICES)choices.put(choice);
+                        state.put("choices",choices).put("choiceActionId",2);
+                    }
                     JSONArray available=new JSONArray();
                     for(int id:bench)if(id>0)available.put(id);
                     state.put("benchEnabled",true).put("bench",available)

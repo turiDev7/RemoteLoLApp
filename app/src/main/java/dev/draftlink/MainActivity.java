@@ -1556,13 +1556,10 @@ public class MainActivity extends Activity {
         return null;
     }
     private void draft(JSONObject state) {
-        if(state.optBoolean("benchEnabled")){
+        if(state.optBoolean("aram") || state.optBoolean("benchEnabled")){
             JSONArray champs=draftCatalog().optJSONArray("champions"),bench=state.optJSONArray("bench");
-            JSONArray choices=state.optJSONArray("choices"),team=state.optJSONArray("team");
-            int local=0;
-            for(int i=0;team!=null && i<team.length();i++)
-                if(team.optJSONObject(i).optInt("cellId")==state.optInt("localCell"))local=team.optJSONObject(i).optInt("championId");
-            if(local==0 && choices!=null && state.optInt("choiceActionId",-1)>=0){
+            JSONArray choices=state.optJSONArray("choices");
+            if(choices!=null && choices.length()>0 && state.optInt("choiceActionId",-1)>=0){
                 section("Elige tu campeón");
                 LinearLayout options=new LinearLayout(this);
                 for(int i=0;i<choices.length();i++){
@@ -1574,19 +1571,21 @@ public class MainActivity extends Activity {
                 }
                 add(options);
             }
-            section("Reserva de campeones");
-            LinearLayout row=new LinearLayout(this);
-            for(int i=0;bench!=null && i<bench.length();i++){
-                int id=bench.optInt(i);
-                ImageView icon=Rift.image(this,"champion",id);
-                icon.setContentDescription(Picker.name(champs,id));
-                long wait=state.optLong("benchCooldownMs",0);
-                if(wait>0){icon.setAlpha(.4f);icon.setEnabled(false);
-                    icon.postDelayed(()->{icon.setAlpha(1);icon.setEnabled(true);},wait);}
-                icon.setOnClickListener(v->request("bench",id,null));
-                row.addView(icon,dp(52),dp(52));
+            if(state.optBoolean("benchEnabled")){
+                section("Reserva de campeones");
+                LinearLayout row=new LinearLayout(this);
+                for(int i=0;bench!=null && i<bench.length();i++){
+                    int id=bench.optInt(i);
+                    ImageView icon=Rift.image(this,"champion",id);
+                    icon.setContentDescription(Picker.name(champs,id));
+                    long wait=state.optLong("benchCooldownMs",0);
+                    if(wait>0){icon.setAlpha(.4f);icon.setEnabled(false);
+                        icon.postDelayed(()->{icon.setAlpha(1);icon.setEnabled(true);},wait);}
+                    icon.setOnClickListener(v->request("bench",id,null));
+                    row.addView(icon,dp(52),dp(52));
+                }
+                add(row);
             }
-            add(row);
             draftRoster(state,champs);
             JSONArray trades=state.optJSONArray("championTrades");
             for(int i=0;trades!=null && i<trades.length();i++){

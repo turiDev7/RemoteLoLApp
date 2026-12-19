@@ -96,6 +96,29 @@ test('ARAM initial picks are restricted to the client offering',async()=>{
   await assert.rejects(execute(api,{action:'pick',a:64,b:2}))
 })
 
+test('Mayhem shows and validates the offered cards separately from the bench',async()=>{
+  const session={gameId:99881,localPlayerCellId:0,myTeam:[{cellId:0,championId:64}],
+    actions:[[{id:7,actorCellId:0,type:'pick',isInProgress:true}]],
+    benchEnabled:true,allowSubsetChampionPicks:false,benchChampions:[{championId:22}]}
+  const api=async(method,path,body)=>{
+    if(path.endsWith('gameflow-phase'))return 'ChampSelect'
+    if(path==='/lol-champ-select/v1/session')return session
+    if(path.endsWith('/subset-champion-list'))return [30,103,30]
+    if(path==='/lol-gameflow/v1/session')return {gameData:{queue:{id:2400}}}
+    if(method==='PATCH')return {path,body}
+    return null
+  }
+  const state=await execute(api,{action:'state'})
+  assert.deepEqual(state.choices,[30,103])
+  assert.deepEqual(state.bench,[22])
+  assert.equal(state.choiceActionId,7)
+  assert.deepEqual(await execute(api,{action:'pick',a:103,b:7}),{
+    path:'/lol-champ-select/v1/session/actions/7',body:{championId:103,completed:true}})
+  await assert.rejects(execute(api,{action:'pick',a:22,b:7}),/fuera de las opciones/)
+  session.actions[0][0].completed=true
+  assert.equal((await execute(api,{action:'state'})).choices,undefined)
+})
+
 test('reads per-position favorites from the champion grid without using champion archetypes',async()=>{
   const grid=[{id:30,positionsFavorited:['bottom','jungle','bottom']},
     {id:22,positionsFavorited:['support']},{id:1,roles:['mage']},{id:-1,positionsFavorited:['top']}]
