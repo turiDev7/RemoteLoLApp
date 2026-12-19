@@ -119,6 +119,19 @@ function draftProgress(session,actions){
     ...(total>0?{totalMs:total}:{}),
     ...(timer.isInfinite || !Number.isFinite(remaining)?{}:{remainingMs:Math.max(0,remaining)})}
 }
+function firstPick(session){
+  if(session.benchEnabled || session.allowSubsetChampionPicks)return undefined
+  const allies=new Set((session.myTeam || []).map(p=>p.cellId))
+  const enemies=new Set((session.theirTeam || []).map(p=>p.cellId))
+  for(const group of session.actions || []){
+    const picks=(Array.isArray(group)?group:[group]).filter(a=>a?.type==='pick')
+    if(!picks.length)continue
+    const sides=new Set(picks.map(a=>allies.has(a.actorCellId)?'ally':enemies.has(a.actorCellId)?'enemy':null))
+    if(sides.size!==1 || sides.has(null))return undefined
+    return {side:[...sides][0],cellId:picks[0].actorCellId}
+  }
+  return undefined
+}
 let pendingPick=null
 let draftQueue={gameId:null,id:null}
 let queueAvailability={at:0,unavailable:[]}
@@ -415,6 +428,10 @@ export async function execute(api,{action,a,b},{wait=waitForAccept}={}) {
         if(flow?.gameData?.queue?.id!==undefined)draftQueue={gameId:session.gameId,id:flow.gameData.queue.id}
       }
       if(draftQueue.gameId===session.gameId && session.gameId!==undefined)state.queue=draftQueue.id
+      if(![450,2400].includes(state.queue)){
+        const first=firstPick(session)
+        if(first)state.firstPick=first
+      }
       if(state.queue===4310)state.classic=true
       const page=state.classic?null:await equippedPage(get)
       if(page)state.page=page

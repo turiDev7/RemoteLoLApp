@@ -306,6 +306,11 @@ final class Demo {
                     state.put("autofill","possible");
                 }
                 boolean aram=queue==2400 || queue==450;
+                if(!aram){
+                    int firstCell=0;
+                    for(int i=0;i<pickOrders.length;i++)if(pickOrders[i]==1)firstCell=i;
+                    state.put("firstPick",new JSONObject().put("side","ally").put("cellId",firstCell));
+                }
                 JSONArray enemies=new JSONArray();
                 for(int i=5;i<10;i++)enemies.put(new JSONObject().put("cellId",i).put("championId",aram?0:draftPicks[i]));
                 state.put("enemy",enemies);

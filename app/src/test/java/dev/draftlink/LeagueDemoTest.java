@@ -6,6 +6,16 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LeagueDemoTest {
+    @Test public void demoReportsFirstPickOnlyForOrderedDrafts() throws Exception {
+        Demo demo=new Demo("{}","{}");
+        demo.send("practice",null,null);
+        JSONObject first=demo.send("state",null,null).getJSONObject("firstPick");
+        assertEquals("ally",first.getString("side"));
+        assertEquals(1,first.getInt("cellId"));
+        demo.send("lobby",450,null);
+        demo.send("practice",null,null);
+        assertFalse(demo.send("state",null,null).has("firstPick"));
+    }
     @Test public void demoFinishesWithLocalPlayerAndAllyTogetherAndOneEnemyPending() throws Exception {
         long[] time={1000};
         Demo demo=new Demo("{}","{}","{}",()->time[0]);

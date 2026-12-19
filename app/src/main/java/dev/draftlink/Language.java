@@ -14,6 +14,9 @@ final class Language {
     private static org.json.JSONObject runeNames;
     private static final Map<String,String> words=new HashMap<>();
     static {
+        words.put("Primera elección","First pick");
+        words.put("Tu equipo","Your team");
+        words.put("Equipo rival","Enemy team");
         String[] statsWords={"Historial y rango|History and rank","Rango competitivo|Competitive rank",
             "Partidas recientes|Recent matches","Sin rango disponible|Rank unavailable","Sin resultado|Result unavailable",
             "Victoria|Victory","Derrota|Defeat","Cargar más|Load more","Actualizar|Refresh","Volver|Back",

@@ -414,6 +414,21 @@ test('preserve both simultaneous enemy picks for the countdown indicators',async
   assert.equal(state.totalMs,30000)
   assert.deepEqual(state.activeActions,[{cellId:5,type:'pick',order:2},{cellId:6,type:'pick',order:2}])
 })
+
+test('reports the first pick from the original pick order throughout the draft',async()=>{
+  const session={timer:{phase:'PLANNING'},localPlayerCellId:0,
+    myTeam:[{cellId:0},{cellId:1}],theirTeam:[{cellId:5}],
+    actions:[[{type:'ban',actorCellId:0}], [{type:'pick',actorCellId:5,completed:true}],
+      [{type:'pick',actorCellId:1,isInProgress:true}]]}
+  const api=async(_,path)=>path.endsWith('phase')?'ChampSelect':path.endsWith('session')?session:null
+  assert.deepEqual((await execute(api,{action:'state'})).firstPick,{side:'enemy',cellId:5})
+  session.actions[1]=[{type:'pick',actorCellId:1,completed:true}]
+  assert.deepEqual((await execute(api,{action:'state'})).firstPick,{side:'ally',cellId:1})
+  session.actions[1].push({type:'pick',actorCellId:5})
+  assert.equal((await execute(api,{action:'state'})).firstPick,undefined)
+  session.benchEnabled=true
+  assert.equal((await execute(api,{action:'state'})).firstPick,undefined)
+})
 test('reports time spent processing the draft snapshot',async()=>{
   const session={gameId:123,timer:{phase:'BAN_PICK',timeLeftInPhase:7000},
     localPlayerCellId:0,myTeam:[{cellId:0}],actions:[]}

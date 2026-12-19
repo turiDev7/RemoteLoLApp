@@ -1527,6 +1527,23 @@ public class MainActivity extends Activity {
     }
 
     private void draftHeader(JSONObject state){
+        JSONObject first=state.optJSONObject("firstPick");
+        if(first!=null){
+            boolean ally="ally".equals(first.optString("side"));
+            String label=Language.t(ally?"Tu equipo":"Equipo rival");
+            if(ally){
+                JSONArray team=state.optJSONArray("team");
+                for(int i=0;team!=null && i<team.length();i++){
+                    JSONObject player=team.optJSONObject(i);
+                    if(player!=null && player.optInt("cellId",-1)==first.optInt("cellId",-2)){
+                        label+=" · "+player.optString("name");break;
+                    }
+                }
+            }
+            TextView indicator=Rift.text(this,Language.t("Primera elección")+" · "+label,15,ally?Rift.BLUE:ENEMY_TURN);
+            indicator.setPadding(dp(10),dp(5),dp(10),dp(5));
+            add(indicator);
+        }
         String stage=state.optString("draftStage");
         String label;
         switch(stage){
