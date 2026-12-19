@@ -777,6 +777,7 @@ public class MainActivity extends Activity {
                 busy=false;
                 if(result!=null){
                     bridge=result;
+                    if(visible)Bridge.startHeartbeat(result);
                     if(QueueAlerts.connection==client)QueueAlerts.connection=result;
                     if(game.equals("lol"))QueueAlerts.syncAutoAccept(QueueAlerts.autoAccept(this));
                     new PairStore(this).save(result.savedCode());
