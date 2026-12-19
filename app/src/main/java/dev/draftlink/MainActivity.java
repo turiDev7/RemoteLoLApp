@@ -294,6 +294,7 @@ public class MainActivity extends Activity {
         stateFailures=0;
         timer.removeCallbacks(poll);
         Bridge closing=bridge;
+        Bridge.stopHeartbeat();
         if(closing!=null){
             QueueAlerts.connection=null;
             QueueAlerts.stopBackground(this);
@@ -348,7 +349,7 @@ public class MainActivity extends Activity {
             code.setText(Language.t(""));
             connect(pin);
         });
-        if(new PairStore(this).load()!=null)connectionButton("Reconectar PC guardado",0,false,()->reconnectSaved(true));
+        if(new PairStore(this).load()!=null)connectionButton("Conectar al último PC guardado",0,false,()->reconnectSaved(true));
         connectionButton("Probar sin PC (Demo)",R.drawable.ic_gamepad,false,()->{if(!busy)showDemoGames();});
         connectionButton("Buscar actualizaciones",R.drawable.ic_refresh,false,()->{if(updates!=null)updates.check(true);});
     }
@@ -471,6 +472,7 @@ public class MainActivity extends Activity {
                 manualReconnectOnly=false;
                 timer.removeCallbacks(retryConnection);
                 bridge=result;
+                if(visible)Bridge.startHeartbeat(result);
                 if(updates!=null)updates.connected(result);
                 QueueAlerts.connection=result;
                 game="";
@@ -590,6 +592,7 @@ public class MainActivity extends Activity {
         if(updates!=null)updates.resume();
         if(demoMenu)return;
         if(bridge==null && demo==null && QueueAlerts.connection!=null)bridge=QueueAlerts.connection;
+        if(bridge!=null)Bridge.startHeartbeat(bridge);
         if(game.equals("lol") && bridge!=null && demo==null)startAlerts();
         if(!reconnectAttempted && bridge==null && demo==null){
             reconnectAttempted=true;
@@ -603,7 +606,7 @@ public class MainActivity extends Activity {
         else if(bridge!=null)timer.post(checkConnection);
         if(chatDialog!=null && chatDialog.isShowing())timer.post(chatPoll);
     }
-    public void onPause() { visible=false; QueueAlerts.inApp=false; if(updates!=null)updates.pause(); timer.removeCallbacks(checkConnection);timer.removeCallbacks(poll);timer.removeCallbacks(chatPoll);timer.removeCallbacks(retryConnection);timer.removeCallbacks(tickDraftClock);timer.removeCallbacks(tickPenalty); super.onPause(); }
+    public void onPause() { visible=false; Bridge.stopHeartbeat(); QueueAlerts.inApp=false; if(updates!=null)updates.pause(); timer.removeCallbacks(checkConnection);timer.removeCallbacks(poll);timer.removeCallbacks(chatPoll);timer.removeCallbacks(retryConnection);timer.removeCallbacks(tickDraftClock);timer.removeCallbacks(tickPenalty); super.onPause(); }
     public void onDestroy() { stopAlerts(); if(demo!=null)QueueAlerts.demoNotice(this,LeagueAlertPhase.Kind.NONE); timer.removeCallbacks(chatPoll); timer.removeCallbacks(tickPenalty); if(chatDialog!=null)chatDialog.dismiss(); if(penaltyDialog!=null)penaltyDialog.dismiss(); generation++; if(updates!=null)updates.close(); worker.shutdownNow(); super.onDestroy(); }
 
     private void request(String action, Object a, Object b) {

@@ -96,7 +96,7 @@ final class Language {
             "Conecta tu PC|Connect your PC\n"+
             "Haz doble clic en el icono de RemoteQueue de la bandeja de Windows. Usa la misma red que tu PC.|Double-click the RemoteQueue icon in the Windows tray. Use the same network as your PC.\n"+
             "Escanear código QR|Scan QR code\nO introduce el PIN de 8 cifras|Or enter the 8-digit PIN\n"+
-            "Conectar con PIN|Connect with PIN\nReconectar PC guardado|Reconnect saved PC\n"+
+            "Conectar con PIN|Connect with PIN\nReconectar PC guardado|Reconnect saved PC\nConectar al último PC guardado|Connect to last saved PC\n"+
             "Probar sin PC|Try without a PC\nProbar sin PC (Demo)|Try without a PC (Demo)\nNo se pudo abrir GitHub.|Could not open GitHub.\nBuscar actualizaciones|Check for updates\nDesconectar|Disconnect\n"+
             "Elige un juego|Choose a game\nPC conectado|PC connected\nCambiar juego|Change game\n"+
             "Autoaceptar partidas|Automatically accept matches\nAutoaceptando partida…|Automatically accepting match…\n"+

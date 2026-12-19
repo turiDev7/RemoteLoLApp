@@ -2,13 +2,19 @@ import {createHash,randomBytes,timingSafeEqual} from 'node:crypto'
 
 export function connectionSession(now=Date.now){
   const expires=now()+180000
-  let paired=false,revoked=false,attached=false
+  let paired=false,revoked=false,attached=false,lastContact=0
   return {
     active:()=>!paired && !revoked && now()<expires,
     get revoked(){return revoked},
     attach(){
       if(revoked || attached)return false
-      paired=true;attached=true
+      paired=true;attached=true;lastContact=now()
+      return true
+    },
+    contact(){if(attached && !revoked)lastContact=now()},
+    expire(){
+      if(!attached || revoked || now()-lastContact<15000)return false
+      attached=false
       return true
     },
     suspend(){

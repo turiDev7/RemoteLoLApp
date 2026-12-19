@@ -94,8 +94,8 @@ public final class ValorantActivity extends Activity {
                 v.post(()->{if(last!=null)render(last);});
         });
     }
-    @Override public void onResume(){super.onResume();active=true;timer.post(tick);timer.post(clockTick);}
-    @Override public void onPause(){active=false;timer.removeCallbacks(tick);timer.removeCallbacks(clockTick);super.onPause();}
+    @Override public void onResume(){super.onResume();active=true;if(bridge!=null)Bridge.startHeartbeat(bridge);timer.post(tick);timer.post(clockTick);}
+    @Override public void onPause(){active=false;Bridge.stopHeartbeat();timer.removeCallbacks(tick);timer.removeCallbacks(clockTick);super.onPause();}
     @Override public void onDestroy(){timer.removeCallbacks(tick);timer.removeCallbacks(clockTick);worker.shutdownNow();images.shutdownNow();super.onDestroy();}
     private TextView label(String s,int size,int color){
         TextView t=Rift.text(this,s,size,color);t.setPadding(0,dp(8),0,dp(8));panel.addView(t);return t;

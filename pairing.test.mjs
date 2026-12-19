@@ -34,6 +34,23 @@ test('pairing requests are limited per address and expire',()=>{
   assert.equal(allow('one'),true)
 })
 
+test('a saved connection expires without contact and can reconnect after a restart',()=>{
+  let time=0
+  const session=connectionSession(()=>time)
+  session.attach()
+  time=14000
+  session.contact()
+  time=28999
+  assert.equal(session.expire(),false)
+  time=29000
+  assert.equal(session.expire(),true)
+  assert.equal(session.expire(),false)
+  assert.equal(session.attach(),true)
+  assert.equal(connectionSession(()=>time).attach(),true)
+  session.disconnect()
+  assert.equal(session.attach(),false)
+})
+
 test('pairing rejects invalid public keys and consumes failed challenges',()=>{
   const pair=pairing('12345678','A'.repeat(64))
   assert.equal(pair({A:'0'.repeat(512)}),null)

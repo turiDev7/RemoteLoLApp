@@ -36,6 +36,12 @@ input.once('line',line=>{
   let busy=false
   const autoAccept=createAutoAccept(league)
   const session=connectionSession()
+  const lease=setInterval(()=>{
+    if(session.expire()){
+      console.log('suspended')
+    }
+  },1000)
+  lease.unref()
   const pair=pairing(pin,fingerprint)
   const discovery=createSocket('udp4')
   const active=session.active
@@ -89,12 +95,12 @@ input.once('line',line=>{
         return result ? send(200,result===true?claim():result) : denied()
       }
       if(!matches(auth,token)) return denied()
+      session.contact()
       if(command.action==='suspend'){
         autoAccept.setEnabled(false)
         if(session.suspend())console.log('suspended')
         return send(200,{ok:true})
       }
-      if(session.attach())console.log('paired')
       if(command.action==='disconnect'){
         autoAccept.setEnabled(false)
         session.disconnect()
@@ -107,7 +113,11 @@ input.once('line',line=>{
         else send(200,{ok:true},notify)
         return
       }
-      if(command.action==='ping')return send(200,{ok:true})
+      if(command.action==='ping'){
+        if(session.attach())console.log('paired')
+        session.contact()
+        return send(200,{ok:true})
+      }
       if(command.action==='updateInfo')return send(200,updateInfo() || {})
       if(command.action==='autoAcceptMode'){
         if(typeof command.a!=='boolean')return send(400,{error:'Acción no válida'})

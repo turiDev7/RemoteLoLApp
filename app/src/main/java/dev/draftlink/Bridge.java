@@ -6,6 +6,7 @@ import java.security.*;
 import java.security.cert.*;
 import javax.net.ssl.*;
 import org.json.JSONObject;
+import java.util.concurrent.*;
 
 final class Bridge {
     static final int RESULT_PC_REVOKED=16;
@@ -16,6 +17,21 @@ final class Bridge {
     private final String fingerprint;
     private final SSLSocketFactory sockets;
     private volatile boolean revoked;
+    private static final ScheduledExecutorService heartbeatWorker=Executors.newSingleThreadScheduledExecutor();
+    private static ScheduledFuture<?> heartbeat;
+    private static Bridge heartbeatOwner;
+    static synchronized void startHeartbeat(Bridge client){
+        if(client==null || heartbeatOwner==client)return;
+        stopHeartbeat();
+        heartbeatOwner=client;
+        heartbeat=heartbeatWorker.scheduleWithFixedDelay(()->{
+            try{client.send("ping",null,null);}catch(Exception ignored){}
+        },0,5000,TimeUnit.MILLISECONDS);
+    }
+    static synchronized void stopHeartbeat(){
+        if(heartbeat!=null)heartbeat.cancel(false);
+        heartbeat=null;heartbeatOwner=null;
+    }
     static final class RevokedException extends IOException {}
     boolean isRevoked(){return revoked;}
 
@@ -93,7 +109,7 @@ final class Bridge {
                   }catch(SocketTimeoutException ignored){break;}
                 }
             }
-        }catch(IOException ignored){}
+        }catch(RevokedException e){throw e;}catch(IOException ignored){}
         throw new IOException("No se pudo encontrar el PC guardado");
     }
 
